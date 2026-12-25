@@ -1,4 +1,4 @@
-"""Sixth batch: the third wave of fighters and the duel in the air. Same idea as sfx5: a voice of its own on top, a recorded hit and a punch below"""
+"""Sixth batch: the third wave of fighters. Same idea as sfx5: a voice of its own on top, a recorded hit and a punch below"""
 from synth import *
 from sfx5 import smp
 def make6(S, H):
@@ -26,11 +26,5 @@ def make6(S, H):
     # bats and a gulp of blood
     def flaps(d, k): t = T(d); return norm(tv(noise(d), 250, 2600) * np.maximum(0, np.sin(2 * np.pi * (15 + k) * t)) ** 3 * np.hanning(len(t)))
     N['sBat'] = [pw((flaps(.6, k), 0, -4), (sat(sine(ex(3100, 2300, n_(.12), .5)) * np.hanning(n_(.12))), .06, -19), (subd(120, 38, .9, .32), .2, 0), (smp('gong2', .48), .2, -6), (smp('far', 1., d=1.1), .2, -8), wet=.2) for k in (0, 4)]
-    # --- the duel: two hands meet on the ball, a win of an exchange, a loss, the end
-    N['duelIn'] = [pw((smp(a, .8), 0, -1), (kick(45, 300, .9, .3), 0, 0), (smp('blade', .6), .02, -9), (subd(90, 33, 1.3, .5), .05, -3), wet=.25, dur=1.3, k=1.8) for a in ('bang9', 'slam4')]
-    N['duelGo'] = [pw((sine(np.full(n_(.16), f)) * env(.16, .001, .05) + .4 * sine(np.full(n_(.16), f * 2)) * env(.16, .001, .03), 0, -8), (kick(90, 300, .2, .05), 0, -4)) for f in (660, 740)]
-    N['duelOk'] = [pw((smp(a, r), 0, -2), (kick(60 * r, 380, .4, .12), 0, 0), (modal(.5, [(880 * r, 1, .16, 0), (1760 * r, .5, .09, 1), (2640 * r, .3, .06, 2)]), 0, -14)) for a, r in (('mhit4', 1.), ('fw6', 1.1), ('mhit5', 1.05))]
-    N['duelBad'] = [pw((smp('door4', r), 0, -3), (subd(130 * r, 40, .5, .16), 0, 0), (smp('knock', .7 * r), 0, -5)) for r in (.8, .95)]
-    N['duelWin'] = [pw((smp(a, .75), 0, -1), (smp('glassA', .85), .01, -7), (kick(42, 340, 1., .32), 0, 0), (smp('blast', .7), .03, -4), wet=.3, dur=1.4, k=2.) for a in ('slam2', 'can1')]
     return N
-LEVEL6 = dict(sBeat=-12.5, sString=-14, sCard=-14.5, sMagnet=-12.8, sGate=-13, sBat=-13.5, duelIn=-9, duelGo=-19, duelOk=-13, duelBad=-14, duelWin=-8)
+LEVEL6 = dict(sBeat=-12.5, sString=-14, sCard=-14.5, sMagnet=-12.8, sGate=-13, sBat=-13.5)

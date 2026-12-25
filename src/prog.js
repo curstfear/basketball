@@ -82,7 +82,10 @@ function load() {
 const save = () => put(KEY, JSON.stringify(S));
 const lvl = x => { let l = 1; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { level: l, k: l >= MAXL ? 1 : x / need(l), left: l >= MAXL ? 0 : need(l) - x }; };
 
+// hints: who has played before has already seen all of the old ones
+const SEEN = ['role', 'move', 'pass', 'def', 'ring', 'dunk', 'wind', 'block', 'close', 'dodge', 'flow', 'flowFoe', 'reb', 'ult'];
 export const prog = {
+  tip(id) { if (!Array.isArray(S.tips)) S.tips = S.plays > 2 ? [...SEEN] : []; if (S.tips.includes(id)) return false; S.tips.push(id); save(); return true; }, // true only the first time ever
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
   get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
   owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && S.coins >= price(id); },

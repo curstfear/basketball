@@ -1,13 +1,13 @@
 // Campaign pages: a manga strip of matches for every chapter and the short talks before and after them
 import { PAGES, ACT, PARENT, STAGE, LIVE, top, tile, star, sfx, col, draw, go, show, setBack, P, talk, reveal } from './pages.js';
-import { CHAPTERS, STAGES, stage, story, cast } from './story.js';
+import { CHAPTERS, STAGES, GATE, stage, story, cast } from './story.js';
 import { byId } from './roster.js';
 import { ROLES } from './roles.js';
 import { prog } from './prog.js';
 import { $, I, call, pop } from './ui.js';
 
 let ch = 0, sel = null, ran = null; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pickNext = () => { const n = story.next() || STAGES[STAGES.length - 1]; ch = n.ch; sel = n; };
+const pickNext = () => { let n = story.next() || STAGES.find(s => story.count(s.id) < 3) || STAGES[STAGES.length - 1]; if (!story.open(n.id)) n = CHAPTERS[n.ch - 1].st.find(s => story.count(s.id) < 3); ch = n.ch; sel = n; };
 
 PAGES.story = () => {
   if (ran) { if (story.won(ran.id)) pickNext(); ran = null; }
@@ -15,7 +15,7 @@ PAGES.story = () => {
   const tabs = `<div class="tabs chs2" role="tablist" aria-label="Глава">${CHAPTERS.map((q, i) => `<button role="tab" aria-selected="${i === ch}" class="${opened(i) ? '' : 'no'}" data-do="stch:${i}" aria-label="Глава ${i + 1}, ${q.name}${opened(i) ? '' : ', закрыта'}">${i + 1}</button>`).join('')}</div>`;
   const cells = c.st.map((q, i) => { const op = story.open(q.id), o = byId(cast(q.opp[0])), n = story.count(q.id); return `<button class="sc2${q.boss ? ' bs' : ''}${op ? '' : ' no'}${s === q ? ' sel' : ''}${q === nx ? ' new' : ''}" style="${col(o)};--i:${i}" data-do="st:${q.id}" ${op ? '' : 'disabled'} aria-label="Матч ${i + 1}, ${op ? `${q.name}, звёзд ${n} из 3` : 'закрыт'}"><i style="background-image:url(assets/world/sky-${c.court}.webp)"></i><u aria-hidden="true">${op ? o.kanji : ''}</u><em>${op ? i + 1 : I.lock}</em><span>${op ? [1, 2, 3].map(k => star(story.bits(q.id)[k - 1])).join('') : ''}</span></button>`; }).join('');
   let low; if (s) { const f = s.opp.map(i => cast(i)), n = story.size(s), g = story.goals(s), b = story.bits(s.id); low = `<div class="si"><div class="si-a"><h3>${s.name}</h3><p class="si-r${s.rule ? ' hot' : ''}">${story.rule(s)}</p><p class="cr-o"><span>${n}х${n} против</span>${f.map(x => tile(x)).join('')}</p></div><ul class="gl">${g.map((t, i) => `<li>${star(b[i])}${t}</li>`).join('')}</ul><div class="si-b"><button class="go2" data-do="stplay">Играть</button>${story.seen(s.id) ? '<button class="go2 l" data-do="sttalk">Разговор</button>' : ''}</div></div>`; }
-  else low = `<div class="si"><p class="si-x">Глава закрыта. Сначала пройди «${CHAPTERS[Math.max(0, ch - 1)].name}».</p></div>`;
+  else { const pv = CHAPTERS[Math.max(0, ch - 1)], end = story.won(pv.st[pv.st.length - 1].id); low = `<div class="si"><p class="si-x">Глава закрыта. ${end ? `Собери ещё звёзды в главе «${pv.name}»: не хватает ${story.need(ch)}. Их дают за отрыв и за задания матчей.` : `Пройди «${pv.name}» и собери там ${GATE} звёзд.`}</p></div>`; }
   return `${top('Кампания', tabs)}<div class="sto"><h2><small>Глава ${ch + 1}</small>${c.title}<span>${star(true)}${c.st.reduce((q, x) => q + story.count(x.id), 0)} из ${c.st.length * 3}</span></h2><div class="scs" data-n="${c.st.length}">${cells}</div>${low}</div>`;
 };
 PARENT.story = () => 'home';
@@ -43,4 +43,4 @@ Object.assign(ACT, {
   tkskip() { sfx('click'); finish(); },
 });
 // back from a match: first the talk that belongs to the victory, then the next match is already chosen
-LIVE.story = () => { const id = story.post; if (!id) return; const s = stage(id); story.posted(); queueMicrotask(() => start(s, 'post', () => { pickNext(); const f = story.shown(); if (f) reveal(f); else go('story'); })); };
+LIVE.story = () => { if (story.fresh) return queueMicrotask(() => start({ id: '1-1', ch: 0, note: [['n', 'Кампания выросла: теперь в ней сорок матчей, и соперники злее.'], ['n', 'Поэтому она начинается сначала. Монеты за главы можно получить ещё раз.']] }, 'note', () => go('story'))); const id = story.post; if (!id) return; const s = stage(id); story.posted(); queueMicrotask(() => start(s, 'post', () => { pickNext(); const f = story.shown(); if (f) reveal(f); else go('story'); })); };

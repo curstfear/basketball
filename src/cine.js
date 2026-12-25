@@ -30,7 +30,9 @@ export const cam = (fn, d) => shot(fn, d);
 export const orbit = (c, r, h, a0, w, fov, roll = 0, ly = 0) => cam(t => camSet(a1.set(c.x + Math.sin(a0 + w * t) * r * fit(), h, c.z + Math.cos(a0 + w * t) * r * fit()), a2.set(c.x, c.y + ly, c.z), fov, roll));
 export const face = (p, foe) => { p.ch.yaw = Math.atan2(foe.x - p.pos.x, foe.z - p.pos.z); };
 const rimYaw = p => { p.ch.yaw = Math.atan2(-p.pos.x, -p.pos.z); };
-export const hitText = (t, p, o = {}) => word(t, { font: 'dela', size: .95, y: .38, rot: -.07, col: '#fff', stroke: p.spec.c1, dur: 1, anim: 'slam', ...o });
+// a white kit cannot outline white letters
+const edge = s => { const x = parseInt(s.c1.slice(1), 16); return (x >> 16) * .3 + (x >> 8 & 255) * .59 + (x & 255) * .11 > 200 ? s.ink : s.c1; };
+export const hitText = (t, p, o = {}) => word(t, { font: 'dela', size: .95, y: .38, rot: -.07, col: '#fff', stroke: edge(p.spec), dur: 1, anim: 'slam', ...o });
 
 export function ultimate(p, foe, X) { ball.visible = true; X.B.st = 'cine'; p.cine = foe.cine = null; p.state = foe.state = 'move'; p.v.set(0, 0, 0); foe.v.set(0, 0, 0); p.y = foe.y = 0; for (const q of [p, foe]) { q.vault = null; q.ch.pitch = q.ch.roll = q.ch.spin = 0; } /* a flip or a dunk may have been under way */ Cine.play(script(p, foe, X)); }
 
@@ -39,7 +41,7 @@ function* intro(p, foe, X) {
   const s = p.spec, c = p.ch; rimYaw(p); hoop.visible = false; foe.ch.visible = false; c.meshes.shadow.visible = false; c.clearGhosts(); p.act(PO.dash, { fade: .01, hold: true }); c.face(1); c.auraTo = 1.2; S.eye = p; ball.visible = false; A.duck(.12, .05); A.sfx('heartbeat'); A.sfx('reverse', { v: .7 }); inkHit(s.c2); hitstop(.1); setVoid(1, s.voidA, s.voidB, s.voidC); fx.barsTo = portrait() ? .045 : .09; fx.linesHold = .25;
   cam(t => { c.headPos(a3); const y = c.yaw, d = (.62 - t * .1) * fit(), sx = .16 - t * .1; camSet(a1.set(a3.x + Math.sin(y) * d + Math.cos(y) * sx, a3.y + .0, a3.z + Math.cos(y) * d - Math.sin(y) * sx), a2.set(a3.x, a3.y + .01, a3.z), 42, -.12 + t * .06); });
   yield BEAT; A.sfx('charge'); sfxText(s.kanji, { col: s.c2, side: 1 }); kick(.3, .03);
-  yield BEAT; ink([.05, '#0a0508', s.c2], [.05, s.c2, '#0a0508'], [.04, '#0a0508', '#ffffff']); A.sfx('drop'); A.sfx('whooshBig'); kick(.8, .05, .2, 1); fx.tear = .2; const sp = p.spec.ult.split(' '); word(sp[0].toUpperCase(), { font: 'dela', size: .9, y: .16, rot: -.07, col: '#fff', stroke: s.c1, dur: 1.05, anim: 'slam' }); word(sp.slice(1).join(' ').toUpperCase(), { font: 'dela', size: .72, y: -.12, rot: -.07, col: s.c2, stroke: s.ink, dur: 1.05, anim: 'slam', delay: .1 });
+  yield BEAT; ink([.05, '#0a0508', s.c2], [.05, s.c2, '#0a0508'], [.04, '#0a0508', '#ffffff']); A.sfx('drop'); A.sfx('whooshBig'); kick(.8, .05, .2, 1); fx.tear = .2; const sp = p.spec.ult.split(' '); word(sp[0].toUpperCase(), { font: 'dela', size: .9, y: .16, rot: -.07, col: '#fff', stroke: edge(s), dur: 1.05, anim: 'slam' }); word(sp.slice(1).join(' ').toUpperCase(), { font: 'dela', size: .72, y: -.12, rot: -.07, col: s.c2, stroke: s.ink, dur: 1.05, anim: 'slam', delay: .1 });
   p.act(PO.crouchPow, { fade: .1, hold: true }); setVoid(2, s.voidA, s.voidB, s.voidC, .3); cam(t => { c.chestPos(a3); const y = c.yaw + .5 + t * .35, d = (3.0 - t * .5) * fit(); camSet(a1.set(a3.x + Math.sin(y) * d, .45, a3.z + Math.cos(y) * d), a2.set(a3.x, .95, a3.z), 50, .12); });
   yield BEAT * 2.4; fx.linesHold = 0;
 }

@@ -28,6 +28,14 @@ export const STYLE = {
   gin: { w: 1.2, up: .1, fr: 2.4, sp: [.18, 20], wv: .01, c: ['#ffc8b8', '#ff4426', '#2a6cff'], parts: { orbit: ['rock', 6, .9], bolts: [4] } },
   sena: { w: 1, up: .3, fr: 2.2, wv: .07, c: ['#ffe0b0', '#ff7a14', '#1090ff'], parts: { halo: [.6, 0], orbit: ['shard', 5, .8] } },
   vlad: { w: 1.1, up: .5, fr: 2.8, sp: [.1, 14], wv: .05, c: ['#ff8a9c', '#8c0424', '#ff1c48'], horns: [.15, .03], tails: [2, 1.2, .09], parts: { orbit: ['bat', 7, .9] } },
+  jay: { w: .95, up: .34, fr: 3, sp: [.12, 20], hz: 7, wv: .02, c: ['#d6f2ff', '#1e9aff', '#ff3a30'], parts: { halo: [.62, 0], bolts: [2] } },
+  lola: { w: 1, up: .2, fr: 2, lb: [.15, 16], wv: .05, c: ['#fff6e6', '#ff8a78', '#ff4a58'], ears: [.42, .055], parts: { orbit: ['petal', 7, .8] } },
+  nami: { w: 1.1, up: .46, fr: 1.6, wv: .12, c: ['#e4ffff', '#18b4e8', '#0070e0'], tails: [2, 1.15, .1], parts: { ribbon: [4] } },
+  lei: { w: .98, up: .55, fr: 3.6, sp: [.1, 26], wv: .02, c: ['#fff8c0', '#ffc400', '#ff9a00'], tails: [1, 1.5, .055] },
+  anj: { w: .95, up: .24, fr: 2, wv: .07, c: ['#ffffff', '#ffe08a', '#ffb800'], wings: 1.25, parts: { halo: [.5, 12] } },
+  rex: { w: 1.2, up: .08, fr: 2.6, sp: [.13, 12], hz: 5, wv: 0, c: ['#ffe2b8', '#ff7a14', '#ff5200'], blades: [4, .95, .1], parts: { orbit: ['bar', 8, .95] } },
+  astra: { w: 1.05, up: .42, fr: 2, wv: .1, c: ['#ffe0fa', '#a060ff', '#ff50d0'], tails: [4, 1.15, .07], parts: { halo: [.6, 0], orbit: ['shard', 12, .9] } },
+  akuma: { w: 1.2, up: .72, fr: 3, sp: [.16, 18], wv: .03, c: ['#eaffb0', '#38c81a', '#0a2a08'], horns: [.32, .05], tails: [3, 1.4, .1], parts: { bolts: [4] } },
 };
 // the player's own fighter keeps the shape of his body type and burns in his own colours
 export const styleOf = s => { if (STYLE[s.id]) return STYLE[s.id]; const a = new THREE.Color(s.aura); return { ...(STYLE[s.body] || STYLE.ren), c: ['#' + a.clone().lerp(new THREE.Color('#fff'), .65).getHexString(), s.aura, s.aura] }; };

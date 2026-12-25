@@ -15,20 +15,20 @@ import { Anim, KEY, AIR, dribBall } from './anim.js';
 // d: seconds, v: dash speed, b: seconds of speed boost afterwards
 export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 }, snatch: { d: .4, v: 7.8, b: .1 }, doublecross: { d: .44, v: 6.6, b: .45 }, shamgod: { d: .44, v: 7.4, b: .5 } };
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
-const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast', 'beat', 'mag'];
+const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast', 'beat', 'mag', 'hop', 'parry', 'fly', 'lock', 'curse'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
 const TOP = 7.4, GRIPA = 32; // metres a second, metres a second squared
 const FLY = new Set(['dunk', 'hang', 'shoot', 'block']);
 export class Player {
   constructor(spec, alt, o) {
     this.ch = new Char(spec, alt, o); this.an = new Anim(this); this.sk = spec.st; this.up = NONE; this.R = roleOf(spec.id).p; this.hot = 0; this.fl = 0; this.flowT = 0; this.assist = 0; this.team = 0; this.mates = []; this.opps = []; this.dashN = this.dashM = 2; this.catchT = 0; this.spec = this.ch.spec; this.v = V(); this.mx = 0; this.mz = 0; this.state = 'move'; this.st = 0; this.has = false; this.hand = -1; this.dph = 0; this.ph = 0;
-    this.calm(); this.skT = this.skM = 1; this.cdF = 0; this.cdS = 0; this.cdJ = 0; this.combo = 0; this.comboT = 0; this.y = 0; this.lag = 0; this.exposed = 0;
+    this.calm(); this.skT = this.skM = 1; this.cdF = 0; this.cdS = 0; this.cdJ = 0; this.combo = 0; this.comboT = 0; this.y = 0; this.lift = 0; this.lag = 0; this.exposed = 0;
     this.en = 1; this.wind = 1; this.pk = {}; this.sprint = false; this.boost = 0; this.sep = 0; this.kind = 'cross'; this.runK = 0; this.ai = null; this.cine = null; this.stat = { pts: 0, dunk: 0, three: 0, ankle: 0, block: 0, steal: 0, perfect: 0, ult: 0, best: 0 };
   }
   get pos() { return this.ch.pos; }
   set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); if (state !== 'skill') this.vault = null; this.state = state; this.st = 0; }
   tune() { const s = this.sk; this.spd = (3.5 + s.spd * .75 + this.R.spd * .8) * UP.spd.v(this.up.spd); this.dashM = this.dashN = this.up.dash >= 5 ? 3 : 2; this.dashR = UP.dash.rate(this.up.dash) / lerp(3.2, 1.9, clamp(s.dash || 0)); this.stam = this.R.sprint * UP.spd.stam(this.up.spd); }
-  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = 0; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
+  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = this.hop = this.parry = this.fly = this.lock = this.curse = this.float = 0; this.ric = this.spot = null; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
   airborne() { return this.state === 'block' && this.st > .13 && this.st < .62; }
   place(x, z, yaw) { this.grabK = null; this.pos.set(x, 0, z); this.v.set(0, 0, 0); this.ch.yaw = yaw; this.ch.pitch = this.ch.roll = 0; this.ch.sq = 1; this.y = 0; this.state = 'move'; this.st = 0; this.catchT = 0; this.lag = 0; this.exposed = 0; this.combo = 0; this.boost = this.sep = 0; this.en = 1; this.wind = 1; this.runK = 0; this.ch.last.copy(this.pos); }
@@ -38,8 +38,10 @@ export class Player {
     const s = this.ch.scale, y = this.ch.yaw, side = this.hand * (.4 - this.runK * .04) * s, f = (.4 + this.runK * .42) * s; out.set(this.pos.x + Math.cos(y) * side + Math.sin(y) * f, 0, this.pos.z - Math.sin(y) * side + Math.cos(y) * f);
     const hy = dribBall(this.dph, s, BALL_R, db); out.y = hy.y; return out;
   }
+  rise(dt) { // lifted off the floor by wings or by somebody else's will, on top of whatever the body does
+    if (this.float > 0) this.float -= dt; const up = this.cine || ['fall', 'hang', 'dunk'].includes(this.state) ? 0 : this.float > 0 ? 1.25 + Math.sin(this.float * 4 + this.n) * .15 : this.fly > 0 && this.state !== 'shoot' ? 1.75 : 0; this.lift = up || this.lift > .01 ? damp(this.lift, up, up ? 5 : 9, dt) : 0; if (this.lift > .01 && !this.cine) this.pos.y = this.y + this.lift; }
   update(dt, rdt, foe, ball) {
-    if (this.frozen > 0) { this.frozen -= dt; if (!this.cine) this.ch.sil(this.frozen > 0 ? .5 : 0, '#93a4c8'); if (!this.cine && this.state !== 'dunk' && this.state !== 'hang') { this.ch.solve(); return; } } // his time stands still
+    if (this.frozen > 0) { this.frozen -= dt; if (!this.cine) this.ch.sil(this.frozen > 0 ? .5 : 0, this.float > 0 ? '#a06aff' : '#93a4c8'); this.rise(dt); if (this.float > 0 && !this.cine) this.ch.yaw += dt * 1.4; if (!this.cine && this.state !== 'dunk' && this.state !== 'hang') { this.ch.solve(); return; } } // his time stands still
     const c = this.ch; this.st += dt * (this.state === 'fall' ? this.upR || 1 : 1); this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
     let sq = 1; c.ik.L.w = c.ik.R.w = 0;
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
@@ -85,6 +87,7 @@ export class Player {
       else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; this.an.clip(n, this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); const o = st === 'skill' && this.vault; if (o) { const u = clamp(this.st / o.d), k = smooth(0, 1, u) * .5 + u * .5; this.pos.x = lerp(o.x0, o.x1, k); this.pos.z = lerp(o.z0, o.z1, k); this.y = 4 * u * (1 - u) * 1.75; c.pitch = PO.E.io(clamp((u - .08) / .84)) * Math.PI * 2; if (u >= 1) { this.vault = null; this.y = 0; c.pitch = 0; this.v.set(this.mx, 0, this.mz).multiplyScalar(this.spd); } } if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
       else if (st === 'emote') { if (this.emote instanceof Float32Array) buf.set(this.emote); else PO.sample(this.emote, this.st, buf); if (this.st > this.emD) this.set('move', .2); }
       this.pos.y = this.y; if (!FLY.has(st) && !this.vault) { if (this.y > 0) this.y = Math.max(0, this.y - 6 * dt); if (c.pitch) { c.pitch = Math.atan2(Math.sin(c.pitch), Math.cos(c.pitch)); c.pitch = Math.abs(c.pitch) < .01 ? 0 : damp(c.pitch, 0, 14, dt); } } // whatever cut a jump or a flip short, he comes down and straightens up
+      this.rise(dt); if (this.lift > .25 && (st === 'move' || st === 'feint')) { const k = Math.min(1, this.lift), P = PO.skyHold; for (let i = 0; i < buf.length; i++) buf[i] = lerp(buf[i], P[i], k * (this.has ? .8 : .5)); }
     }
     if (this.grabK && (this.cine || (this.state === 'hang' && this.st <= this.hangD))) this.grabRim(dt); else { this.grabK = null; c.ik.L.d = c.ik.R.d = null; }
     if (!this.cine && this.state === 'dunk') this.reachRim(this.dk);
