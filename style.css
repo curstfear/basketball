@@ -1,6 +1,6 @@
-@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2) format("woff2"); font-display: block; }
-@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=478878ed) format("woff2"); font-display: block; }
+@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=5e88a24e) format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=6781079d) format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --ink: #0b0709; --paper: #fff; --ac: #e3261b; --on: #fff;
@@ -348,10 +348,18 @@ button.dn { filter: brightness(.86); }
 .ab2 { display: grid; gap: 6px; flex: none; } .ab2 > div { display: grid; grid-template-columns: 62px 1fr; border: 3px solid var(--ink); } .ab2 dt { display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 12px; padding-bottom: 1px; } .ab2 dd { padding: 5px 9px 7px; min-width: 0; } .ab2 b { display: block; font: 400 15px/1.1 var(--display); } .ab2 span { display: block; margin-top: 3px; font-size: 12px; line-height: 1.25; } .ab2 .u dt { background: var(--ac); color: var(--on); border-right: 3px solid var(--ink); }
 /* price tag */
 .go2.buyb { padding: 0; gap: 0; align-items: stretch; justify-content: stretch; overflow: hidden; } .bb-l { position: relative; flex: 1; display: grid; place-items: center; padding: 0 12px 3px; min-width: 0; } .bb-l i { position: absolute; inset: 0; background: #ffe27a; transform-origin: 0 50%; } .bb-l b { position: relative; font: inherit; } .go2.buyb.poor { color: var(--ink); } .go2.buyb .pr { background: var(--ink); color: #fff; padding: 0 14px 3px; font-size: 18px; }
-@media (orientation: landscape) and (max-height: 430px) { .ab2 { gap: 5px; } .ab2 dd { padding: 3px 8px 5px; } .ab2 span { font-size: 11.500px; line-height: 1.2; margin-top: 2px; } .ab2 b { font-size: 14px; } .ab2.own .u { display: none; } }
+@media (orientation: landscape) and (max-height: 430px) { .ab2 { gap: 5px; } .ab2 dd { padding: 3px 8px 5px; } .ab2 span { font-size: 11.500px; line-height: 1.2; margin-top: 2px; } .ab2 b { font-size: 14px; } }
 @media (max-width: 900px) { .rks button { min-width: 35px; padding: 0 5px 2px; font-size: 15px; } }
 @media (max-width: 760px) { .rks button { min-width: 32px; padding: 0 4px 2px; font-size: 13px; height: 34px; } .tys, .fl.fg { width: 164px; } .fl.fg { width: 176px; } .tys { flex-wrap: wrap; top: calc(var(--st) + 62px); } .tys button { flex: 1 0 40%; height: 26px; } .fl.fg { top: calc(var(--st) + 119px); } .fl.fg { grid-auto-rows: 54px; gap: 6px; } .fl.fg .fc i { font-size: 22px; } .fl.fg .fc small { font-size: 10px; } .ab2 > div { grid-template-columns: 48px 1fr; } .ab2 dt { font-size: 11px; } }
 .pg-fighters .st:not(.o), .pg-pick .st { grid-template-columns: 76px 1fr; padding-right: 5px; }
 .pg-fighters .fp-h h2 { font-size: 29px; } @media (max-width: 760px) { .pg-fighters .fp-h h2 { font-size: 21px; } .pg-fighters .fp-h .rk { min-width: 26px; height: 27px; font-size: 14px; border-width: 2px; } .go2.buyb .pr { font-size: 15px; padding: 0 10px 3px; } .go2.buyb .bb-l { font-size: 16px; } }
-@media (max-width: 760px) { .fp.mine { gap: 4px; } .fp.mine .ro i { display: none; } .fp.mine .ab2 span { line-height: 1.12; margin-top: 1px; } .fp.mine .ab2 dd { padding: 2px 8px 4px; } }
 .fp-h .rk[data-r="SSS"] { font-size: 14px; padding: 0 5px 2px; }
+/* fighters: the list stands on a clean sheet, the filters are joined strips, an owned fighter has two tabs */
+.shelf { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: calc(var(--px) + 206px); background: #fff; border-right: 4px solid var(--ink); }
+.tys { gap: 0; border: 3px solid var(--ink); } .tys button { border: 0; border-right: 2px solid var(--ink); height: 28px; } .tys button:last-child { border-right: 0; }
+.fl.fg .fc { border-width: 2px; } .fl.fg .fc.can small { background: #fff; } .fl.fg .fc.can i { filter: none; opacity: .62; } .fl.fg .fc.can u { animation: none; } .fl.fg .fc em.rk { left: 0; top: 0; }
+.ftb { display: flex; border: 3px solid var(--ink); flex: none; } .ftb button { flex: 1; height: 32px; padding-bottom: 2px; font: 400 14px/1 var(--display); background: #fff; } .ftb [aria-selected="true"] { background: var(--ink); color: #fff; }
+.fp.mine { gap: 9px; } .fp.mine .xp { grid-template-columns: auto 1fr; } .fp.mine .st.o { grid-template-columns: 1fr 72px 78px; column-gap: 12px; font-size: 14px; } .fp.mine .st.o > span:first-child { grid-column: 1; grid-row: 1; font: 400 14px/1.1 var(--display); } .fp.mine .st.o .br { grid-column: 2; grid-row: 1 / 3; height: 12px; }
+.fp.mine .st.o small { grid-column: 1; grid-row: 2; font-size: 11px; line-height: 1.15; letter-spacing: 0; white-space: normal; color: #6b6468; } .fp.mine .st.o button { height: 34px; min-height: 34px; } .fp.mine .ro { font-size: 14px; line-height: 1.4; } .fp.mine .ro b { font-size: 14px; } .fp.mine .ab2 { gap: 9px; } .fp.mine .ab2 dd { padding: 8px 11px 11px; } .fp.mine .ab2 b { font-size: 17px; } .fp.mine .ab2 span { font-size: 13px; line-height: 1.3; margin-top: 4px; }
+.now { margin-top: auto; font-size: 13px; color: #6b6468; text-align: center; padding-bottom: 2px; }
+@media (max-width: 760px) { .shelf { width: calc(var(--px) + 178px); } .tys { flex-wrap: nowrap; } .tys button { flex: 1 1 auto; font-size: 10px; height: 26px; } .fl.fg { top: calc(var(--st) + 94px); } .fp.mine { gap: 7px; } .fp.mine .st.o { grid-template-columns: 1fr 48px 70px; column-gap: 9px; } .fp.mine .st.o small { font-size: 10px; } .fp.mine .ro { font-size: 12.500px; line-height: 1.3; } .ftb button { font-size: 12.500px; height: 30px; } }
