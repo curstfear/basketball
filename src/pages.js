@@ -47,7 +47,7 @@ const FEM = ['yuki', 'mika', 'amara'], her = id => (FEM.includes(id) || byId(id)
 const abil = id => `<dl class="ab2"><div><dt>Навык</dt><dd><b>${SKILLS[id].name}</b><span>${SKILLS[id].text}</span></dd></div><div class="u"><dt>Ульта</dt><dd><b>${byId(id).ult}</b></dd></div></dl>`;
 // buying: what is missing on the left with the savings filling up behind it, the price in its own black tag
 const buyBtn = (act, t, p) => { const ok = prog.coins >= p; return `<button class="go2 buyb ${ok ? 'y' : 'poor'}" data-do="${act}" aria-label="${ok ? `${t} за ${p}` : `Не хватает ${p - prog.coins}, цена ${p}`}"><span class="bb-l">${ok ? '' : `<i style="transform:scaleX(${cl(prog.coins / p, 0, 1).toFixed(3)})"></i>`}<b>${ok ? t : `Ещё ${num(p - prog.coins)}`}</b></span>${price(p)}</button>`; };
-let fTab = 'up', fRank = '', fType = ''; const typeOf = t => TYPES.find(q => q[0] === t)[2];
+let fTab = 'up', fRank = '', fType = '', fOpen = false; const typeOf = t => TYPES.find(q => q[0] === t)[2];
 const listed = () => ROSTER.filter(r => (!fRank || r.rank === fRank) && (!fType || typeOf(fType).includes(r.id))).sort((a, b) => RANK[a.rank] - RANK[b.rank] || a.price - b.price).map(r => r.id);
 function refilter() { const L = listed(); sfx('click'); if (!L.includes(view)) view = L[0]; draw(); show(1); }
 
@@ -85,11 +85,14 @@ export const PAGES = {
   fighters() {
     const s = byId(view), own = prog.owned(view), x = prog.xp(view), v = prog.stats(view), b = prog.base(view), rows = STATS.filter(q => own || q.id !== 'dash').map(q => { const i = prog.upInfo(view, q.id), k = q.id === 'dash' ? v.dash : v[q.id] / 1.3, b0 = q.id === 'dash' ? 0 : (b[q.id] || 0) / 1.3; return `<div class="st${own ? ' o' : ''}"><span>${q.name}</span><span class="br"><i style="transform:scaleX(${k.toFixed(3)})"></i>${own ? `<u style="transform:scaleX(${b0.toFixed(3)})"></u>` : ''}</span>${own ? `<small>${i.max || i.n === 4 ? UP[q.id].max : UP[q.id].text(i.n || 1).split(', ')[0]}</small>` : ''}${own ? i.max ? '<b class="mx">Макс</b>' : !i.lvlOk ? `<b class="mx">с ${i.level} ур.</b>` : `<button data-do="up:${q.id}" ${i.ok ? '' : 'class="poor"'} aria-label="${q.name}: улучшить за ${i.cost}">${price(i.cost)}</button>` : ''}</div>`; }).join('');
     const L = listed(), has = (r, t) => ROSTER.some(f => (!r || f.rank === r) && (!t || typeOf(t).includes(f.id))), tb = (k, on, v, t, ok) => `<button role="tab" aria-selected="${on}" data-do="${k}:${v}" ${ok ? '' : 'disabled'}>${t}</button>`;
-    return `${top('Бойцы', `<div class="rks" role="tablist" aria-label="Ранг">${['', ...Object.keys(RANK).filter(r => has(r))].map(r => tb('rank', fRank === r, r, r || 'Все', has(r, fType))).join('')}</div>`)}<div class="swipe low"></div><div class="shelf"></div>
-    <div class="tys" role="tablist" aria-label="Тип">${TYPES.map(([k, t]) => tb('type', fType === k, k, t, has(fRank, k))).join('')}</div>
+    const tl = TYPES.find(q => q[0] === fType)?.[1], cap = [fRank, tl].filter(Boolean).join(' ');
+    return `${top('Бойцы')}<div class="swipe low"></div>
+    <button class="flt${cap ? ' on' : ''}" data-do="filt" aria-expanded="${fOpen}" aria-label="Фильтр${cap ? `: ${cap}` : ''}">${cap || 'Фильтр'}</button>
     <div class="fl fg scroll" role="radiogroup" aria-label="Боец">${L.map(id => { const r = byId(id), o = prog.owned(id), c = !o && prog.canBuy(id); return `<button role="radio" aria-checked="${id === view}" class="fc${o ? '' : c ? ' can' : ' no'}" style="${col(r)}" data-do="fighter:${id}" aria-label="${r.name}, ранг ${r.rank}${o ? '' : c ? ', можно открыть' : ', закрыт'}"><i>${r.kanji}</i><small>${r.name}</small><em class="rk" data-r="${r.rank}">${r.rank}</em>${o ? '' : c ? `<u>${coin}</u>` : I.lock}</button>`; }).join('')}</div>
-    <div class="fp${own ? ' mine' : ''}"><div class="fp-h"><h2>${s.name}</h2><i class="rk" data-r="${s.rank}">${s.rank}</i></div>${own ? `<div class="ftb" role="tablist">${[['up', 'Прокачка'], ['sk', 'Умения']].map(([k, t]) => `<button role="tab" aria-selected="${fTab === k}" data-do="ftab:${k}">${t}</button>`).join('')}</div>` : ''}${own && fTab === 'up' ? `<div class="xp"><span>Уровень ${x.level}</span>${bar(x.k)}</div><div class="sts">${rows}</div>` : `<p class="ro"><b>${ROLES[view].name}</b> ${ROLES[view].plus}. <i>Минус: ${ROLES[view].minus}.</i></p>${own ? '' : `<div class="sts">${rows}</div>`}${abil(view)}`}
-    ${!own ? buyBtn('buy', 'Открыть', prog.price(view)) : prog.hero === view ? `<p class="now">Сейчас играешь за ${her(view)}</p>` : `<button class="go2" data-do="use">Играть за ${her(view)}</button>`}</div>`;
+    <div class="nm"><i class="rk" data-r="${s.rank}">${s.rank}</i><h2>${s.name}</h2></div>
+    <div class="fp fpx${own ? ' mine' : ''}"><div class="fp-r"><b>${ROLES[view].name}</b></div>${own ? `<div class="ftb" role="tablist">${[['up', 'Прокачка'], ['sk', 'Умения']].map(([k, t]) => `<button role="tab" aria-selected="${fTab === k}" data-do="ftab:${k}">${t}</button>`).join('')}</div>` : ''}${own && fTab === 'up' ? `<div class="xp"><span>Уровень ${x.level}</span>${bar(x.k)}</div><div class="sts">${rows}</div>` : `<p class="ro">${ROLES[view].plus}. <i>Минус: ${ROLES[view].minus}.</i></p>${own ? '' : `<div class="sts">${rows}</div>`}${abil(view)}`}
+    ${!own ? buyBtn('buy', 'Открыть', prog.price(view)) : prog.hero === view ? `<p class="now">Сейчас играешь за ${her(view)}</p>` : `<button class="go2" data-do="use">Играть за ${her(view)}</button>`}</div>
+    ${fOpen ? `<button class="fsc" data-do="filt" aria-label="Закрыть фильтр"></button><div class="fpo"><h3>Ранг</h3><div class="rks" role="tablist" aria-label="Ранг">${['', ...Object.keys(RANK).filter(r => has(r))].map(r => tb('rank', fRank === r, r, r || 'Все', has(r, fType))).join('')}</div><h3>Тип</h3><div class="tys" role="tablist" aria-label="Тип">${tb('type', !fType, '', 'Все', true)}${TYPES.map(([k, t]) => tb('type', fType === k, k, t, has(fRank, k))).join('')}</div></div>` : ''}`;
   },
   shop() {
     const L = COS[shopTab], cur = prog.cos(), it = L.find(q => q.id === shopSel) || L[0], own = prog.cosOwned(it.id), on = cur[shopTab].id === it.id;
@@ -122,7 +125,7 @@ async function offline() { // how much of the game already lives on the phone
 const see = e => { const p = e.closest('.scroll'); if (!p) return; const a = e.getBoundingClientRect(), b = p.getBoundingClientRect(), m = 9; if (a.top < b.top + m) p.scrollTop -= b.top + m - a.top; else if (a.bottom > b.bottom - m) p.scrollTop += a.bottom - b.bottom + m; if (a.left < b.left + m) p.scrollLeft -= b.left + m - a.left; else if (a.right > b.right - m) p.scrollLeft += a.right - b.right + m; }; // the chosen fighter is never outside the list
 export const LIVE = {}; // what a page does right after it is drawn
 export const PARENT = { play: () => (node ? 'career' : 'home'), help: () => 'settings', about: () => 'settings', gfx: () => 'settings' };
-export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'fighter', shop: 'fighter', gfx: 'fighter', reveal: 'reveal' };
+export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'hero', shop: 'fighter', gfx: 'fighter', reveal: 'reveal' };
 
 export const talk = { who: null }; // who is speaking on the campaign page
 const who = () => (page === 'fighters' || page === 'reveal' ? view : page === 'my' ? 'my' : page === 'pick' ? pk : page === 'talk' ? talk.who || prog.hero : prog.hero);
@@ -131,7 +134,7 @@ export function draw(anim) {
   cancelAnimationFrame(raf); if (page === 'shop') shopLoop(); if (page === 'settings') offline(); bindSwipe(); call('hold', page !== 'shop' || shopTab !== 'trail'); /* the preview has its own ball */ installHint(page === 'home'); LIVE[page]?.();
 }
 export function show(dir = 0, force) { const id = who(), k = id + prog.owned(id); if (!STAGE[page] || (k === shown && !force)) return; shown = k; call('show', id, { locked: page !== 'pick' && page !== 'talk' && !prog.owned(id), dir }); }
-export function go(p, dir = 0) { if (prog.first) p = 'pick'; if (p !== 'settings') wipe = 0; if (p !== 'play') slot = null; if (p === 'home') node = null; if (page === 'shop' && p !== 'shop') call('wear', null); if (p === 'shop') shopSel = prog.cos()[shopTab].id; page = p; draw(true); call('stage', STAGE[p] || 'none'); show(dir); }
+export function go(p, dir = 0) { if (prog.first) p = 'pick'; fOpen = false; if (p !== 'settings') wipe = 0; if (p !== 'play') slot = null; if (p === 'home') node = null; if (page === 'shop' && p !== 'shop') call('wear', null); if (p === 'shop') shopSel = prog.cos()[shopTab].id; page = p; draw(true); call('stage', STAGE[p] || 'none'); show(dir); }
 
 export const ACT = {
   go(p) { sfx('click'); if (p === 'shop' && page === 'shop') return; go(p); }, back() { sfx('back'); if (slot !== null) { slot = null; return draw(); } go(PARENT[page]?.() || 'home'); },
@@ -146,7 +149,7 @@ export const ACT = {
     if (a === 0 && !prog.owned(old)) return ui_toast('За закрытого бойца играть нельзя'); if (a >= 0) me[a] = old; else if (b >= 0) opp[b] = old; arr[i] = id; pick.me[n] = me; if (!node) { pick.opp[n] = opp; if (slot >= 5) pick.pin = true; } leader(me[0]); sfx('swap'); slot = null; draw(); },
   court(d) { pick.court = CK[(CK.indexOf(pick.court) + +d + CK.length) % CK.length]; sfx('click'); savePick(); draw(); }, diff(d) { pick.diff = (pick.diff + +d + DIFF.length) % DIFF.length; sfx('click'); savePick(); draw(); }, mode(k) { if (k === 'rd') { if (pick.target) pick.pts = pick.target; pick.target = 0; } else if (!pick.target) pick.target = pick.pts || 11; sfx('click'); savePick(); draw(); }, target(d) { const L = TARGETS.slice(0, 3); pick.target = L[(L.indexOf(goal()) + +d + L.length) % L.length]; sfx('click'); savePick(); draw(); },
   dice() { pick.opp[pick.size] = []; pick.pin = false; sfx('swap'); draw(); }, start: play,
-  ftab(k) { fTab = k; sfx('click'); draw(); }, rank(r) { fRank = r; refilter(); }, type(t) { fType = fType === t ? '' : t; refilter(); },
+  filt() { fOpen = !fOpen; sfx('click'); draw(); }, ftab(k) { fTab = k; sfx('click'); draw(); }, rank(r) { fRank = r; refilter(); }, type(t) { fType = fType === t ? '' : t; refilter(); },
   fighter(id) { const L = listed(), d = Math.sign(L.indexOf(id) - L.indexOf(view)); if (page !== 'fighters') fRank = fType = ''; view = id; sfx('swap'); if (page === 'fighters') { draw(); show(d); } else go('fighters'); },
   use() { leader(view); sfx('click'); draw(); },
   up(k) { if (prog.up(view, k)) { sfx('levelup'); draw(); pop(P.querySelectorAll('.st')[STATS.findIndex(q => q.id === k)], 'hit'); pop($('.purse', P)); } else { sfx('deny'); pop($('.purse', P), 'no'); } },
@@ -212,7 +215,7 @@ Object.assign(ACT, { points() { if (!pick.target) pick.target = pick.pts || 11; 
 const VER = typeof __BUILD__ === 'string' ? new Date(__BUILD__).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'тест';
 let gapW = 0, gapV = .34;
 export const pages = {
-  gap() { const w = innerWidth, a = $('.fl', P), b = $('.fp', P); if (b && gapW !== w + page) { gapW = w + page; const l = a ? a.getBoundingClientRect().right : 0, r = b.getBoundingClientRect().left + 22; gapV = (l + r) / 2 / w; } return gapV; }, // where the fighter stands: the middle between the list and the panel
+  gap() { const w = innerWidth, a = $('.fl', P), b = $('.fp', P); if (b && gapW !== w + page) { gapW = w + page; const l = a ? a.getBoundingClientRect().right : 0, r = b.getBoundingClientRect().left + (page === 'fighters' ? 14 : 22); gapV = (l + r) / 2 / w; } return gapV; }, // where the fighter stands: the middle between the list and the panel
   init(root) { R = root; P = $('.menu', R); loadPick(); track = LS.get('track', null); view = prog.hero; R.addEventListener('click', e => { const b = e.target.closest?.('[data-do]'); if (!b || b.disabled) return; const [k, ...a] = b.dataset.do.split(':'); ACT[k]?.(a.join(':')); }); let x = 0, y = null, sc = null, mv = 0; // own scrolling: page touches are cancelled everywhere and the shell may be rotated
     R.addEventListener('pointerdown', e => { sc = e.target.closest?.('.scroll'); y = e.clientY; x = e.clientX; mv = 0; }); R.addEventListener('pointermove', e => { if (!sc || y === null) return; sc.scrollTop -= e.clientY - y; sc.scrollLeft -= e.clientX - x; mv += Math.hypot(e.clientY - y, e.clientX - x); y = e.clientY; x = e.clientX; }); for (const t of ['pointerup', 'pointercancel']) R.addEventListener(t, () => { y = null; sc = null; }); R.addEventListener('click', e => { if (mv > 10) { e.stopPropagation(); mv = 0; } }, true); },
   open(p) { if (p) page = p; if (page === 'play' || page === 'reveal') page = page === 'play' && back === 'career' ? 'career' : 'home'; shown = ''; go(page); }, draw: () => draw(), next: () => ACT.toMenu(),
