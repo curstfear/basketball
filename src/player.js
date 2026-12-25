@@ -39,7 +39,7 @@ export class Player {
     let sq = 1; c.ik.L.w = c.ik.R.w = 0;
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
     else {
-      if (this.lastF === undefined || (this.windT = Math.max(0, (this.windT || 0) - dt)) <= 0) this.wind = clamp(this.wind + dt * (this.has ? (this.run ? .1 : .19) : .3)); // breath for dribbling comes back between moves
+      if (this.lastF === undefined || (this.windT = Math.max(0, (this.windT || 0) - dt)) <= 0) this.wind = clamp(this.wind + dt * (this.has ? (this.run ? .07 : .14) : .3)); // breath for dribbling comes back between moves
       const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 * this.stam : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.28 : 1) * (this.haste > 0 ? 1.2 : 1) * (this.slowT > 0 ? .2 : 1), ax = 0, az = 0;
       const st = this.state;
       if (st === 'move') { const l = Math.hypot(this.mx, this.mz), k = l > 1 ? 1 / l : 1; if (this.lag > 0) max *= .35; ax = this.mx * k * max; az = this.mz * k * max; const acc = run ? 7 : 12; this.v.x = damp(this.v.x, ax, acc, dt); this.v.z = damp(this.v.z, az, acc, dt); }

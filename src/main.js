@@ -11,6 +11,8 @@ import { prog } from './prog.js';
 import { dress } from './looks.js';
 import { after as modeAfter } from './modes.js';
 import './modepages.js';
+import './taskpage.js';
+import { TASKS } from './tasks.js';
 import { loadMotion } from './anim.js';
 import { B as G_B, M, startMatch, endMatch, updateMatch, playCam, press, release, flick, tap } from './game.js';
 import { Cine } from './cine.js';
@@ -56,7 +58,7 @@ async function saveEdit() {
   try { const len = 11; let t0 = performance.now(), iv = setInterval(() => ui.editState('rec', { k: Math.min(.98, (performance.now() - t0) / 1000 / Edit.length) }), 200); ui.editState('rec', { k: 0 }); const f = await recordEdit(canvas, star(), M.all, lastRes?.win); clearInterval(iv); if (!M) return; video = f; holdLast(); ui.editState('ready', { canSave }); } catch (e) { console.warn(e); ui.editState('done', { canSave: false }); ui.hud.toast('Этот браузер не умеет писать видео', { col: '#ffd400' }); }
 }
 const cb = {
-  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n) { A.sfx(n); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); },
+  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); },
   pause() { if (S.mode === 'play' || S.mode === 'cine') { paused = true; ui.screen('pause'); A.lowpass(380, .1); } }, resume() { paused = false; ui.screen(S.mode === 'cine' ? 'cine' : 'match'); A.lowpass(20000, .1); }, quit() { A.lowpass(20000, .1); toMenu(); },
   rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else game.skip(); }, touch() { if (M?.after) game.skip(); },
 };
@@ -79,5 +81,5 @@ async function boot() {
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER) { try { await loadHuman(r.id); } catch { } } });
 }
-if (Q.has('manual') || Q.has('dev')) window.DEV = { PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid };
+if (Q.has('manual') || Q.has('dev')) window.DEV = { TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid };
 boot().catch(e => { console.error(e); ui.loadText?.('Не загрузилось. Проверь интернет и открой снова'); });

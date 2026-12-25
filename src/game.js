@@ -126,9 +126,9 @@ function dunkCam(p) {
     else camSet(tw.set(c.x + sd * 1.3 * f, c.y + 1.9, c.z + 1.7 * f), tx, 56, sd * .14); }, 4);
 }
 const NAMES = { snatch: 'СНЭТЧ', doublecross: 'ДВОЙНОЙ КРОСС', shamgod: 'ШЕМГОД', cross: 'КРОССОВЕР', legs: 'МЕЖДУ НОГ', behind: 'ЗА СПИНОЙ', spin: 'РАЗВОРОТ', step: 'СТЕПБЭК', hesi: 'ХЕЗИ' };
-const COST = { legs: .1, hesi: .15, cross: .17, behind: .19, step: .2, spin: .22 }; // breath per move, 1 is a full ring
+const COST = { legs: .14, hesi: .2, cross: .23, behind: .25, step: .27, spin: .3 }; // breath per move, 1 is a full ring
 function breath(p, kind) { // false: too tired for this move
-  const beat = p.lastF !== undefined && M.t - p.lastF > .3 && M.t - p.lastF < .72, c = (COST[kind] || .18) * p.R.wind * UP.spd.drib(p.up.spd) * (p.pk.p_wind ? .67 : 1) * (beat ? .8 : 1);
+  const beat = p.lastF !== undefined && M.t - p.lastF > .3 && M.t - p.lastF < .72, c = (COST[kind] || .24) * p.R.wind * UP.spd.drib(p.up.spd) * (p.pk.p_wind ? .67 : 1) * (beat ? .8 : 1);
   if (p.wind < c) { p.cdF = .3; if (p === M.hero && !(M.t - (M.windTip ?? -9) < .9)) { M.windTip = M.t; ui.hud.toast('Нет сил', { col: '#ff8a7a', dur: 600 }); ui.hud.noWind?.(); A.sfx('deny', { v: .5 }); tip('wind', 'Кольцо вокруг «Дрибла» показывает силы. Подожди секунду, отдай пас или бросай'); } return false; }
   p.wind -= c; p.windT = .5; return true;
 }
@@ -144,7 +144,7 @@ export function feint(p, kind, x, z) {
   }
 }
 export function ankles(p, f, clean, quiet) {
-  f.fallK = clean || Math.random() < .4 ? 1 : 0; f.set('fall', .06); f.v.set(-p.fx * 2.4, 0, -p.fz * 1.2 - .4); p.stat.ankle++; p.wind = Math.min(1, p.wind + .3); gain(p, .3); p.ch.auraK = 1; const mine = p.team === 0; ui.hud.warn(null); f.ch.face(3); later(1.4, () => f.ch.face(0));
+  f.fallK = clean || Math.random() < .4 ? 1 : 0; f.set('fall', .06); f.v.set(-p.fx * 2.4, 0, -p.fz * 1.2 - .4); p.stat.ankle++; p.wind = Math.min(1, p.wind + .2); gain(p, .3); p.ch.auraK = 1; const mine = p.team === 0; ui.hud.warn(null); f.ch.face(3); later(1.4, () => f.ch.face(0));
   A.sfx('fall'); A.sfx('impact', { v: .85 }); inkHit(p.spec.c2); hitstop(.07); slow(.22, mine ? .85 : .45); kick(.7, .035, .1, .9); sfxText('ズザァ', { col: p.spec.c2, side: p.fx > 0 ? -1 : 1 }); if (!quiet) word(mine ? 'ЩИКОЛОТКИ' : 'ПОЙМАЛ', { font: 'dela', size: .9, y: .34, rot: -.06, col: '#fff', stroke: p.spec.c1, dur: .8, anim: 'slam' }); Rec.mark('ankle', p, 3, .1);
   if (mine && !quiet && Math.random() < .5) shot(t => { const c = f.ch.chestPos(tv), s = p.pos.x > f.pos.x ? -1 : 1; camSet(tw.set(c.x + s * 2.3 * fit(), .55, c.z + 1.9 * fit() - t * .5), tx.set(lerp(c.x, p.pos.x, .35), .95, lerp(c.z, p.pos.z, .35)), 52, s * .09); }, .8);
 }

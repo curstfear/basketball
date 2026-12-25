@@ -1,5 +1,6 @@
 // Progress: coins, fighters, upgrades, career, tasks, cosmetics. No DOM here, so node can simulate it.
 import { ROSTER, byId } from './roster.js';
+import { TASKS, taskById, advance, FIRST, SLOTS, SWAPS, SWAPMAX, CHEST } from './tasks.js';
 import { KITS, SHOES, GEAR, HAIR, NUMS, BOOMS, PERKS, SLOT2 } from './looks.js';
 
 const KEY = 'dunk.save', V = 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -58,26 +59,24 @@ export const starGoals = n => ['Победа', `Отрыв ${MARGIN} очка и
 // opponents of a node: the boss leads his own match, the rest rotate through the roster
 export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !(x === 'ryuga' && d < 3)) out.push(x); } return out; }
 
-// ---------- tasks ----------
-const T = (id, st, n, text, coins) => ({ id, st, n, text, coins: Math.round(coins * .045) * 10 });
-export const TASKS = [
-  T('win2', 'win', 2, 'Выиграй 2 матча', 120), T('team', 'team', 2, 'Сыграй 2 командных матча', 110), T('five', 'five', 1, 'Сыграй матч 5х5', 120), T('dunk6', 'dunk', 6, 'Забей 6 данков', 110), T('three4', 'three', 4, 'Забей 4 трёхочковых', 120),
-  T('ankle5', 'ankle', 5, 'Урони соперника 5 раз', 120), T('block4', 'block', 4, 'Поставь 4 блока', 130), T('pblock2', 'pblock', 2, 'Поставь 2 блока точно в цель', 140), T('steal4', 'steal', 4, 'Отбери мяч 4 раза', 110), T('pass5', 'pass', 5, 'Отдай 5 голевых пасов', 130),
-  T('alley2', 'alley', 2, 'Заверши 2 аллей-упа', 150), T('perf6', 'perfect', 6, 'Попади 6 раз в идеальный тайминг', 120), T('ult3', 'ult', 3, 'Выпусти 3 ульты', 130), T('style', 'style', 3000, 'Набери 3000 очков стиля', 130), T('pts30', 'pts', 30, 'Набери 30 очков', 110), T('dash15', 'dash', 15, 'Сделай 15 рывков', 100),
-];
-
 // ---------- save ----------
 let S = null; export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold
-const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', base: null, perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
-function newTask() { if (!S.bag.length) S.bag = TASKS.map(t => t.id).filter(id => !S.tasks.some(q => q.id === id)).map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); const id = S.bag.pop(); return { id, k: 0 }; }
+const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', base: null, perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], tv: 0, swaps: SWAPS, chest: 0, plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
+// a fresh task: never one that hangs on the board, a different kind if possible, and only a doable one
+function newTask(not) {
+  const on = S.tasks.map(q => q.id), kinds = on.map(id => taskById(id)?.ic), fits = id => { const t = taskById(id); return t && id !== not && !on.includes(id) && (!t.can || t.can(prog)); };
+  for (let i = 0; i < 2; i++) { let k = S.bag.findIndex(id => fits(id) && kinds.filter(x => x === taskById(id).ic).length < (i ? 9 : 1)); if (k < 0 && i) { S.bag = TASKS.map(t => [Math.random(), t.id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); k = S.bag.findIndex(fits); } if (k >= 0) return { id: S.bag.splice(k, 1)[0], k: 0 }; }
+}
+function spend(n) { S.coins -= n; bump('spend', n); }
+function bump(how, n) { for (const q of S.tasks) { const t = taskById(q.id); if (t.how === how) q.k = Math.min(t.n, q.k + n); } }
 function load() {
   const o = json(KEY, null); S = o && typeof o === 'object' ? { ...blank(), ...o, v: V } : blank();
   if (o && !Array.isArray(o.base) && (o.plays || o.earned || o.coins)) S.base = [...START]; // players from before the choice keep all three
   if (!o) { // saves of the first version: wins per fighter, and the boss opened by beating him
     const w = json('dunk.wins', null), h = json('dunk.hero', null); if (w || h) { S.base = [...START]; const all = Object.values(w || {}).filter(Array.isArray); S.own.push('kage'); if (all.some(l => l.includes('ryuga'))) S.own.push('ryuga'); S.wins = all.reduce((q, l) => q + l.length, 0); S.plays = S.wins; S.coins = Math.min(800, S.wins * 80); if (typeof h === 'string' && byId(h)) S.hero = h; }
-    S.tasks = [{ id: 'dunk6', k: 0 }, { id: 'team', k: 0 }, { id: 'win2', k: 0 }]; save();
+    S.tasks = FIRST.map(id => ({ id, k: 0 })); S.tv = 1; save();
   }
-  S.tasks = S.tasks.filter(q => TASKS.some(t => t.id === q.id)); S.bag = S.bag.filter(id => TASKS.some(t => t.id === id)); while (S.tasks.length < 3) S.tasks.push(newTask()); if (!prog.owned(S.hero)) S.hero = S.base?.[0] || 'ren';
+  if (S.tv !== 1) { S.tv = 1; S.bag = []; } S.tasks = S.tasks.filter(q => taskById(q.id)); S.bag = S.bag.filter(taskById); while (S.tasks.length < SLOTS) S.tasks.push(newTask()); if (!prog.owned(S.hero)) S.hero = S.base?.[0] || 'ren';
 }
 const save = () => put(KEY, JSON.stringify(S));
 const lvl = x => { let l = 1; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { level: l, k: l >= MAXL ? 1 : x / need(l), left: l >= MAXL ? 0 : need(l) - x }; };
@@ -85,13 +84,13 @@ const lvl = x => { let l = 1; while (l < MAXL && x >= need(l)) { x -= need(l); l
 export const prog = {
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
   get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
-  owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price,
-  buy(id) { const p = price(id); if (this.owned(id) || S.coins < p) return false; S.coins -= p; S.own.push(id); save(); return true; },
+  owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && S.coins >= price(id); },
+  buy(id) { const p = price(id); if (this.owned(id) || S.coins < p) return false; spend(p); S.own.push(id); save(); return true; },
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
-  commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; S.coins -= n; save(); return true; },
+  commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; spend(n); save(); return true; },
   ups(id) { if (id === 'my') { const a = S.my?.at || {}, o = {}; for (const { id: k } of STATS) o[k] = (a[k] || 0) >> 1; return o; } return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, ...S.up[id] }; },
   upInfo(id, stat) { const n = this.ups(id)[stat]; if (n >= STEPS) return { n, max: true }; const cost = STEP_COST[n], level = STEP_LEVEL[n]; return { n, cost, level, lvlOk: this.level(id) >= level, ok: this.owned(id) && S.coins >= cost && this.level(id) >= level }; },
-  up(id, stat) { const i = this.upInfo(id, stat); if (!i.ok) return false; S.coins -= i.cost; (S.up[id] ||= {})[stat] = i.n + 1; save(); return true; },
+  up(id, stat) { const i = this.upInfo(id, stat); if (!i.ok) return false; spend(i.cost); bump('up', 1); (S.up[id] ||= {})[stat] = i.n + 1; save(); return true; },
   stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, dash: 0, ...s }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },
   base(id) { const s = byId(id)?.st || {}; return { def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s }; },
   // cosmetics: null trail colours mean the fighter's own
@@ -99,18 +98,27 @@ export const prog = {
   cosOwned(id) { return S.cosOwn.includes(id) || id.endsWith('_own'); },
   // perks: owned for good, one or two are on
   perk(id) { return S.perks.includes(id); }, perkOwned(id) { return S.perkOwn.includes(id); }, get slots() { return S.slot2 ? 2 : 1; }, get perks() { return S.perks.slice(); },
-  perkTap(id) { const p = PERKS.find(x => x.id === id); if (!p) return ''; if (!this.perkOwned(id)) { if (S.coins < p.price) return ''; S.coins -= p.price; S.perkOwn.push(id); if (S.perks.length < this.slots) S.perks.push(id); save(); return 'buy'; } const i = S.perks.indexOf(id); if (i >= 0) S.perks.splice(i, 1); else { while (S.perks.length >= this.slots) S.perks.shift(); S.perks.push(id); } save(); return 'set'; },
-  slotBuy() { if (S.slot2 || S.coins < SLOT2) return false; S.coins -= SLOT2; S.slot2 = true; save(); return true; },
-  cosTake(kind, id) { const it = COS[kind].find(x => x.id === id); if (!it) return false; if (!this.cosOwned(id)) { if (S.coins < it.price) return false; S.coins -= it.price; S.cosOwn.push(id); } S[kind] = id; save(); return true; },
+  perkTap(id) { const p = PERKS.find(x => x.id === id); if (!p) return ''; if (!this.perkOwned(id)) { if (S.coins < p.price) return ''; spend(p.price); S.perkOwn.push(id); if (S.perks.length < this.slots) S.perks.push(id); save(); return 'buy'; } const i = S.perks.indexOf(id); if (i >= 0) S.perks.splice(i, 1); else { while (S.perks.length >= this.slots) S.perks.shift(); S.perks.push(id); } save(); return 'set'; },
+  slotBuy() { if (S.slot2 || S.coins < SLOT2) return false; spend(SLOT2); S.slot2 = true; save(); return true; },
+  cosTake(kind, id) { const it = COS[kind].find(x => x.id === id); if (!it) return false; if (!this.cosOwned(id)) { if (S.coins < it.price) return false; spend(it.price); S.cosOwn.push(id); } S[kind] = id; save(); return true; },
   // career
   stars(node) { return (S.stars[node] || 0).toString(2).replace(/0/g, '').length; }, starBits(node) { return S.stars[node] || 0; },
   districtStars(d) { return d.nodes.reduce((q, n) => q + this.stars(n.id), 0); }, allStars() { return NODES.reduce((q, n) => q + this.stars(n.id), 0); },
   open(node) { const i = NODES.findIndex(n => n.id === node); return i <= 0 || (S.stars[NODES[i - 1].id] || 0) > 0; },
   next() { return NODES.find(n => !(S.stars[n.id] || 0)) || null; },
   // tasks
-  tasks() { return S.tasks.map((q, i) => { const t = TASKS.find(x => x.id === q.id); return { i, id: t.id, text: t.text, n: t.n, k: Math.min(q.k, t.n), coins: t.coins, done: q.k >= t.n }; }); },
-  claim(i) { const t = this.tasks()[i]; if (!t?.done) return 0; S.coins += t.coins; S.earned += t.coins; S.tasks[i] = newTask(); save(); return t.coins; },
-  ready() { return this.tasks().filter(t => t.done).length; },
+  tasks() { return S.tasks.map((q, i) => { const t = taskById(q.id); return { i, id: t.id, ic: t.ic, hard: t.hard, text: t.text, n: t.n, k: Math.min(q.k, t.n), was: Math.min(q.s || 0, q.k), coins: t.coins, done: q.k >= t.n }; }); },
+  seen() { for (const q of S.tasks) q.s = q.k; save(); },
+  claim(i) { const t = this.tasks()[i]; if (!t?.done) return 0; S.coins += t.coins; S.earned += t.coins; S.chest = Math.min(CHEST, S.chest + 1); S.tasks[i] = newTask(t.id); save(); return t.coins; },
+  ready() { return this.tasks().filter(t => t.done).length + +(S.chest >= CHEST); },
+  get swaps() { return S.swaps; }, swap(i) { const t = this.tasks()[i]; if (!t || t.done || S.swaps < 1) return false; S.swaps--; S.tasks[i] = newTask(t.id); save(); return true; },
+  // every fifth reward fills a chest: gold, sometimes a thing from the shop
+  get chest() { return S.chest; }, chestMax: CHEST,
+  openChest() {
+    if (S.chest < CHEST) return null; S.chest = 0; const L = Object.keys(COS).flatMap(kind => COS[kind].filter(c => c.price && c.price <= 420 && !this.cosOwned(c.id)).map(it => ({ kind, it })));
+    if (L.length && Math.random() < .25) { const w = L[Math.random() * L.length | 0]; S.cosOwn.push(w.it.id); save(); return w; }
+    const r = Math.random(), coins = r < .5 ? 60 : r < .85 ? 100 : 200; S.coins += coins; S.earned += coins; save(); return { coins };
+  },
   // match over
   end({ cfg = {}, win = false, score = [0, 0], hero = S.hero, st = {}, style = 0 } = {}) {
     const n = k => Math.max(0, Number(st[k]) || 0), size = cfg.size || 1, diff = clamp(cfg.diff ?? .3, 0, 1), long = clamp((cfg.target || 11) / 11, 1, 1.7), parts = [], add = (label, value) => { value = Math.round(value); if (value > 0) parts.push({ label, value }); };
@@ -118,7 +126,7 @@ export const prog = {
     add(win ? 'Победа' : 'Матч сыгран', (win ? 45 : 14) * long * (1 + (size - 1) * .06)); add('Сложность', win ? 45 * diff * long : 8 * diff); add('Игра', Math.min(30, n('dunk') + n('three') * 2 + n('ankle') + n('block') * 2 + n('pblock') * 3 + n('steal') + n('pass') + n('alley') * 3 + n('ult') * 2)); add('Стиль', Math.min(20, style / 150)); if (st.mvp) add('Лучший игрок', 8); if (win && S.streak > 1) add('Серия побед: ' + S.streak, Math.min(5, S.streak - 1) * 4);
     if (S.club?.b.shop) add('Фан-шоп', S.club.b.shop * 3); if (this.perk('p_gold')) add('Золотая жила', parts.reduce((q, p) => q + p.value, 0) * .25);
     let stars = null; const node = cfg.career && nodeById(cfg.career); if (node) { const had = S.stars[node.id] || 0, got = win ? 1 | (score[0] - score[1] >= MARGIN ? 2 : 0) | (n(node.goal.st) >= node.goal.n ? 4 : 0) : 0, now = had | got, fresh = [1, 2, 4].filter(b => (now & b) && !(had & b)).length; if (now) S.stars[node.id] = now; stars = { got: [1, 2, 4].map(b => !!(got & b)), all: [1, 2, 4].map(b => !!(now & b)), fresh }; add('Новые звёзды', fresh * (node.boss ? 30 : 15)); if (node.boss && got && !had) add('Босс повержен', 80 + CAREER.indexOf(node.district) * 50); }
-    const tasks = []; for (const q of S.tasks) { const t = TASKS.find(x => x.id === q.id), d = t.st === 'win' ? +win : t.st === 'team' ? +(size > 1) : t.st === 'five' ? +(size === 5) : t.st === 'style' ? style : n(t.st), was = q.k; q.k = Math.min(t.n, q.k + d); if (q.k !== was) tasks.push({ text: t.text, k: q.k, n: t.n, done: q.k >= t.n, coins: t.coins }); }
+    const tasks = [], e = { cfg, size, win, score, n, style, hero, streak: S.streak, fresh: stars?.fresh || 0 }; for (const q of S.tasks) if (advance(q, e)) { const t = taskById(q.id); tasks.push({ text: t.text, k: q.k, n: t.n, done: q.k >= t.n, coins: t.coins }); } S.swaps = Math.min(SWAPMAX, S.swaps + 1);
     const coins = parts.reduce((q, p) => q + p.value, 0); const before = this.xp(hero), xp = Math.round((win ? 60 : 32) * long + Math.min(60, n('pts') * 2 + n('block') * 4 + n('steal') * 3 + n('pass') * 4)); S.xp[hero] = (S.xp[hero] || 0) + xp; const after = this.xp(hero); const could = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins).map(r => r.id); S.coins += coins; S.earned += coins; save();
     const unlocked = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins && !could.includes(r.id)).map(r => r.id); // now affordable
     return { coins, parts, xp, before, after, up: after.level > before.level ? after.level : 0, tasks, stars, unlocked };

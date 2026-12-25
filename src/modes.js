@@ -18,8 +18,8 @@ const SIZES = [1, 3, 1, 2, 1, 3], PLAY = 6, NEED = 3; // six games, then a semi-
 export const ATTR = [['shot', 'Бросок'], ['dunk', 'Данк'], ['spd', 'Скорость'], ['def', 'Защита'], ['dash', 'Рывок']], AMAX = 10;
 const aCost = n => 1 + n;
 export const FANS = [500, 2000, 6000, 15000, 40000], SPONSOR = [80, 200, 400, 800, 1500];
-export const WEEK = { // one choice before every game
-  train: { name: 'Качалка', text: '+2 очка развития сразу' }, ad: { name: 'Реклама', text: '+35 монет сразу' }, meet: { name: 'Фанаты', text: '+250 фанатов сразу' },
+export const WEEK = { // one choice before every game. It can be changed until the match is over: everything is paid out after it
+  train: { name: 'Качалка', text: '+2 очка развития за матч' }, ad: { name: 'Реклама', text: '+35 монет за матч' }, meet: { name: 'Фанаты', text: '+250 фанатов за матч' },
   rest: { name: 'Отдых', text: 'Матч начнёшь с половиной ульты' }, scout: { name: 'Разведка', text: 'Соперник будет слабее' }, bet: { name: 'Спор', text: 'Победа: развитие вдвойне. Проигрыш: ноль' }, lead: { name: 'Настрой', text: 'Начнёшь матч со счёта 2:0' }, team: { name: 'Команда', text: 'Напарники заметно сильнее', team: true },
 };
 export function mySpec(m) {
@@ -40,11 +40,11 @@ export const my = {
   round() { const m = S().my, i = m.wl.length, w = m.wl.filter(x => x).length; return { i, wins: w, po: i >= PLAY, name: i < PLAY ? `Игра ${i + 1} из ${PLAY}` : i === PLAY ? 'Полуфинал' : 'Финал', need: NEED }; },
   game() { const m = S().my, r = this.round(), L = LEAGUES[m.lg], size = r.i < PLAY ? SIZES[r.i] : r.i === PLAY ? 3 : 1, t = TEAMS[m.opp[r.i]], seed = m.years * 7 + r.i + m.lg, mates = foes(size - 1, [L.boss], seed + 2), opp = r.i > PLAY ? [L.boss] : r.i === PLAY ? [L.boss, ...foes(size - 1, [...mates, L.boss], seed)] : foes(size, [...mates, L.boss], seed); return { size, team: t, me: ['my', ...mates], opp, court: r.i > PLAY ? L.court : COURTS[(m.lg + r.i) % 5], diff: cl(L.diff + r.i * .018 + Math.max(0, m.years - 1 - m.lg) * .02, 0, 1) }; },
   deal() { const m = S().my, g = this.game(); if (!m.deal) { m.deal = mix(Object.keys(WEEK).filter(k => g.size > 1 || !WEEK[k].team)).slice(0, 3); m.week = null; prog.commit(); } return m.deal; },
-  pickWeek(k) { const m = S().my; if (m.week || !m.deal?.includes(k)) return false; m.week = k; if (k === 'train') m.dp += 2; if (k === 'ad') prog.earn(35); if (k === 'meet') this.fans(250); prog.commit(); return true; },
+  pickWeek(k) { const m = S().my; if (m.week === k || !m.deal?.includes(k)) return false; m.week = k; prog.commit(); return true; },
   fans(n) { const m = S().my; m.fans += n; let c = 0; while (m.sp < FANS.length && m.fans >= FANS[m.sp]) c += SPONSOR[m.sp++]; if (c) prog.earn(c); return c; },
   cfg() { const g = this.game(), k = S().my.week; return { size: g.size, me: g.me, opp: g.opp, court: g.court, target: 11, diff: cl(g.diff - (k === 'scout' ? .14 : 0), .05, 1), mode: 'points', ctx: 'my', kits: null, buff: { zone: k === 'rest' ? .5 : 0, lead: k === 'lead' ? 2 : 0, mate: k === 'team' ? 1.4 : 1 } }; },
   after(win, score, st, style) {
-    const m = S().my, r = this.round(), L = LEAGUES[m.lg], bet = m.week === 'bet', v = (st.pts || 0) + (st.block || 0) * 2 + (st.steal || 0) * 2 + (st.ankle || 0) + (st.pass || 0) + (st.perfect || 0) + (win ? 8 : 0), gi = v >= 32 ? 0 : v >= 24 ? 1 : v >= 16 ? 2 : v >= 9 ? 3 : 4, dp = [5, 4, 3, 2, 1][gi] * (bet ? (win ? 2 : 0) : 1), fans = Math.round((60 + v * 9 + Math.min(300, style / 8)) * (win ? 1 : .4) * (1 + m.lg * .7)); m.dp += dp; const sp = this.fans(fans), out = { grade: 'SABCD'[gi], lines: [`Оценка ${'SABCD'[gi]}`, `Развитие +${dp}`, `Фанаты +${fans}`], text: '', coins: 0 }; if (sp) out.lines.push(`Спонсор +${sp} монет`);
+    const m = S().my, r = this.round(), L = LEAGUES[m.lg], bet = m.week === 'bet', v = (st.pts || 0) + (st.block || 0) * 2 + (st.steal || 0) * 2 + (st.ankle || 0) + (st.pass || 0) + (st.perfect || 0) + (win ? 8 : 0), gi = v >= 32 ? 0 : v >= 24 ? 1 : v >= 16 ? 2 : v >= 9 ? 3 : 4, dp = [5, 4, 3, 2, 1][gi] * (bet ? (win ? 2 : 0) : 1) + (m.week === 'train' ? 2 : 0), fans = Math.round((60 + v * 9 + Math.min(300, style / 8)) * (win ? 1 : .4) * (1 + m.lg * .7)) + (m.week === 'meet' ? 250 : 0); m.dp += dp; if (m.week === 'ad') prog.earn(35); const sp = this.fans(fans), out = { grade: 'SABCD'[gi], lines: [`Оценка ${'SABCD'[gi]}`, `Развитие +${dp}`, `Фанаты +${fans}`], text: '', coins: 0 }; if (m.week === 'ad') out.lines.push('Реклама +35 монет'); if (sp) out.lines.push(`Спонсор +${sp} монет`);
     m.wl.push(win ? 1 : 0); m.deal = m.week = null; const w = m.wl.length;
     if (w === PLAY && r.wins + (win ? 1 : 0) < NEED) { out.text = `Мало побед для плей-офф. Новый сезон в лиге «${L.name}».`; m.years++; Object.assign(m, season()); }
     else if (w === PLAY) out.text = 'Ты в плей-офф! Впереди полуфинал.';

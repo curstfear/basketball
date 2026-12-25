@@ -24,7 +24,7 @@ PAGES.my = () => {
     const g = my.game(), D = my.deal(), pip = Array.from({ length: 8 }, (_, i) => `<i class="${i < m.wl.length ? (m.wl[i] ? 'w' : 'l') : i === m.wl.length ? 'now' : ''}${i > 5 ? ' po' : ''}"></i>`).join('');
     body = `<div class="sea"><p><b>Лига «${L.name}»</b><span>${r.po ? 'Плей-офф, проигрывать нельзя' : `Побед ${r.wins}, нужно ${r.need}`}</span></p><div class="pips" aria-hidden="true">${pip}</div></div>
     <div class="nx">${team(...g.team)}<p><b>${r.name}</b><span>Против «${g.team[0]}», ${g.size}х${g.size}</span></p><span class="tl">${tiles(g.opp)}</span></div>
-    <div class="wk" role="group" aria-label="Дело перед матчем">${D.map(k => `<button data-do="week:${k}" class="${m.week === k ? 'on' : m.week ? 'off' : ''}" ${m.week ? 'disabled' : ''}><b>${WEEK[k].name}</b><span>${WEEK[k].text}</span></button>`).join('')}</div>
+    <div class="wk" role="group" aria-label="Дело перед матчем">${D.map(k => `<button data-do="week:${k}" class="${m.week === k ? 'on' : ''}" aria-pressed="${m.week === k}"><b>${WEEK[k].name}</b><span>${WEEK[k].text}</span></button>`).join('')}</div>
     <button class="go2" data-do="myplay" ${m.week ? '' : 'disabled'}>${m.week ? 'Играть' : 'Сначала выбери дело'}</button>`;
   } else if (myTab === 'grow') body = `<p class="dp">Очков развития <b>${m.dp}</b><span>Дают за оценку в матче</span></p><div class="sts">${ATTR.map(([k, t]) => { const a = my.attr(k), u = a.n >> 1; return `<div class="st o"><span>${t}</span><span class="br"><i style="transform:scaleX(${a.n / AMAX})"></i></span><small>${a.max ? UP[k].max : u ? UP[k].text(u) : 'Даст: ' + UP[k].text(1).toLowerCase()}</small>${a.max ? '<b class="mx">Макс</b>' : `<button data-do="myup:${k}" class="${a.ok ? '' : 'poor'}" aria-label="${t}: улучшить за ${a.cost}">+1 <em>за ${a.cost}</em></button>`}</div>`; }).join('')}</div>`;
   else { const i = m.sp, a = i ? FANS[i - 1] : 0; body = `${look(m)}<div class="fan"><p><b>${num(m.fans)}</b> фанатов, кубков: ${m.cups}</p>${i < FANS.length ? `${bar((m.fans - a) / (FANS[i] - a))}<small>На ${num(FANS[i])} спонсор заплатит ${SPONSOR[i]}</small>` : '<small>Все спонсоры уже твои</small>'}</div>`; }
@@ -34,7 +34,7 @@ const redo = () => { call('remake'); draw(); };
 Object.assign(ACT, {
   mytab(t) { myTab = t; sfx('click'); draw(); },
   mk(a) { const [k, d] = a.split(':'), m = my.on || draft, D = +d, v = { name: () => cyc(NAMES, m.name, D), body: () => cyc(ids, m.body, D), role: () => cyc(ids, m.role, D), hair: () => cyc(hairs().map(h => h.id), m.hair, D), kit: () => cyc(kits().map(h => h.id), m.kit, D), num: () => (m.num + D + 100) % 100 }[k](); if (my.on) my.look({ [k]: v }); else { draft[k] = v; sync(draft); } sfx('click'); redo(); },
-  mynew() { my.create(draft); draft = null; myTab = 'season'; sfx('levelup'); redo(); }, week(k) { if (my.pickWeek(k)) { sfx(k === 'ad' ? 'coin' : 'click'); draw(); if (k === 'ad') pop($('.purse', P)); } },
+  mynew() { my.create(draft); draft = null; myTab = 'season'; sfx('levelup'); redo(); }, week(k) { if (my.pickWeek(k)) { sfx('click'); draw(); pop($('.wk .on', P), 'hit'); } },
   myplay() { if (my.on?.week) launch('my', my.cfg()); }, myup(k) { if (my.up(k)) { sfx('levelup'); draw(); pop(P.querySelectorAll('.st')[ATTR.findIndex(q => q[0] === k)], 'hit'); } else { sfx('deny'); ui_toast('Не хватает очков развития'); } },
 });
 
