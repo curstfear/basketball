@@ -14,7 +14,7 @@ export const Cine = {
   g: null, w: 0, tw: [], dt: 0, ts: 1, tapped: 0, wantTap: false,
   play(gen) { this.stop(); this.g = gen; this.w = 0; this.ts = 1; this.age = 0; this.step(0); },
   stop() { this.g = null; this.tw.length = 0; this.dt = 0; this.wantTap = false; S.eye = null; if (dragon) dragon.visible = false; moon.visible = false; },
-  tap() { if (this.wantTap) this.tapped = performance.now(); },
+  tap() { }, hit(ok) { if (this.wantTap) { this.tapped = performance.now(); this.good = ok; } },
   tween(d, fn, ease = E.io) { this.tw.push({ d, t: 0, fn, ease }); fn(ease(0), 0); },
   step() { const r = this.g.next(); if (r.done) { this.g = null; return; } this.w += r.value ?? 0; },
   update(rdt) {
@@ -50,9 +50,9 @@ function leap(p, clip, o) {
 const hold = (p, X) => { X.B.st = 'held'; X.B.who = p; };
 // rival specials can be answered: tap as the ring closes
 function* counter(p, foe, X) {
-  if (p !== S.rival || S.auto) return false; Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('tick'); const T0 = performance.now(), D = 950; let ok = false; fx.linesHold = .4; ui.hud.toast('Бей по экрану!', { col: '#ffd400' });
-  while (performance.now() - T0 < D) { const t = (performance.now() - T0) / D; ui.hud.ring({ x: innerWidth / 2, y: innerHeight * .46, t, target: .72, ok: .13, big: true }); if (Cine.tapped) { ok = Math.abs((Cine.tapped - T0) / D - .72) < .12; break; } yield 0.0001; }
-  ui.hud.ring(null); Cine.wantTap = false; Cine.ts = was; fx.linesHold = 0; A.lowpass(20000, .05); return ok;
+  if (!p.team || S.auto) return false; Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('targetOn'); const T0 = performance.now(), D = 800; let ok = false; fx.linesHold = .4; ui.hud.toast('Бей точно в точку!', { col: '#ffd400' });
+  const x = innerWidth * rand(.36, .64), y = innerHeight * rand(.36, .6); while (performance.now() - T0 < D * 1.3) { const t = (performance.now() - T0) / D; if (Cine.tapped) { ok = Cine.good && Math.abs((Cine.tapped - T0) / D - 1) < .2; A.sfx(ok ? 'targetPerfect' : 'targetMiss'); break; } ui.hud.target?.({ x, y, t: clamp(t), r: 50, kind: 'block' }); yield 0.0001; }
+  ui.hud.target?.(null); Cine.wantTap = false; Cine.ts = was; fx.linesHold = 0; A.lowpass(20000, .05); return ok;
 }
 function* denied(p, h, X) { // hero swats a special out of the sky
   A.duck(1, .2); const at = p.ch.palm(-1, V()); setVoid(null); hoop.visible = true; h.ch.visible = true; p.ch.sil(0); h.pos.set(at.x + .35, 0, at.z + .5); h.y = h.pos.y = 1.25; h.ch.yaw = Math.atan2(p.pos.x - h.pos.x, p.pos.z - h.pos.z); h.act(PO.C.swat, { fade: .02 }); h.ch.auraTo = 1; X.B.st = 'cine'; ball.pos.copy(at); inkHit(h.spec.c2); hitstop(.16); A.sfx('block'); A.sfx('impact'); A.sfx('shatter', { v: .6 }); kick(1.2, .06, .2, 1); h.stat.block++; X.elem(h, at, 40); ring(at, { col: h.spec.aura, r: 3, life: .5, axis: V(.3, .2, 1), width: .25 }); hitText('НЕ СЕГОДНЯ', h); sfxText('ガキィン', { col: h.spec.c2, side: -1 }); Rec.mark('block', h, 8, 0);
@@ -68,7 +68,7 @@ function* after(p, foe, X) { S.eye = null; orbit(V(0, 2.2, .4), 3.1, .9, .8, .5,
 
 function* script(p, foe, X) {
   const x0 = p.pos.x, z0 = Math.max(p.pos.z, 3.4); p.pos.z = z0; foe.pos.set(x0 * .45, 0, z0 * .45); face(foe, p.pos); foe.act(PO.ready, { hold: true }); foe.ch.face(3);
-  yield* intro(p, foe, X); const ok = yield* ({ ren, yuki, kai, kage, ryuga }[p.spec.id])(p, foe, X, x0, z0); fx.barsTo = 0; fx.linesHold = 0; A.duck(1, .2); X.done(ok !== false);
+  yield* intro(p, foe, X); const ok = yield* ({ ren, yuki, kai, kage, ryuga }[p.spec.ultKind || p.spec.id])(p, foe, X, x0, z0); fx.barsTo = 0; fx.linesHold = 0; A.duck(1, .2); X.done(ok !== false);
 }
 
 // ---- Рен: flame dragon escorts the slam

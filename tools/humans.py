@@ -8,11 +8,11 @@ import scipy.sparse as sp, scipy.sparse.csgraph as cg
 import trimesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 GIT, DEB = sys.argv[1] + '/', sys.argv[2] + '/'
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets') + '/'
+OUT = os.environ.get('HOUT') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets'); OUT += '/'
 os.makedirs(OUT, exist_ok=True)
 NB = 27
 HIPS, SPINE, CHEST, HEAD, UAL, FAL, HAL, UAR, FAR, HAR, THL, SHL, FTL, THR, SHR, FTR, NECK, CLL, CLR, F1L, F2L, F1R, F2R, TOL, TOR, TWL, TWR = range(NB)
-SKIN, JERSEY, SHORTS, SHOE, SOCK, HAIR, EYE, BAND, TEETH, CARD = range(10)
+SKIN, JERSEY, SHORTS, SHOE, SOCK, HAIR, EYE, BAND, TEETH, CARD = range(10); BROWP = 9
 
 # ---------------------------------------------------------------- base mesh
 V, VT, F, FT, FG = [], [], [], [], []
@@ -119,12 +119,12 @@ class Part:  # position-indexed piece with split uvs
         s.kind = kind; s.v = v[vi]; s.n = n[vi] if nrm is None else nrm[vi]; s.uv = uv[ti]; s.bw = bw[vi]; s.vi = vi; s.f = tris(inv.reshape(f.shape)); m = len(vi)
         s.flex = np.zeros(m) if flex is None else flex[vi]; s.aux = np.zeros(m) if aux is None else aux[vi]; s.morph = np.zeros((4, m, 3)) if morph is None else morph[:, vi]; s.ao = np.ones(m)
 
-def slim(p, target, wn=.35, wm=.6):  # half-edge collapse, survivors keep their own attributes
+def slim(p, target, wn=.35, wm=.6, err=.2):  # half-edge collapse, survivors keep their own attributes
     if len(p.f) <= target: return
     import ctypes as ct; from meshoptimizer import _loader as ml
     fn = ml.lib.meshopt_simplifyWithAttributes; Z, V_ = ct.c_size_t, ct.c_void_p; fn.argtypes = [V_, V_, Z, V_, Z, Z, V_, Z, V_, Z, V_, Z, ct.c_float, ct.c_uint, V_]; fn.restype = Z
-    at = np.ascontiguousarray(np.concatenate([p.n * wn, p.ao[:, None] * .15, p.aux[:, None] * .4] + [q / .02 * wm for q in p.morph], 1), 'f4'); idx = np.ascontiguousarray(p.f, 'u4').ravel().copy(); dst = np.zeros_like(idx); ps = np.ascontiguousarray(p.v, 'f4'); aw = np.ones(at.shape[1], 'f4')
-    k = fn(dst.ctypes.data, idx.ctypes.data, len(idx), ps.ctypes.data, len(ps), 12, at.ctypes.data, at.shape[1] * 4, aw.ctypes.data, at.shape[1], None, int(target) * 3, .2, 0, None)
+    at = np.ascontiguousarray(np.concatenate([p.n * wn, p.ao[:, None] * .15, p.aux[:, None] * (1.1 if p.kind == SKIN else .4)] + [q / .02 * wm for q in p.morph], 1), 'f4'); idx = np.ascontiguousarray(p.f, 'u4').ravel().copy(); dst = np.zeros_like(idx); ps = np.ascontiguousarray(p.v, 'f4'); aw = np.ones(at.shape[1], 'f4')
+    k = fn(dst.ctypes.data, idx.ctypes.data, len(idx), ps.ctypes.data, len(ps), 12, at.ctypes.data, at.shape[1] * 4, aw.ctypes.data, at.shape[1], None, int(target) * 3, err, 0, None)
     f = dst[:k].reshape(-1, 3); u, inv = np.unique(f.ravel(), return_inverse=True); p.f = inv.reshape(-1, 3)
     for a in ('v', 'n', 'uv', 'bw', 'flex', 'aux', 'ao'): setattr(p, a, getattr(p, a)[u])
     p.morph = p.morph[:, u]
@@ -219,7 +219,7 @@ def build(cid):
     hid |= v_[:, 1] < sockTop - .016
     kf = ~hid[body_f].all(1)
     # sock bulge + wristbands on the skin mesh
-    vs = v_.copy(); nn = normals(v_, tris(F[FG == 'body'])); sockm = sm(cut['sock'] + .004, cut['sock'] - .004, v_[:, 1]) * (v_[:, 1] < .5); d_ = nn * (sockm * .004)[:, None]
+    vs = v_.copy(); nn = normals(v_, tris(F[FG == 'body'])); sockm = sm(cut['sock'] + .004, cut['sock'] - .004, v_[:, 1]) * (v_[:, 1] < .5); tuck = sm(.001, .013, tb) * (v_[:, 1] > .95) * (v_[:, 1] < sy + .02) * np.clip(1 - armb * 1.2, 0, 1); d_ = nn * (sockm * .004 - tuck * S.get('tuck', .009))[:, None]  # skin just inside the armhole sinks so that it never pokes through
     dn = nn; morph = np.stack([e - v_ for e in EXn])
     # scalp mask (hair coloured skin)
     H = dict(eyeY=float(eye[0][1]), top=float(v_[body_f.ravel()][:, 1].max()), c=None)
@@ -243,6 +243,9 @@ def build(cid):
     # ---- hair + bands
     headm = trimesh.Trimesh(v_, tris(body_f[headv[body_f].all(1)]), process=False)
     hp = make_hair(S, headm, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST)
+    if S['hair'] == 'beard':  # the beard rides on the jaw
+        from scipy.spatial import cKDTree; hv = np.where(headv & np.isin(np.arange(NV), body_f[kf]))[0]; kd = cKDTree(v_[hv])
+        for q, rt in zip((hp['parts'][0], hp['low']), hp['roots']): q.morph = morph[:, hv[kd.query(rt[q.vi])[1]]]
     parts += hp['parts']
     wr = []
     for s, (a, b_, on) in enumerate(((HAL, TWL, S.get('wl', 1)), (HAR, TWR, S.get('wr', 1)))):
@@ -275,21 +278,30 @@ def build(cid):
     rest = sum(len(p.f) for p in parts if p.kind != HAIR)
     for p in parts:
         if p.kind == HAIR: slim(p, 29300 - rest, wn=.12, wm=0)
+    # ---- light mesh for a full court: same rig and shader inputs, brows inside the one mesh
+    import copy; low = [copy.deepcopy(p) for p in parts if p.kind not in (HAIR, TEETH)]; low.append(hp['low']); bl = copy.deepcopy(br); bl.kind = BROWP; low.append(bl); body_ = [p for p in low if p.kind == SKIN][0]
+    if len(low[-1].f) > 80: slim(low[-1], 80, wn=0, wm=.2, err=1.)
+    nb_ = sum(p.kind == BAND for p in low)
+    for p in low:
+        t = {JERSEY: 520, SHORTS: 380, SHOE: 330, SOCK: 90, EYE: 110, BAND: 60}.get(p.kind)
+        if p.kind == BAND and len(p.f) > 250: t = 130
+        if t: slim(p, t, wn=.15, wm=0, err=1.)
+    slim(body_, max(1500, 4900 - sum(len(p.f) for p in low if p is not body_)), wn=.12, wm=.35, err=1.)
     parts += [la, br]
     # ---- write
     meta = dict(id=cid, joints=J.round(5).tolist(), knuck=knuck, eye=[e.tolist() for e in eye], head=hc.tolist(), headTop=H['top'], cut={k_: float(x) for k_, x in cut.items()}, neckZ=float(J[NECK][2]), tail=hp.get('tail'), top=float(max(p.v[:, 1].max() for p in parts)))
-    n = sum(len(p.v) for p in parts); X = lambda a: np.concatenate([getattr(p, a) for p in parts]); P_ = X('v'); mn, mx = P_.min(0), P_.max(0); meta['min'], meta['ext'] = mn.tolist(), (mx - mn).tolist(); pos = np.round((P_ - mn) / (mx - mn) * 65535).astype('<u2'); nor = np.round(X('n') * 127).astype('i1')
-    uv = np.round(np.clip(X('uv'), 0, 1) * 65535).astype('<u2'); bw = X('bw'); ix = np.argsort(-bw, 1)[:, :4]; w = np.take_along_axis(bw, ix, 1); w /= w.sum(1, keepdims=True); wi = np.round(w * 255).astype(int); wi[:, 0] += 255 - wi.sum(1)
-    mo = np.concatenate([p.morph for p in parts], 1); ms = max(np.abs(mo).max(), 1e-6); meta['morphScale'] = float(ms); mo = np.round(mo / ms * 127).astype('i1')
-    kind = np.concatenate([np.full(len(p.v), p.kind) for p in parts]); misc = np.stack([kind * 20, X('ao') * 255, X('flex') * 255, np.clip(X('aux'), 0, 1) * 255], 1).round().astype('u1')
-    fs, o_ = [], 0; counts = {}
-    for p in parts:
-        fs.append(p.f + o_); o_ += len(p.v); counts[int(p.kind)] = counts.get(int(p.kind), 0) + len(p.f)
-    cards = sum(len(p.f) for p in parts if p.kind == CARD); idx = np.concatenate(fs).astype('<u4' if n > 65535 else '<u2').ravel(); meta.update(n=n, tri=len(idx) // 3, cards=cards, wide=n > 65535)
-    pad = lambda a: np.concatenate([a, np.zeros((len(a), 1), a.dtype)], 1)
-    blobs = [pad(pos), pad(nor), uv, ix.astype('u1'), wi.astype('u1'), misc, pad(mo[0]), pad(mo[1]), pad(mo[2]), pad(mo[3]), idx]
+    every = parts + low; P_ = np.concatenate([p.v for p in every]); mn, mx = P_.min(0), P_.max(0); meta['min'], meta['ext'] = mn.tolist(), (mx - mn).tolist(); ms = max(max(np.abs(p.morph).max() for p in every), 1e-6); meta['morphScale'] = float(ms); counts = [{}, {}]
+    def pack(parts, info, cnt):
+        n = sum(len(p.v) for p in parts); X = lambda a: np.concatenate([getattr(p, a) for p in parts]); pos = np.round((X('v') - mn) / (mx - mn) * 65535).astype('<u2'); nor = np.round(X('n') * 127).astype('i1')
+        uv = np.round(np.clip(X('uv'), 0, 1) * 65535).astype('<u2'); bw = X('bw'); ix = np.argsort(-bw, 1)[:, :4]; w = np.take_along_axis(bw, ix, 1); w /= w.sum(1, keepdims=True); wi = np.round(w * 255).astype(int); wi[:, 0] += 255 - wi.sum(1)
+        mo = np.round(np.concatenate([p.morph for p in parts], 1) / ms * 127).astype('i1'); kind = np.concatenate([np.full(len(p.v), p.kind) for p in parts]); misc = np.stack([kind * 20, X('ao') * 255, X('flex') * 255, np.clip(X('aux'), 0, 1) * 255], 1).round().astype('u1')
+        fs, o_ = [], 0
+        for p in parts: fs.append(p.f + o_); o_ += len(p.v); cnt[int(p.kind)] = cnt.get(int(p.kind), 0) + len(p.f)
+        idx = np.concatenate(fs).astype('<u4' if n > 65535 else '<u2').ravel(); info.update(n=n, tri=len(idx) // 3, cards=0 if parts is low else sum(len(p.f) for p in parts if p.kind == CARD), wide=n > 65535); pad = lambda a: np.concatenate([a, np.zeros((len(a), 1), a.dtype)], 1)
+        return [pad(pos), pad(nor), uv, ix.astype('u1'), wi.astype('u1'), misc, pad(mo[0]), pad(mo[1]), pad(mo[2]), pad(mo[3]), idx]
+    blobs = pack(parts, meta, counts[0]); meta['lod1'] = {}; blobs += pack(low, meta['lod1'], counts[1])
     head = json.dumps(meta).encode(); head += b' ' * (-(len(head) + 4) % 4); raw = struct.pack('<I', len(head)) + head + b''.join(b.tobytes() + b'\0' * (-len(b.tobytes()) % 4) for b in blobs)
-    open(OUT + cid + '.bin', 'wb').write(gzip.compress(raw, 9)); print(cid, 'verts', n, 'tris', len(idx) // 3, counts, 'gz', os.path.getsize(OUT + cid + '.bin'), 'top', round(meta['top'], 3), 'headTop', round(H['top'], 3), 'morph', round(ms, 4), flush=True)
+    open(OUT + cid + '.bin', 'wb').write(gzip.compress(raw, 9)); print(cid, 'verts', meta['n'], 'tris', meta['tri'], counts[0], 'LOD1', meta['lod1'], counts[1], 'gz', os.path.getsize(OUT + cid + '.bin'), 'top', round(meta['top'], 3), 'headTop', round(H['top'], 3), 'morph', round(ms, 4), flush=True)
     skin_tex(cid, S, body_f, body_ft, kf, v, LASH.fit(v))
 
 # ---------------------------------------------------------------- textures
@@ -317,6 +329,16 @@ def skin_tex(cid, S, bf, bt, kf, v, lash):
             for (x, y), o_ in zip(p2, ok):
                 if o_ and np.isfinite(x): d.ellipse((x - rad, y - rad, x + rad, y + rad), fill=col)
         ov = ov.filter(ImageFilter.GaussianBlur(.9)); full.paste(ov, (0, 0), ov); im = np.asarray(full, float) / 255
+        e_ = np.abs(v[RIG['joints'][RIG['bones']['eye.L']['head']]].mean(0)); k = e_[0]; ov = Image.new('RGBA', full.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+        def onface(pts):  # face-on drawing coordinates (half eye distance = 1, eyes at y 0) -> skin pixels
+            o = np.array([[x * k, e_[1] + y * k, 50.] for x, y in pts]); loc, ir, ti = hm.ray.intersects_location(o, np.tile([0, 0, -1.], (len(o), 1)), multiple_hits=False); bc = trimesh.triangles.points_to_barycentric(v[ht[ti]], loc); uv = (VT[htt[ti]] * bc[:, :, None]).sum(1) * [2048, -2048] + [0, 2048]; return uv[np.argsort(ir)]
+        if S.get('freckles'):
+            rs = np.random.RandomState(5); pts = [(x, -.62 - .22 * abs(abs(x) - .8) + rs.normal() * .17) for x in rs.uniform(-1.45, 1.45, 46)]
+            for (x, y), q in zip(onface(pts), rs.uniform(1., 2.4, 46)): d.ellipse((x - q, y - q, x + q, y + q), fill=(160, 80, 44, 125))
+        if S.get('scar'):
+            for a in ([(1.62, -.52), (1.30, -.74), (.98, -.92), (.70, -1.02)],):
+                q = [tuple(p) for p in onface(a)]; d.line([(x + 3, y + 1) for x, y in q], fill=(120, 58, 52, 170), width=5); d.line(q, fill=(250, 214, 200, 255), width=5)
+        ov = ov.filter(ImageFilter.GaussianBlur(.8)); full.paste(ov, (0, 0), ov); im = np.asarray(full, float) / 255
     H, W = AH, AW; out = Image.new('RGB', (W, H), tuple(int(x * 255) for x in tone)); full = Image.fromarray((im * 255).clip(0, 255).astype('u1'))
     h = full.crop(HEADBOX); out.paste(h, (0, 0)); out.paste((90, 28, 30), (0, 980, 734, 1024)); out.paste(tuple(int(x * 235) for x in tone), (300, 980, 734, 1024)); out.paste(full.crop((0, 0, 1560, 2048)).resize((702, 922), Image.LANCZOS), (734, 0)); out.save(OUT + cid + '_skin.jpg', quality=86, optimize=True)
 def shared_tex():

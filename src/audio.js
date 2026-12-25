@@ -2,20 +2,27 @@
 import MAP from './audio-map.json';
 const DIR = 'assets/audio/', BEAT = 60 / MAP.bpm, now = () => performance.now() / 1000;
 // heavy hits push the music down for a moment, like a mastered edit
-const HIT = { slam: [.3, .22], impact: [.22, .4], don: [.4, .22], drop: [.3, .5], thunder: [.4, .4], block: [.45, .15], roar: [.45, .6], perfect: [.6, .25] };
-const VARY = { bounce: .06, swish: .06, rim: .04, board: .05, whoosh: .1, dash: .07, squeak: .1, fall: .05, steal: .05, block: .03, zap: .08, teleport: .05, slam: .025, click: .02, cheer: .03 };
+const HIT = { slam: [.3, .22], impact: [.22, .4], don: [.4, .22], drop: [.3, .5], thunder: [.4, .4], block: [.45, .15], roar: [.45, .6], perfect: [.6, .25], targetPerfect: [.3, .3], targetHit: [.6, .12], dodge: [.4, .5], reveal: [.35, 1.3], levelup: [.55, .6], crowdBig: [.75, .8] };
+const VARY = { bounce: .06, swish: .06, rim: .04, board: .05, whoosh: .1, dash: .07, squeak: .1, fall: .05, steal: .05, block: .03, zap: .08, teleport: .05, slam: .025, click: .02, cheer: .03, pass: .07, catch: .07, rebound: .05, coin: .03, targetHit: .03, tick2: .02, crowdBig: .03, crowdOoh: .04, alley: .03 };
 let ctx = null, sfxBus, musLP, musDuck, musGain, mute, limiter, dest = null, sfxBuf = null, sfxOff = 0, muted = false, hiddenAt = 0;
 try { muted = localStorage.getItem('dunk.mute') === '1'; } catch (e) { }
 const raw = {}, bufs = {}, last = {}, bag = {}; let voices = 0;
-const TV = { edit: 1.3, boss: 1.05, match: .95, menu: 1 }; // per track level
-const cur = { name: null, src: null, g: null, v: 1, seg: null, tok: 0, lp: 20000 };
+const TV = { edit: 1.3, boss: 1.05, match: .95 }; // level per category, files are loudness matched
+const LIST = MAP.list.map(t => ({ author: 'DUNK', credit: 'Сделано для игры', ...t })), byId = id => LIST.find(t => t.id === id), subs = new Set(), order = {}, used = []; let pin = null;
+try { pin = localStorage.getItem('dunk.track'); if (!byId(pin)) pin = null; } catch (e) { }
+const has = c => LIST.some(t => t.use.includes(c));
+// shuffled bag per category: every track once before any repeats, never the same one twice in a row
+function peek(c) { let q = order[c]; if (!q || !q.length) { q = order[c] = LIST.filter(t => t.use.includes(c)).map(t => t.id).sort(() => Math.random() - .5); if (q.length > 1 && q[0] === order[c + '#']) q.push(q.shift()); } return q[0]; }
+function take(c) { const id = peek(c); order[c].shift(); return order[c + '#'] = id; }
+function keep(n) { const i = used.indexOf(n); if (i >= 0) used.splice(i, 1); used.push(n); const old = used.filter(k => k !== 'edit' && k !== cur.name); while (old.length > 1) { const k = old.shift(); used.splice(used.indexOf(k), 1); delete bufs[k]; } } // decoded minutes are big: hold the edit, the current track and one more
+const cur = { cat: null, live: false, name: null, src: null, g: null, v: 1, seg: null, tok: 0, lp: 20000 };
 
 const grab = n => raw[n] || (raw[n] = fetch(DIR + n + '.mp3').then(r => { if (!r.ok) throw new Error(n + ' ' + r.status); return r.arrayBuffer(); }).catch(e => { delete raw[n]; throw e; }));
 function decode(ab) { return new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }); }
 function marker(b) { // seconds of the click marker inside the decoded buffer (codec padding differs per browser)
   const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * .14 | 0); let i = 0, m = 0, k = 0; while (i < n && Math.abs(d[i]) < .3) i++; if (i >= n) return .05; const e = i + 40; for (; i < e; i++) { const a = Math.abs(d[i]); if (a > m) { m = a; k = i; } } return k / b.sampleRate;
 }
-function track(n) { return bufs[n] || (bufs[n] = grab(n).then(ab => decode(ab)).then(b => { delete raw[n]; return { b, off: marker(b), at: 0 }; }).catch(e => { delete bufs[n]; delete raw[n]; throw e; })); }
+function track(n) { return bufs[n] || (bufs[n] = grab(n).then(ab => decode(ab)).then(b => { delete raw[n]; keep(n); return { b, off: marker(b), at: 0 }; }).catch(e => { delete bufs[n]; delete raw[n]; throw e; })); }
 function loadSfx() { if (sfxBuf || loadSfx.p) return; loadSfx.p = grab('sfx').then(decode).then(b => { sfxOff = marker(b); sfxBuf = b; A.ready = true; delete raw.sfx; }).catch(() => { loadSfx.p = null; delete raw.sfx; }); }
 
 function build() {
@@ -37,15 +44,26 @@ function startSrc(b, fade) { // enter at the clock position so visuals and sound
   g.gain.setValueAtTime(fade > .02 ? 0 : cur.v, t); if (fade > .02) g.gain.linearRampToValueAtTime(cur.v, t + lag + fade); src.connect(g); g.connect(musLP); src.start(t + lag, base + p); cur.src = src; cur.g = g;
 }
 function spin(fade) { // (re)start the current track once a context and its buffer exist
-  const n = cur.name, tok = ++cur.tok; if (!n || !ctx) return; track(n).then(b => { if (tok === cur.tok && cur.name === n && !cur.src) startSrc(b, fade); }).catch(() => { });
+  const n = cur.name, tok = ++cur.tok; if (!n || !ctx) return; track(n).then(b => { if (tok !== cur.tok || cur.name !== n || cur.src) return; if (cur.cat !== 'edit' && !cur.live) cur.seg = { t: now() + .03, p: 0, r0: rateAt(now()), r1: rateAt(now()), sec: 0 }; cur.live = true; startSrc(b, fade); }).catch(() => { if (tok === cur.tok && cur.name === n && n !== cur.cat && MAP.tracks[cur.cat]) play(cur.cat, fade); }); // offline and not cached yet: fall back to the built in track
+}
+
+function play(id, fade) {
+  if (ctx) stopSrc(Math.min(fade, .5)); cur.name = id; cur.v = cur.vol * (TV[cur.cat] || 1) * (MAP.tracks[id].v || 1); cur.tok++; cur.live = false;
+  cur.seg = { t: now() + (ctx && bufs[id] ? .06 : .25), p: 0, r0: 1, r1: 1, sec: 0 }; const t = byId(id); if (t) subs.forEach(f => { try { f(t); } catch (e) { console.warn('audio', e); } }); if (ctx) spin(cur.cat === 'edit' ? 0 : fade);
 }
 
 export const A = {
+  // playlist: [{ id, name, author, credit, use }]
+  tracks: LIST, get track() { return byId(cur.name) || null; }, get picked() { return pin; },
+  next() { if (!cur.cat || !has(cur.cat)) return; if (pin) A.pickTrack(null, true); play(take(cur.cat), .25); },
+  // keep one track everywhere except the edit; null = back to shuffle
+  pickTrack(id, quiet) { pin = byId(id) ? id : null; try { pin ? localStorage.setItem('dunk.track', pin) : localStorage.removeItem('dunk.track'); } catch (e) { } if (quiet || !cur.cat || !has(cur.cat)) return; const n = pin || (byId(cur.name).use.includes(cur.cat) ? cur.name : take(cur.cat)); if (n !== cur.name) play(n, .2); },
+  onTrack(fn) { subs.add(fn); return () => subs.delete(fn); },
   ready: false, BEAT, bpm: MAP.bpm, get muted() { return muted; },
   // call from the first touch; also self installed on the window
-  unlock() { try { if (!ctx) { if (!build()) return; loadSfx(); if (cur.name) spin(.4); setTimeout(() => ['match', 'edit', 'boss', 'menu'].reduce((p, n) => p.then(() => track(n)).catch(() => { }), Promise.resolve()), 2500); } resume(); if (!sfxBuf) loadSfx(); } catch (e) { console.warn('audio', e); } },
+  unlock() { try { if (!ctx) { if (!build()) return; loadSfx(); if (cur.name) spin(.4); setTimeout(() => track('edit').catch(() => { }).then(() => grab(pin || peek('match'))).catch(() => { }), 2500); } resume(); if (!sfxBuf) loadSfx(); } catch (e) { console.warn('audio', e); } },
   // fetch bytes ahead of the first touch (no context needed)
-  preload() { grab('sfx').catch(() => { }); grab('menu').catch(() => { }); },
+  preload() { grab('sfx').catch(() => { }); grab(cur.name || pin || peek('menu')).catch(() => { }); },
   sfx(name, { v = 1, rate = 1, pan = 0, delay = 0, vary = true } = {}) {
     try {
       if (!ctx || !sfxBuf || ctx.state !== 'running') return null; const list = MAP.sfx[name]; if (!list || voices > 26) return null; const t = ctx.currentTime + Math.max(0, delay); if (last[name] !== undefined && Math.abs(t - last[name]) < .028) return null; last[name] = t;
@@ -59,16 +77,17 @@ export const A = {
   },
   music(name, { fade = .35, v = 1, restart = false } = {}) {
     try {
-      if (name && !MAP.tracks[name]) name = null; if (name === cur.name && !restart) { cur.v = v * (TV[name] || 1); if (cur.g) cur.g.gain.setTargetAtTime(cur.v, ctx.currentTime, .1); return; }
-      if (ctx) stopSrc(name ? Math.min(fade, .5) : fade); cur.name = name; cur.v = v * (TV[name] || 1); cur.tok++; if (!name) { cur.seg = null; return; }
-      const warm = ctx && bufs[name]; cur.seg = { t: now() + (warm ? .06 : .25), p: 0, r0: 1, r1: 1, sec: 0 }; if (ctx) spin(name === 'edit' ? 0 : fade);
+      if (name && !has(name) && !MAP.tracks[name]) name = null;
+      if (name === cur.cat && !restart) { cur.vol = v; if (!name) return; cur.v = v * (TV[name] || 1) * (MAP.tracks[cur.name].v || 1); if (cur.g) cur.g.gain.setTargetAtTime(cur.v, ctx.currentTime, .1); return; }
+      const same = name === cur.cat; cur.cat = name; cur.vol = v; if (!name) { if (ctx) stopSrc(fade); cur.name = null; cur.tok++; cur.seg = null; return; }
+      play(!has(name) ? name : same ? cur.name : pin || take(name), fade);
     } catch (e) { console.warn('audio', e); }
   },
   // resolves when a track is decoded, so an edit can start with the drop in sync
   prepare(name) { return ctx ? track(name).then(() => true, () => false) : Promise.resolve(false); },
   // audible position in seconds from the start of the track; keeps growing across loops
   musicTime() { if (!cur.seg) return 0; const lat = ctx && ctx.state === 'running' ? Math.min(.25, ctx.outputLatency || ctx.baseLatency || 0) : 0; return Math.max(0, posAt(now()) - lat * rateAt(now())); },
-  musicBeat() { return A.musicTime() / BEAT; },
+  musicBeat() { const m = MAP.tracks[cur.name]; return A.musicTime() * ((m && m.bpm) || MAP.bpm) / 60; },
   lowpass(hz, sec = .25) { cur.lp = hz = Math.max(60, Math.min(20000, hz || 20000)); if (!ctx) return; const f = musLP.frequency, t = ctx.currentTime, a = Math.max(60, f.value); f.cancelScheduledValues(t); f.setValueAtTime(a, t); f.exponentialRampToValueAtTime(hz, t + Math.max(.01, sec)); },
   rate(r, sec = .2) {
     if (!cur.seg) return; r = Math.max(.2, Math.min(2, r)); sec = Math.max(.01, sec); const T = now(); if (T < cur.seg.t) { cur.seg.r0 = cur.seg.r1 = r; if (cur.src) cur.src.playbackRate.value = r; return; }
@@ -82,6 +101,8 @@ export const A = {
   stream() { try { if (!ctx) return null; if (!dest) { dest = ctx.createMediaStreamDestination(); A._tap.connect(dest); } return dest.stream; } catch (e) { return null; } },
   _dbg: () => ({ ctx, cur, sfxOff, sfxBuf, bufs, mute, limiter }),
 };
+// move on after two full passes, on the loop point
+if (typeof window !== 'undefined') setInterval(() => { const m = MAP.tracks[cur.name]; if (!m || !cur.src || pin || !has(cur.cat) || document.hidden || LIST.filter(t => t.use.includes(cur.cat)).length < 2) return; const left = m.dur * 2 - m.loop - posAt(now()); if (left < 12) grab(peek(cur.cat)).catch(() => { }); if (left < .3) play(take(cur.cat), .05); }, 250);
 let duckEnd = 0, duckV = 1;
 function duckAt(t, v, hold) { const g = musDuck.gain, n = ctx.currentTime; if (t < duckEnd && v > duckV) return; g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.setTargetAtTime(v, t, .012); g.setTargetAtTime(1, t + hold, .16); duckEnd = t + hold; duckV = v; }
 

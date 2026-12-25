@@ -1,0 +1,120 @@
+// Progress: coins, fighters, upgrades, career, tasks, cosmetics. No DOM here, so node can simulate it.
+import { ROSTER, byId } from './roster.js';
+
+const KEY = 'dunk.save', V = 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const mem = {}; // private mode and node fall back to memory
+const get = k => { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } };
+const put = (k, v) => { try { localStorage.setItem(k, v); } catch { mem[k] = v; } };
+const json = (k, d) => { try { return JSON.parse(get(k)) ?? d; } catch { return d; } };
+
+// ---------- economy ----------
+export const STATS = [{ id: 'shot', name: 'Бросок' }, { id: 'dunk', name: 'Данк' }, { id: 'spd', name: 'Скорость' }, { id: 'def', name: 'Защита' }, { id: 'dash', name: 'Рывок' }];
+export const STEPS = 5, STEP_COST = [80, 150, 260, 420, 640], STEP_LEVEL = [1, 2, 4, 6, 9];
+const GAIN = { shot: .05, dunk: .05, spd: .045, def: .055, dash: .2 };
+const PRICE = { ren: 0, yuki: 0, kai: 0, kage: 450, ryuga: 3600 }; // until the roster carries its own
+export const price = id => byId(id)?.price ?? PRICE[id] ?? 1500;
+const MAXL = 20, need = l => 90 + l * 55; // xp from level l to l + 1
+
+export const BALLS = [
+  { id: 'classic', name: 'Классика', price: 0, col: '#e0702a', seam: '#1d0f0a' },
+  { id: 'street', name: 'Асфальт', price: 180, col: '#3a3d48', seam: '#f2f4ff' },
+  { id: 'duo', name: 'Красно-белый', price: 260, col: '#e3261b', col2: '#ffffff', seam: '#14090a' },
+  { id: 'ice', name: 'Лёд', price: 380, col: '#8fdcff', col2: '#e9fbff', seam: '#0f3f80' },
+  { id: 'acid', name: 'Кислота', price: 520, col: '#c6ff1a', seam: '#16240a', glow: .35 },
+  { id: 'galaxy', name: 'Космос', price: 800, col: '#2a1470', col2: '#7a3fe0', seam: '#e8d8ff', glow: .4 },
+  { id: 'gold', name: 'Золото', price: 1400, col: '#ffc31f', col2: '#fff0a8', seam: '#5a2c00', glow: .5 },
+  { id: 'demon', name: 'Демон', price: 2200, col: '#14060a', col2: '#2a0710', seam: '#ff1744', glow: .7 },
+];
+export const TRAILS = [
+  { id: 'own', name: 'Свой цвет', price: 0, a: null, b: null },
+  { id: 'fire', name: 'Пламя', price: 240, a: '#fff0a0', b: '#ff4a1c' },
+  { id: 'frost', name: 'Мороз', price: 240, a: '#ffffff', b: '#38b6ff' },
+  { id: 'volt', name: 'Разряд', price: 420, a: '#ffffff', b: '#ffe014' },
+  { id: 'toxic', name: 'Яд', price: 420, a: '#eaffb0', b: '#4fd01a' },
+  { id: 'ink', name: 'Тушь', price: 700, a: '#0b0709', b: '#0b0709' },
+  { id: 'sakura', name: 'Сакура', price: 900, a: '#ffffff', b: '#ff7ab8' },
+  { id: 'royal', name: 'Корона', price: 1600, a: '#fff3b0', b: '#ffb400' },
+];
+const COS = { ball: BALLS, trail: TRAILS };
+
+// ---------- career: five districts, 1x1 .. 5x5 and a boss ----------
+const GOALS = {
+  dunk: n => ({ st: 'dunk', n, text: `Данки: ${n}` }), three: n => ({ st: 'three', n, text: `Трёхочковые: ${n}` }), ankle: n => ({ st: 'ankle', n, text: `Сломанные щиколотки: ${n}` }),
+  block: n => ({ st: 'block', n, text: `Блоки: ${n}` }), steal: n => ({ st: 'steal', n, text: `Отборы: ${n}` }), pass: n => ({ st: 'pass', n, text: `Голевые пасы: ${n}` }), alley: n => ({ st: 'alley', n, text: `Аллей-упы: ${n}` }), perfect: n => ({ st: 'perfect', n, text: `Идеальные броски: ${n}` }), ult: n => ({ st: 'ult', n, text: `Ульты: ${n}` }), pblock: n => ({ st: 'pblock', n, text: `Блоки точно в цель: ${n}` }),
+};
+const D = (id, name, court, boss, diff, goals) => ({ id, name, court, boss, nodes: [1, 2, 3, 5, 1].map((size, i) => ({ id: `${id}-${i + 1}`, size, boss: i === 4, diff: clamp(diff + i * .045 + (i === 4 ? .04 : 0), 0, 1), target: size === 5 || i === 4 && id === 'temple' ? 15 : 11, goal: goals[i] })) });
+export const CAREER = [
+  D('park', 'Парк', 'kai', 'kai', .04, [GOALS.dunk(2), GOALS.pass(1), GOALS.three(1), GOALS.pass(2), GOALS.ankle(2)]),
+  D('roof', 'Крыши', 'ren', 'ren', .24, [GOALS.ankle(2), GOALS.pass(2), GOALS.block(1), GOALS.alley(1), GOALS.dunk(3)]),
+  D('north', 'Север', 'yuki', 'yuki', .42, [GOALS.three(2), GOALS.steal(2), GOALS.perfect(2), GOALS.pass(3), GOALS.three(2)]),
+  D('neon', 'Неон', 'kage', 'kage', .6, [GOALS.steal(2), GOALS.alley(1), GOALS.block(2), GOALS.dunk(2), GOALS.ankle(3)]),
+  D('temple', 'Храм', 'ryuga', 'ryuga', .78, [GOALS.perfect(3), GOALS.pblock(1), GOALS.alley(1), GOALS.pass(4), GOALS.ult(1)]),
+];
+const NODES = CAREER.flatMap(d => d.nodes.map(n => ({ ...n, district: d })));
+export const nodeById = id => NODES.find(n => n.id === id);
+const MARGIN = 4;
+export const starGoals = n => ['Победа', `Отрыв ${MARGIN} очка и больше`, n.goal.text];
+// opponents of a node: the boss leads his own match, the rest rotate through the roster
+export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !(x === 'ryuga' && d < 3)) out.push(x); } return out; }
+
+// ---------- tasks ----------
+const T = (id, st, n, text, coins) => ({ id, st, n, text, coins });
+export const TASKS = [
+  T('win2', 'win', 2, 'Выиграй 2 матча', 120), T('team', 'team', 2, 'Сыграй 2 командных матча', 110), T('five', 'five', 1, 'Сыграй матч 5х5', 120), T('dunk6', 'dunk', 6, 'Забей 6 данков', 110), T('three4', 'three', 4, 'Забей 4 трёхочковых', 120),
+  T('ankle5', 'ankle', 5, 'Урони соперника 5 раз', 120), T('block4', 'block', 4, 'Поставь 4 блока', 130), T('pblock2', 'pblock', 2, 'Поставь 2 блока точно в цель', 140), T('steal4', 'steal', 4, 'Отбери мяч 4 раза', 110), T('pass5', 'pass', 5, 'Отдай 5 голевых пасов', 130),
+  T('alley2', 'alley', 2, 'Заверши 2 аллей-упа', 150), T('perf6', 'perfect', 6, 'Попади 6 раз в идеальный тайминг', 120), T('ult3', 'ult', 3, 'Выпусти 3 ульты', 130), T('style', 'style', 3000, 'Набери 3000 очков стиля', 130), T('pts30', 'pts', 30, 'Набери 30 очков', 110), T('dash15', 'dash', 15, 'Сделай 15 рывков', 100),
+];
+
+// ---------- save ----------
+let S = null;
+const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', stars: {}, tasks: [], bag: [], plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
+function newTask() { if (!S.bag.length) S.bag = TASKS.map(t => t.id).filter(id => !S.tasks.some(q => q.id === id)).map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); const id = S.bag.pop(); return { id, k: 0 }; }
+function load() {
+  const o = json(KEY, null); S = o && typeof o === 'object' ? { ...blank(), ...o, v: V } : blank();
+  if (!o) { // saves of the first version: wins per fighter, and the boss opened by beating him
+    const w = json('dunk.wins', null), h = json('dunk.hero', null); if (w || h) { const all = Object.values(w || {}).filter(Array.isArray); S.own.push('kage'); if (all.some(l => l.includes('ryuga'))) S.own.push('ryuga'); S.wins = all.reduce((q, l) => q + l.length, 0); S.plays = S.wins; S.coins = Math.min(800, S.wins * 80); if (typeof h === 'string' && byId(h)) S.hero = h; }
+    S.tasks = [{ id: 'dunk6', k: 0 }, { id: 'team', k: 0 }, { id: 'win2', k: 0 }]; save();
+  }
+  S.tasks = S.tasks.filter(q => TASKS.some(t => t.id === q.id)); S.bag = S.bag.filter(id => TASKS.some(t => t.id === id)); while (S.tasks.length < 3) S.tasks.push(newTask()); if (!prog.owned(S.hero)) S.hero = 'ren';
+}
+const save = () => put(KEY, JSON.stringify(S));
+const lvl = x => { let l = 1; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { level: l, k: l >= MAXL ? 1 : x / need(l), left: l >= MAXL ? 0 : need(l) - x }; };
+
+export const prog = {
+  get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
+  owned(id) { return price(id) === 0 || S.own.includes(id); }, price,
+  buy(id) { const p = price(id); if (this.owned(id) || S.coins < p) return false; S.coins -= p; S.own.push(id); save(); return true; },
+  level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
+  ups(id) { return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, ...S.up[id] }; },
+  upInfo(id, stat) { const n = this.ups(id)[stat]; if (n >= STEPS) return { n, max: true }; const cost = STEP_COST[n], level = STEP_LEVEL[n]; return { n, cost, level, lvlOk: this.level(id) >= level, ok: this.owned(id) && S.coins >= cost && this.level(id) >= level }; },
+  up(id, stat) { const i = this.upInfo(id, stat); if (!i.ok) return false; S.coins -= i.cost; (S.up[id] ||= {})[stat] = i.n + 1; save(); return true; },
+  stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, dash: 0, ...s }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },
+  base(id) { const s = byId(id)?.st || {}; return { def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s }; },
+  // cosmetics: null trail colours mean the fighter's own
+  cos() { return { ball: BALLS.find(b => b.id === S.ball) || BALLS[0], trail: TRAILS.find(b => b.id === S.trail) || TRAILS[0] }; },
+  cosOwned(id) { return S.cosOwn.includes(id); },
+  cosTake(kind, id) { const it = COS[kind].find(x => x.id === id); if (!it) return false; if (!this.cosOwned(id)) { if (S.coins < it.price) return false; S.coins -= it.price; S.cosOwn.push(id); } S[kind] = id; save(); return true; },
+  // career
+  stars(node) { return (S.stars[node] || 0).toString(2).replace(/0/g, '').length; }, starBits(node) { return S.stars[node] || 0; },
+  districtStars(d) { return d.nodes.reduce((q, n) => q + this.stars(n.id), 0); }, allStars() { return NODES.reduce((q, n) => q + this.stars(n.id), 0); },
+  open(node) { const i = NODES.findIndex(n => n.id === node); return i <= 0 || (S.stars[NODES[i - 1].id] || 0) > 0; },
+  next() { return NODES.find(n => !(S.stars[n.id] || 0)) || null; },
+  // tasks
+  tasks() { return S.tasks.map((q, i) => { const t = TASKS.find(x => x.id === q.id); return { i, id: t.id, text: t.text, n: t.n, k: Math.min(q.k, t.n), coins: t.coins, done: q.k >= t.n }; }); },
+  claim(i) { const t = this.tasks()[i]; if (!t?.done) return 0; S.coins += t.coins; S.earned += t.coins; S.tasks[i] = newTask(); save(); return t.coins; },
+  ready() { return this.tasks().filter(t => t.done).length; },
+  // match over
+  end({ cfg = {}, win = false, score = [0, 0], hero = S.hero, st = {}, style = 0 } = {}) {
+    const n = k => Math.max(0, Number(st[k]) || 0), size = cfg.size || 1, diff = clamp(cfg.diff ?? .3, 0, 1), long = clamp((cfg.target || 11) / 11, 1, 1.7), parts = [], add = (label, value) => { value = Math.round(value); if (value > 0) parts.push({ label, value }); };
+    S.plays++; if (win) { S.wins++; S.streak++; S.best = Math.max(S.best, S.streak); } else S.streak = 0;
+    add(win ? 'Победа' : 'Матч сыгран', (win ? 90 : 40) * long * (1 + (size - 1) * .06)); add('Сложность', win ? 70 * diff * long : 20 * diff); add('Игра', Math.min(70, n('dunk') * 3 + n('three') * 4 + n('ankle') * 3 + n('block') * 4 + n('pblock') * 6 + n('steal') * 3 + n('pass') * 3 + n('alley') * 6 + n('ult') * 4)); add('Стиль', Math.min(60, style / 50)); if (st.mvp) add('Лучший игрок', 20); if (win && S.streak > 1) add('Серия побед: ' + S.streak, Math.min(5, S.streak - 1) * 10);
+    let stars = null; const node = cfg.career && nodeById(cfg.career); if (node) { const had = S.stars[node.id] || 0, got = win ? 1 | (score[0] - score[1] >= MARGIN ? 2 : 0) | (n(node.goal.st) >= node.goal.n ? 4 : 0) : 0, now = had | got, fresh = [1, 2, 4].filter(b => (now & b) && !(had & b)).length; if (now) S.stars[node.id] = now; stars = { got: [1, 2, 4].map(b => !!(got & b)), all: [1, 2, 4].map(b => !!(now & b)), fresh }; add('Новые звёзды', fresh * (node.boss ? 60 : 35)); if (node.boss && got && !had) add('Босс повержен', 150 + CAREER.indexOf(node.district) * 100); }
+    const tasks = []; for (const q of S.tasks) { const t = TASKS.find(x => x.id === q.id), d = t.st === 'win' ? +win : t.st === 'team' ? +(size > 1) : t.st === 'five' ? +(size === 5) : t.st === 'style' ? style : n(t.st), was = q.k; q.k = Math.min(t.n, q.k + d); if (q.k !== was) tasks.push({ text: t.text, k: q.k, n: t.n, done: q.k >= t.n, coins: t.coins }); }
+    const coins = parts.reduce((q, p) => q + p.value, 0); const before = this.xp(hero), xp = Math.round((win ? 60 : 32) * long + Math.min(60, n('pts') * 2 + n('block') * 4 + n('steal') * 3 + n('pass') * 4)); S.xp[hero] = (S.xp[hero] || 0) + xp; const after = this.xp(hero); const could = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins).map(r => r.id); S.coins += coins; S.earned += coins; save();
+    const unlocked = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins && !could.includes(r.id)).map(r => r.id); // now affordable
+    return { coins, parts, xp, before, after, up: after.level > before.level ? after.level : 0, tasks, stars, unlocked };
+  },
+  reset() { S = null; try { localStorage.removeItem(KEY); localStorage.removeItem('dunk.wins'); localStorage.removeItem('dunk.hero'); } catch { delete mem[KEY]; } load(); },
+  _set(o) { Object.assign(S, o); save(); }, get _save() { return S; },
+};
+load();

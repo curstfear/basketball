@@ -11,3 +11,14 @@ mention AGPL3; the project has since published the same assets as CC0.
 ## Made for this game
 Hair geometry (`tools/hair.py`), shoe texture `shoe.jpg`, wristbands, headbands, uniforms and shaders. No third-party
 logos or brand marks are used.
+
+## Motion capture (`mocap.bin`)
+Running, dribbling, defensive slides, jump shot, lay-up, crossover, spin, drive, getting up and standing are
+retargeted by `tools/mocap.py` from the CMU Graphics Lab Motion Capture Database: trials 06_04, 06_07, 06_09, 16_35, 35_01,
+102_07, 102_10, 102_11, 102_19, 102_27, 102_30, 124_05, 124_06, 140_06, 140_08.
+BVH conversion by Bruce Hahne (cgspeed.com), copy at https://github.com/una-dinosauria/cmu-mocap
+Terms, from `READMEFIRST.txt` in that repository: "CMU places no restrictions on the use of the original dataset, and I
+(Bruce) place no additional restrictions on the use of this particular BVH conversion", and, quoted there from
+mocap.cs.cmu.edu: "This data is free for use in research and commercial projects worldwide."
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF
+EIA-0196217.

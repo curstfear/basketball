@@ -111,6 +111,7 @@ C.cross = DR.cross; C.thru = DR.legs; C.behind = DR.behind; C.spin = DR.spin; C.
 export const SLAM = .74;
 const tmp = new Float32Array(PN);
 export function sample(clip, t, out) {
+  if (clip.m) return clip.m(t, out); // captured version, hung on the clip by anim.js once mocap.bin is in
   let i = 0; while (i < clip.length - 1 && clip[i + 1][0] <= t) i++; if (i >= clip.length - 1) { out.set(clip[clip.length - 1][1]); return out; }
   const a = clip[i], b = clip[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])); return mixPose(out, a[1], b[1], (b[2] || E.io)(u));
 }
@@ -147,4 +148,61 @@ export function slide(buf, ph, mx = 0, mz = 0) {
   for (const [i, o, s] of [[31, 0, 1], [38, Math.PI, -1]]) { const a = ph + o, c = Math.cos(a), up = Math.max(0, Math.sin(a)); buf[i] = .38 - mx * A * c * s; buf[i + 1] = up * .09 * m; buf[i + 2] = .05 * s - mz * .24 * c; buf[i + 3] = up * .35 * m; }
   const b = Math.sin(ph * 2) * .02; buf[0] += b * (.4 + .6 * m); buf[8] -= mx * .12; buf[11] -= mx * .05; buf[14] += mx * .12; buf[6] += mz * .08; buf[16] += b * 2; buf[24] -= b * 2; return buf;
 }
+// ---- team play: ball in the right hand (or both), times in seconds; contact/release moments live in anim.js KEY
+const psLoad = P({ hy: -.16, hz: -.03, sp: [.16, -.1, 0], ch: [.06, -.12, 0], hd: [-.16, .1, 0], lh: [-.02, -.26, .42], rh: [-.02, -.26, .42], le: [1, -.35, -.2], re: [1, -.35, -.2], lt: 1.7, rt: 1.7, lb: -.5, rb: -.5, lf: [.15, 0, .06], rf: [.17, 0, -.12], rp: .2 });
+const psGo = P({ hy: -.2, hz: .1, hr: [.06, .06, 0], sp: [.3, .08, 0], ch: [.12, .06, 0], hd: [-.36, -.06, 0], lh: [.08, .02, .97], rh: [.08, .02, .97], le: [.9, -.3, 0], re: [.9, -.3, 0], lt: .7, rt: .7, lb: .5, rb: .5, lf: [.15, 0, .46], rf: [.18, 0, -.26], rp: .6, lk: [.3, 0, 1] });
+const psOver = P({ hy: -.05, sp: [-.1, -.08, 0], ch: [-.12, -.08, 0], hd: [-.05, .1, 0], lh: [-.1, .82, .05], rh: [-.1, .82, .05], le: [.9, .2, .5], re: [.9, .2, .5], lt: 2.6, rt: 2.6, lb: -.6, rb: -.6, lf: [.15, 0, .16], rf: [.16, 0, -.16], rp: .3 });
+const psOverGo = P({ hy: -.12, hz: .1, sp: [.24, .06, 0], ch: [.2, .06, 0], hd: [-.34, -.06, 0], lh: [.04, .62, .76], rh: [.04, .62, .76], le: [.9, .1, .3], re: [.9, .1, .3], lt: 2.4, rt: 2.4, lb: .7, rb: .7, lf: [.15, 0, .42], rf: [.17, 0, -.28], rp: .7 });
+const psHook = P({ hy: -.22, sp: [.2, -.4, .06], ch: [.06, -.3, 0], hd: [-.2, -.3, 0], rh: [.5, -.5, -.3], re: [.7, .1, -1], rt: 1.6, rb: -.4, lh: [.45, -.4, .5], lf: [.2, 0, .2], rf: [.2, 0, -.2], rp: .3 });
+const psHookGo = P({ hy: -.2, hx: .04, sp: [.22, .5, -.06], ch: [.08, .4, 0], hd: [-.2, -.95, 0], rh: [-.42, -.12, .84], re: [.7, -.5, -.3], rt: .8, rb: .6, lh: [.6, -.4, -.1], lf: [.24, 0, .3], rf: [.18, 0, -.3], rp: .7 });
+const ctReach = P({ hy: -.18, hz: .03, sp: [.2, 0, 0], ch: [.06, 0, 0], hd: [-.22, 0, 0], lh: [-.02, .0, .86], rh: [-.02, .0, .86], le: [.9, -.6, 0], re: [.9, -.6, 0], lt: 2.3, rt: 2.3, lb: -.7, rb: -.7, lf: [.2, 0, .14], rf: [.2, 0, -.12] });
+const ctPull = P({ hy: -.26, sp: [.3, -.1, 0], ch: [.1, -.1, 0], hd: [-.3, .08, 0], lh: [-.12, -.42, .46], rh: [-.12, -.42, .46], le: [1, -.3, -.4], re: [1, -.3, -.4], lt: 1.6, rt: 1.6, lf: [.22, 0, .16], rf: [.22, 0, -.1], lk: [.35, 0, 1], rk: [.35, 0, 1] });
+// lay-up: right hand, left foot takes off, right knee drives
+const luStep = P({ hy: -.22, hz: .04, sp: [.36, .12, 0], ch: [.1, .12, 0], hd: [-.5, -.1, 0], lh: [.0, -.4, .5], rh: [-.1, -.42, .5], le: [.9, -.3, -.4], re: [.9, -.3, -.4], rt: 1.8, lt: 1.4, lf: [.08, .22, -.42], lp: .9, rf: [.1, 0, .42], rk: [.2, 0, 1] });
+const luPlant = P({ hy: -.2, hz: .02, sp: [.16, -.05, 0], ch: [0, -.05, 0], hd: [-.4, 0, 0], lh: [.05, -.2, .55], rh: [-.02, -.25, .52], re: [.9, -.4, -.2], rt: 2, lf: [.07, 0, .3], rf: [.12, .3, -.3], rp: .9 });
+const luUp = P({ hy: .04, sp: [-.06, -.18, .06], ch: [-.06, -.2, .06], hd: [-.4, .12, 0], rh: [-.02, .78, .55], re: [.7, -.4, .3], rt: 0, rb: -.9, lh: [.45, .15, .62], le: [.9, -.3, .1], lt: 1.6, lf: [.09, .04, -.2], lp: 1, rf: [.12, .56, .34], rp: .3 });
+const luRel = P({ hy: .05, sp: [-.1, -.28, .1], ch: [-.08, -.28, .12], hd: [-.42, .2, 0], rh: [.02, .96, .36], re: [.7, -.3, .3], rt: .1, rb: .35, lh: [.62, -.1, .4], lt: 1.4, lf: [.1, .06, -.24], lp: 1, rf: [.14, .4, .2], rp: .5 });
+const dashLow = P({ hy: -.36, hz: .12, hr: [.22, 0, 0], sp: [.46, .22, -.06], ch: [.1, .16, 0], hd: [-.62, -.24, 0], lh: [.42, -.3, .62], le: [.9, -.3, -.5], lt: 1.2, rh: [.32, -.62, .42], re: [.6, .1, -1], rt: 2.8, lf: [.14, .03, .6], rf: [.14, .04, -.62], rp: 1, lk: [.2, 0, 1] });
+const dashDf = P({ hy: -.42, hz: .06, sp: [.5, 0, 0], ch: [.1, 0, 0], hd: [-.55, 0, 0], lh: [.9, -.12, .38], le: [.5, -.8, -.5], lt: 2.8, lb: -1, rh: [.75, -.3, .55], re: [.5, -.8, -.5], rt: 2.8, rb: -1, lf: [.62, .03, .06], rf: [.44, 0, -.08], rp: .5, lk: [.7, 0, 1], rk: [.3, 0, 1] });
+const scr = P({ hy: -.16, sp: [.08, 0, 0], ch: [.05, 0, 0], hd: [-.1, 0, 0], lh: [-.32, -.5, .42], rh: [-.32, -.44, .46], le: [1, -.5, -.2], re: [1, -.5, -.2], lt: 1.2, rt: 1.2, lf: [.3, 0, .04], rf: [.3, 0, -.04], lk: [.45, 0, 1], rk: [.45, 0, 1] });
+const cntUp = P({ hy: -.02, sp: [-.02, -.08, .06], ch: [-.06, -.1, .06], hd: [-.28, 0, 0], rh: [.12, .92, .4], re: [.8, 0, .3], rt: PI, rb: -.5, lh: [.72, -.2, .4], lt: 2.4, lf: [.18, 0, .22], rf: [.18, .04, -.22], rp: .8 });
+const rbUp = P({ lh: [.05, .95, .26], le: [.8, 0, .4], lt: 2.7, lb: -.5, rh: [.05, .95, .26], re: [.8, 0, .4], rt: 2.7, rb: -.5, sp: [-.06, 0, 0], ch: [-.12, 0, 0] }, blockUp);
+const rbPull = P({ hy: -.02, sp: [.2, .15, 0], ch: [.1, .1, 0], hd: [-.2, -.1, 0], lh: [-.12, -.1, .5], rh: [-.12, -.1, .5], le: [1, -.1, -.2], re: [1, -.1, -.2], lt: 1.8, rt: 1.8, lf: [.24, .1, .1], rf: [.24, .06, -.12], rp: .6 });
+const rbLand = P({ hy: -.36, sp: [.4, .1, 0], ch: [.12, .1, 0], hd: [-.42, -.1, 0], lh: [-.12, -.28, .46], rh: [-.12, -.28, .46], le: [1.1, 0, -.2], re: [1.1, 0, -.2], lt: 1.6, rt: 1.6, lf: [.3, 0, .1], rf: [.3, 0, -.1], lk: [.45, 0, 1], rk: [.45, 0, 1] });
+const gu1 = P({ hy: -.62, hx: .06, hz: -.05, hr: [-.1, -.5, 0], sp: [.4, .1, 0], ch: [.2, .1, 0], hd: [-.2, .3, 0], rh: [.5, -.8, -.2], lh: [.4, -.5, .5], lf: [.24, 0, .34], rf: [.2, 0, -.3], rp: 1, lk: [.4, .5, 1], rk: [.6, 0, 1] });
+const cbA = P({ hy: -.14, sp: [-.1, .2, 0], ch: [-.16, .15, 0], hd: [-.2, -.1, 0], rh: [.18, .28, .5], re: [.9, -.8, -.2], rt: 2.6, rb: .8, lh: [.4, -.5, .3], lt: 1.6, lb: .7, lf: [.24, 0, .12], rf: [.24, 0, -.1] });
+const cbB = P({ hy: -.24, sp: [.24, -.3, 0], ch: [.1, -.25, 0], hd: [-.1, .2, 0], rh: [.12, -.3, .5], re: [.9, -.2, -.8], rt: 2.4, rb: .8, lh: [.5, -.4, .4], lt: 1.6, lb: .7, lf: [.26, 0, .12], rf: [.26, 0, -.1] });
+const armsUp = P({ hy: -.02, sp: [-.1, 0, 0], ch: [-.16, 0, 0], hd: [-.35, 0, 0], lh: [.5, .84, .1], rh: [.5, .84, .1], lt: 2.4, rt: 2.4, lb: -.2, rb: -.2, lf: [.2, 0, .04], rf: [.2, 0, -.04] });
+const ice = P({ hy: -.05, hr: [0, -.2, .03], sp: [.02, .05, 0], ch: [-.05, .05, 0], hd: [-.05, .1, 0], rh: [-.5, -.18, .4], re: [1, -.4, 0], rt: .6, lh: [.3, -.6, .2], lf: [.18, 0, .1], rf: [.16, 0, -.06] });
+const ice2 = P({ rh: [-.35, .0, .44], hd: [-.02, -.12, .06], ch: [-.05, -.06, 0] }, ice);
+const hush = P({ hy: -.05, hr: [0, -.3, 0], sp: [.06, -.06, 0], ch: [0, -.06, 0], hd: [.02, .34, .05], rh: [-.36, .16, .4], re: [.8, -.9, 0], rt: 1.3, lh: [.4, -.58, -.02], le: [1, .1, -.6], lf: [.2, 0, .12], rf: [.18, 0, -.1] });
+const handsHips = P({ hy: -.06, sp: [.16, 0, 0], ch: [.06, 0, 0], hd: [.24, 0, 0], lh: [.3, -.62, -.04], rh: [.3, -.62, -.04], le: [1, 0, -.5], re: [1, 0, -.5], lt: .4, rt: .4, lf: [.2, 0, .04], rf: [.2, 0, -.06] });
+const headGrab = P({ hy: -.1, sp: [-.08, 0, 0], ch: [-.05, 0, 0], hd: [.12, 0, 0], lh: [-.12, .46, .1], rh: [-.12, .46, .1], le: [1, .2, .3], re: [1, .2, .3], lt: 2.4, rt: 2.4, lf: [.2, 0, .04], rf: [.2, 0, -.06] });
+const knees = P({ hy: -.2, hz: -.1, hr: [.2, 0, 0], sp: [.62, 0, 0], ch: [.2, 0, 0], hd: [-.3, 0, 0], lh: [.14, -.86, .3], rh: [.14, -.86, .3], le: [1, 0, -.2], re: [1, 0, -.2], lt: 1.8, rt: 1.8, lf: [.26, 0, .02], rf: [.26, 0, -.04] });
+Object.assign(C, {
+  dashOff: [[0, crWind], [.07, crWind, E.out], [.17, dashLow, E.out], [.27, dashLow, E.lin], [.38, drib, E.io]],
+  dashDef: [[0, sldB], [.08, dashDf, E.out], [.24, dashDf, E.lin], [.36, sldB, E.io]],
+  passChest: [[0, hold2], [.1, psLoad, E.out], [.18, psGo, E.snap], [.3, psGo, E.lin], [.46, idle, E.io]],
+  passOver: [[0, hold2], [.16, psOver, E.out], [.25, psOverGo, E.snap], [.36, psOverGo, E.lin], [.54, idle, E.io]],
+  passNoLook: [[0, drib], [.1, psHook, E.out], [.19, psHookGo, E.snap], [.32, psHookGo, E.lin], [.48, idle, E.io]],
+  catch: [[0, ctReach], [.08, ctReach, E.lin], [.22, ctPull, E.out], [.36, hold2, E.io]],
+  layupR: [[0, luStep], [.14, luStep, E.lin], [.27, luPlant, E.io], [.42, luUp, E.out], [.58, luRel, E.io], [.74, luRel, E.lin], [.92, land, E.io], [1.1, idle, E.io]],
+  alley: [[0, dkGather], [.16, rbUp, E.out], [.42, rbUp, E.lin], [.52, cock2h, E.io], [.62, reach2, E.in], [.7, slam2, E.snap], [1, slam2, E.lin]],
+  rebound: [[0, ready], [.12, blockCrouch, E.out], [.3, rbUp, E.snap], [.46, rbUp, E.lin], [.6, rbPull, E.out], [.8, rbLand, E.io], [1, ctPull, E.io]],
+  contest: [[0, ready], [.18, cntUp, E.snap], [.42, cntUp, E.lin], [.66, ready, E.io]],
+  screen: [[0, ready], [.18, scr, E.out], [1, scr, E.lin]],
+  floater: [[0, luStep], [.12, luPlant, E.io], [.3, shSet, E.out], [.42, shRel, E.back], [.66, shRel, E.lin], [.84, land, E.out], [1.05, idle, E.io]],
+  getup: [[0, fallC], [.3, fallC, E.lin], [.62, gu1, E.io], [1, ready, E.io]],
+  land: [[0, land], [.1, land, E.lin], [.36, idle, E.io]],
+  celebrate1: [[0, idle], [.22, cbB, E.out], [.4, cbA, E.snap], [.62, cbB, E.io], [.8, cbA, E.snap], [1.02, cbB, E.io], [1.2, cbA, E.snap], [2, cbA, E.lin]],
+  celebrate2: [[0, idle], [.3, flexUp, E.back], [1.2, flexUp, E.lin], [1.5, roar, E.snap], [2.2, roar, E.lin]],
+  celebrate3: [[0, idle], [.25, blockCrouch, E.out], [.45, armsUp, E.snap], [2, armsUp, E.lin]],
+  celebrate4: [[0, idle], [.35, ice, E.io], [.6, ice2, E.io], [.85, ice, E.io], [1.1, ice2, E.io], [1.35, ice, E.io], [2, ice, E.lin]],
+  celebrate5: [[0, idle], [.4, hush, E.io], [2, hush, E.lin]],
+  celebrate6: [[0, idle], [.3, point, E.back], [1.2, point, E.lin], [1.6, cross, E.io], [2.4, cross, E.lin]],
+  sad1: [[0, idle], [.35, headGrab, E.io], [1.2, headGrab, E.lin], [1.7, handsHips, E.io], [2.6, handsHips, E.lin]],
+  sad2: [[0, idle], [.6, knees, E.io], [2.6, knees, E.lin]],
+  bench: [[0, handsHips], [3, handsHips, E.lin]],
+});
+C.layupL = C.layupR.map(k => [k[0], mirror(k[1]), k[2]]); C.blockSwat = [[0, ready], [.09, blockCrouch, E.out], [.24, blockUp, E.snap], [.32, blockUp, E.lin], [.4, swat, E.snap], [.62, swat, E.lin], [.78, land, E.io], [1, ready, E.io]];
 export { P, mirror, mixPose };

@@ -28,6 +28,6 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(min(4, len(names))) as ex:
         for n, d, sz in ex.map(job, names):
             if n == 'sfx': M['sfx'] = d
-            else: M['tracks'][n] = d
+            elif n in M['tracks'] or n in ('menu', 'match', 'boss', 'edit'): M['tracks'][n] = d
             print(n, sz)
     json.dump(M, open(mf, 'w'), separators=(',', ':'))

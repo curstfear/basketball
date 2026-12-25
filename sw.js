@@ -1,7 +1,7 @@
 // Offline cache. build.mjs stamps the version below, so every deploy gets a fresh cache.
-const V = 'dunk-my2uy58b';
+const V = 'dunk-my30rft5';
 const CORE = ['./', 'index.html', 'game.html', 'game.js', 'style.css', 'manifest.webmanifest'];
-const EXTRA = ['fonts/dela.woff2', 'fonts/reggae.woff2', 'fonts/mplus.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', ...['sfx', 'menu', 'match', 'boss', 'edit'].map(n => `assets/audio/${n}.mp3`), ...['ren', 'yuki', 'kai', 'kage', 'ryuga'].flatMap(n => [`assets/${n}.bin`, `assets/${n}_skin.jpg`, `assets/world/sky-${n}.webp`]), 'assets/cloth.jpg', 'assets/shoe.jpg', 'assets/eye.jpg', 'assets/cards.png'];
+const EXTRA = ["fonts/dela.woff2","fonts/mplus.woff2","fonts/reggae.woff2","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","assets/cards.png","assets/cloth.jpg","assets/eye.jpg","assets/kage.bin","assets/kage_skin.jpg","assets/kai.bin","assets/kai_skin.jpg","assets/mocap.bin","assets/ren.bin","assets/ren_skin.jpg","assets/ryuga.bin","assets/ryuga_skin.jpg","assets/shoe.jpg","assets/yuki.bin","assets/yuki_skin.jpg","assets/world/sky-kage.webp","assets/world/sky-kai.webp","assets/world/sky-ren.webp","assets/world/sky-ryuga.webp","assets/world/sky-yuki.webp","assets/audio/sfx.mp3","assets/audio/edit.mp3"]; // the build lists fonts, characters, courts and effects; music is cached after it has played once
 const fresh = u => new Request(u, { cache: 'no-cache' }); // revalidates with the server, 304 when unchanged
 
 self.addEventListener('install', e => {
