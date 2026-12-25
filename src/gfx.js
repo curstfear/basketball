@@ -49,6 +49,14 @@ float speed(vec2 p,float amt){
   }
   return s;
 }
+// steps on edges are smoothed along the edge: catches what multisampling misses (cut out leaves, hair, stripes on the clothes)
+const vec3 LU=vec3(.299,.587,.114);
+vec3 edge(vec2 u){
+  vec2 p=1./uRes; vec3 m=texture2D(tScene,u).rgb; float a=dot(texture2D(tScene,u+p*vec2(-1.,-1.)).rgb,LU),b=dot(texture2D(tScene,u+p*vec2(1.,-1.)).rgb,LU),c=dot(texture2D(tScene,u+p*vec2(-1.,1.)).rgb,LU),d=dot(texture2D(tScene,u+p).rgb,LU),l=dot(m,LU);
+  float lo=min(l,min(min(a,b),min(c,d))),hi=max(l,max(max(a,b),max(c,d))); if(hi-lo<max(.05,hi*.13)) return m;
+  vec2 q=vec2(c+d-a-b,a+c-b-d); q=clamp(q/(min(abs(q.x),abs(q.y))+max((a+b+c+d)*.03,.008)),-8.,8.)*p;
+  vec3 A=.5*(texture2D(tScene,u-q/6.).rgb+texture2D(tScene,u+q/6.).rgb),B=A*.5+.25*(texture2D(tScene,u-q*.5).rgb+texture2D(tScene,u+q*.5).rgb); float k=dot(B,LU); return k<lo||k>hi?A:B;
+}
 void main(){
   vec2 uv=vUv, asp=vec2(uRes.x/uRes.y,1.); if(asp.x<1.) asp/=asp.x*1.25;
   if(uTear>.001){ float b=floor(uv.y*26.); uv.x+=(h1(b+floor(uTime*24.))-.5)*uTear*step(.55,h1(b*3.+floor(uTime*20.))); }
@@ -57,8 +65,8 @@ void main(){
     for(int i=0;i<9;i++){ float t=(float(i)+j)/9.; vec2 q=uCenter+d*(1.-uZoom*t);
       c+=vec3(texture2D(tScene,q+d*uChroma).r,texture2D(tScene,q).g,texture2D(tScene,q-d*uChroma).b); }
     c/=9.; }
-  else if(uChroma>.001) c=vec3(texture2D(tScene,uv+d*uChroma).r,texture2D(tScene,uv).g,texture2D(tScene,uv-d*uChroma).b);
-  else c=texture2D(tScene,uv).rgb;
+  else if(uChroma>.001) c=vec3(texture2D(tScene,uv+d*uChroma).r,edge(uv).g,texture2D(tScene,uv-d*uChroma).b);
+  else c=edge(uv);
   float l=dot(c,vec3(.299,.587,.114));
   if(uInk<.5){ vec3 gl=texture2D(tGlow,uv).rgb; c+=gl*uBloom*(1.-c*.65);
     if(uSun.z>.01){ vec2 q=(uv-uSun.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q); c+=uSunC*uSun.z*(.30*exp(-r*2.6)+.10*exp(-r*r*.9)); }
@@ -135,7 +143,12 @@ export function setVoid(mode, a, b, c, dir = 0, px = .5, py = .5) {
 export const inVoid = () => voidMesh.visible;
 
 // ---- sizing with dynamic resolution
-let quality = 1, W = 1, H = 1, slow = 0, fast = 0;
+// what the player picked: q auto | low | mid | high | max, glow, full (detailed models for everybody), shake
+export const gset = { q: 'auto', glow: true, full: false, shake: true };
+const DENS = { low: 1, mid: 1.5, high: 2, max: 3 }, AUTO = [1, .86, .74]; let auto = 0, W = 1, H = 1, dark = false;
+function density() { const d = devicePixelRatio || 1; if (gset.q === 'auto') return Math.min(d, 2) * AUTO[auto]; const k = DENS[gset.q]; return d < 1.5 ? d * { low: .7, mid: .85, high: 1, max: 1.5 }[gset.q] : Math.min(d, k); }
+export function setGfx(o) { Object.assign(gset, o); if (!DENS[gset.q]) gset.q = 'auto'; Object.assign(ad, { t: 0, n: 0, bad: 0, was: 0, good: 0, hold: 0, wait: 30, up: 0, need: 8 }); auto = 0; if (renderer) resize(); }
+export const gfxInfo = () => ({ w: postU.uRes.value.x, h: postU.uRes.value.y, fps: ad.fps, auto });
 export function initGfx(canvas) {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -147,7 +160,7 @@ export function initGfx(canvas) {
 export let aspect = 1;
 export function resize() {
   W = innerWidth; H = innerHeight; aspect = W / H;
-  const pr = Math.min(devicePixelRatio || 1, 2) * quality;
+  const pr = density(); if (rt.samples !== (pr > 2 ? 2 : 4)) { rt.dispose(); rt.samples = pr > 2 ? 2 : 4; } dark = false; // very dense pixels need less smoothing
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
   const w = Math.round(W * pr), h = Math.round(H * pr);
   rt.setSize(w, h); gA.setSize(w >> 2, h >> 2); gB.setSize(w >> 2, h >> 2); postU.uRes.value.set(w, h);
@@ -155,16 +168,22 @@ export function resize() {
   ocam.left = -aspect; ocam.right = aspect; ocam.updateProjectionMatrix();
 }
 export const noScale = { on: false };
-export function adapt(dt) { // drop resolution when the phone can't keep up
-  if (noScale.on) return;
-  if (dt > 1 / 42) slow += dt; else slow = Math.max(0, slow - dt * .6);
-  if (slow > 1.6 && quality > .55) { quality -= .15; slow = 0; resize(); }
+const ad = { t: 0, n: 0, bad: 0, was: 0, good: 0, hold: 0, wait: 30, up: 0, fps: 60, ft: 0, fn: 0 };
+// auto: lower the density only while that really makes the game faster, and give it back as soon as the phone copes.
+// A phone in power saving mode is locked at 30 frames: there a blurred picture would win nothing
+export function adapt(dt) {
+  ad.ft += dt; ad.fn++; if (ad.ft >= .5) { ad.fps = Math.round(ad.fn / ad.ft); ad.ft = ad.fn = 0; }
+  if (noScale.on || gset.q !== 'auto') return; ad.t += dt; ad.n++; if (dt > 1 / 42) ad.bad++; if (ad.t < 2) return;
+  const avg = ad.t / ad.n, bad = ad.bad / ad.n, go = n => { auto = n; resize(); }; ad.hold -= ad.t; ad.t = ad.n = ad.bad = 0;
+  if (ad.was) { const helped = avg < ad.was * .92; ad.was = 0; if (!helped) { go(auto - 1); ad.hold = ad.wait; ad.wait = Math.min(600, ad.wait * 2); return; } }
+  if (bad > .6) { ad.good = 0; if (auto < AUTO.length - 1 && ad.hold <= 0) { if (ad.up) { ad.up = 0; ad.need = Math.min(120, (ad.need || 8) * 2); } ad.was = avg; go(auto + 1); } }
+  else if (bad < .1 && avg < 1 / 52 && auto > 0) { if (++ad.good >= (ad.need || 8)) { ad.good = 0; ad.up = 1; go(auto - 1); } }
 }
 export function render() {
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
   renderer.clearDepth(); renderer.render(overlay, ocam);
   const vo = voidMesh.visible, on = world.visible && !vo; camera.getWorldDirection(sf); const fd = sf.dot(sunDir); sv.copy(camera.position).addScaledVector(sunDir, 50).project(camera); postU.uSun.value.set(sv.x * .5 + .5, sv.y * .5 + .5, on && fd > 0 ? postU.uSunK.value * smooth(.35, .95, fd) : 0);
-  glow(); renderer.setRenderTarget(null); renderer.render(postScene, ocam);
+  if (gset.glow) glow(); else if (!dark) { dark = true; renderer.setRenderTarget(gA); renderer.clear(); postU.tGlow.value = gA.texture; } renderer.setRenderTarget(null); renderer.render(postScene, ocam);
 }
 
 // ---- screen effect envelopes (values decay to rest)
@@ -188,7 +207,7 @@ export function updateFx(dt) { // real time
   if (f) { postU.uInk.value = 1; postU.uInkA.value.set(f.a); postU.uInkB.value.set(f.b); postU.uInkTh.value = f.th; f.d -= dt; if (f.d <= 0) fx.ink.shift(); }
   else postU.uInk.value = 0;
   camera.position.copy(camBase.pos); camera.up.set(0, 1, 0); camera.lookAt(camBase.look);
-  const s = fx.shake * fx.shake, n = k => Math.sin(st * 61 * k + k * 9) * .6 + Math.sin(st * 97 * k + k * 3) * .4;
+  const s = fx.shake * fx.shake * (gset.shake ? 1 : .1), n = k => Math.sin(st * 61 * k + k * 9) * .6 + Math.sin(st * 97 * k + k * 3) * .4;
   camera.rotateZ(camBase.roll + fx.roll + n(1.1) * s * .06); camera.rotateX(n(1) * s * .05); camera.rotateY(n(.9) * s * .05);
   const fov = camBase.fov + fx.fov; if (Math.abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();

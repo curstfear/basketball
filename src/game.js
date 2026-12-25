@@ -1,6 +1,6 @@
 // Match rules, ball physics, shots, steals, blocks, dunks, rival brain
 import { S, V, slow, hitstop, kick, clamp, damp, lerp, smooth, d2, dir2, shot, camSet, fit, portrait, fx, focusPost, clearTime } from './core.js';
-import { rand, pick, ink, inkHit, flash, setVoid, inVoid, camera, camBase, angDiff } from './gfx.js';
+import { rand, pick, ink, inkHit, flash, setVoid, inVoid, gset, camera, camBase, angDiff } from './gfx.js';
 import * as THREE from 'three';
 import * as PO from './poses.js';
 import { Player, MOVES } from './player.js';
@@ -402,7 +402,7 @@ const near2 = []; let hid = []; function clearView() { // on close shots nobody 
   for (const p of hid) p.ch.visible = true; hid.length = 0; if (M.size === 1 || !S.cam || S.mode !== 'play' || inVoid()) return; const c = camBase.pos, l = camBase.look, dx = l.x - c.x, dz = l.z - c.z, L = Math.hypot(dx, dz) || 1; for (const p of M.all) { if (!p.ch.visible) continue; const x = p.pos.x - c.x, z = p.pos.z - c.z, u = (x * dx + z * dz) / L, w = Math.abs(x * dz - z * dx) / L; if (u > -.6 && u < Math.min(2.1, L - .75) && w < .6 + u * .75) { p.ch.visible = false; hid.push(p); } }
 }
 function lods() { // full meshes only for the two closest to the lens
-  if (M.size === 1) return; near2.length = 0; for (const p of M.all) { p._cd = p.pos.distanceTo(camera.position); near2.push(p); } near2.sort((a, b) => a._cd - b._cd); near2.forEach((p, i) => p.ch.setLod(i < (M.size === 2 ? 2 : 1) && (p._cd < 5 || S.mode === 'cine') ? 0 : 1));
+  if (M.size === 1) return; if (gset.full) { for (const p of M.all) p.ch.setLod(0); return; } near2.length = 0; for (const p of M.all) { p._cd = p.pos.distanceTo(camera.position); near2.push(p); } near2.sort((a, b) => a._cd - b._cd); near2.forEach((p, i) => p.ch.setLod(i < (M.size === 2 ? 2 : 1) && (p._cd < 5 || S.mode === 'cine') ? 0 : 1));
 }
 export function updateMatch(dt, rdt) {
   A.calm = S.mode === 'play';

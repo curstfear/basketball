@@ -52,6 +52,11 @@ const listed = () => ROSTER.filter(r => (!fRank || r.rank === fRank) && (!fType 
 function refilter() { const L = listed(); sfx('click'); if (!L.includes(view)) view = L[0]; draw(); show(1); }
 
 let pk = 'ren';
+// ---------- picture quality ----------
+const GQ = [['auto', 'Авто', 'Картинка чёткая. Если телефон не тянет, игра чуть убавит, а потом вернёт.'], ['low', 'Низкая', 'Будут видны пиксели, зато бережёт заряд.'], ['mid', 'Средняя', 'Чуть мягче картинка, меньше греется телефон.'], ['high', 'Высокая', 'Всегда чётко, даже если станет меньше кадров.'], ['max', 'Макс', 'Каждый пиксель экрана. Для мощных айфонов, сильнее греет.']];
+export const gfx = () => { const o = { q: 'auto', glow: true, full: false, shake: true, fps: false, ...LS.get('gfx', {}) }; if (!GQ.some(q => q[0] === o.q)) o.q = 'auto'; return o; };
+const setG = o => { const n = { ...gfx(), ...o }; LS.set('gfx', n); sfx('click'); call('gfx', n); draw(); };
+
 export const PAGES = {
   pick() { // the very first screen: one free fighter out of three
     const s = byId(pk), b = prog.base(pk);
@@ -99,11 +104,16 @@ export const PAGES = {
   },
   settings() {
     const m = LS.get('mute', false);
-    return `${top('Настройки')}<div class="se"><div class="se-l"><button class="rw" data-a="mute" aria-pressed="${!m}"><span>Звук</span><b>${m ? 'Выключен' : 'Включён'}</b></button><div class="rw"><span>Без интернета</span><b class="offl">Проверяю</b></div><button class="rw" data-do="go:help"><span>Как играть</span>${I.next}</button><button class="rw" data-do="go:about"><span>Авторы</span>${I.next}</button><div class="rw"><span>Версия</span><b>${VER}</b></div><button class="rw dng" data-do="wipe"><span>${wipe ? 'Точно стереть всё?' : 'Начать с нуля'}</span></button></div>
+    return `${top('Настройки')}<div class="se"><div class="se-l"><button class="rw" data-a="mute" aria-pressed="${!m}"><span>Звук</span><b>${m ? 'Выключен' : 'Включён'}</b></button><button class="rw" data-do="go:gfx"><span>Графика</span><b>${GQ.find(q => q[0] === gfx().q)[1]}</b></button><div class="rw"><span>Без интернета</span><b class="offl">Проверяю</b></div><button class="rw" data-do="go:help"><span>Как играть</span>${I.next}</button><button class="rw" data-do="go:about"><span>Авторы и версия</span>${I.next}</button><button class="rw dng" data-do="wipe"><span>${wipe ? 'Точно стереть всё?' : 'Начать с нуля'}</span></button></div>
     <div class="se-r"><h3>Музыка в матче</h3><div class="scroll" role="radiogroup" aria-label="Музыка в матче"><button role="radio" aria-checked="${!track}" data-do="track:"><b>Подряд, без повторов</b></button>${tracks.filter(t => !t.use || t.use.includes('match') || t.use.includes('boss')).map(t => `<button role="radio" aria-checked="${track === t.id}" data-do="track:${t.id}"><b>${t.name}</b><small>${t.author || ''}</small></button>`).join('')}</div></div></div>`;
   },
+  gfx() { // the fighter on the left shows every change at once
+    const o = gfx(), sw = (k, t, d) => `<button class="rw gt2" role="switch" aria-checked="${!!o[k]}" data-do="gfxt:${k}"><span>${t}<small>${d}</small></span><b>${o[k] ? 'Вкл' : 'Выкл'}</b></button>`;
+    return `${top('Графика')}<div class="swipe low"></div><div class="fp gq"><h3>Чёткость</h3><div class="gqs" role="radiogroup" aria-label="Чёткость">${GQ.map(([k, t]) => `<button role="radio" aria-checked="${o.q === k}" data-do="gfxq:${k}">${t}</button>`).join('')}</div><p class="gq-d">${GQ.find(q => q[0] === o.q)[2]}</p>
+    <div class="gql">${sw('glow', 'Свечение', 'Сияние вокруг ярких мест')}${sw('full', 'Все бойцы подробно', 'Для 2х2, 3х3 и 5х5, тяжелее')}${sw('shake', 'Тряска камеры', 'На данках и ударах')}${sw('fps', 'Счётчик кадров', 'Видно, тянет ли телефон')}</div></div>`;
+  },
   help() { return `${top('Как играть')}<div class="hp scroll"><dl><dt>Бег</dt><dd>Левый палец. Отведи дальше, и боец рванёт спринтом.</dd><dt>Бросок</dt><dd>Зажми и отпусти, когда кольца сойдутся. Под щитом с разбега выйдет данк.</dd><dt>Дрибл</dt><dd>Веди пальцем по кнопке: каждое движение это финт. Поймал соперника на шаге, и он упадёт.</dd><dt>Рывок</dt><dd>Два заряда, потом нужна передышка. Уходи им от защиты или догоняй.</dd></dl><dl><dt>Роли</dt><dd>Снайпер силён с трёхи, данкер под кольцом, центровой на блоках и подборах. Чем шире белое кольцо при броске, тем легче попасть идеально: его расширяют роль и прокачка.</dd><dt>Режимы</dt><dd>В карьере растишь своего игрока через пять лиг. В клубе собираешь состав и строишь базу. В башне идёшь вверх, пока не проиграешь дважды. Улицы открывают районы города по одному.</dd><dt>Поток</dt><dd>Забивай, блокируй и отбирай без передышки, и боец загорится своей аурой. В потоке он быстрее и точнее. Упал, и поток пропал. Соперники тоже так умеют.</dd><dt>Силы</dt><dd>Каждый финт тратит силы, их показывает кольцо вокруг «Дрибла». Они возвращаются, когда не делаешь финты. В ритм финты дешевле, а если уронить соперника, часть сил вернётся сразу.</dd><dt>Блок</dt><dd>Прыгни и попади пальцем прямо в точку на мяче, пока кольцо не сжалось. Мимо точки не считается.</dd><dt>Отбор</dt><dd>Жми, когда мяч далеко от тела соперника.</dd><dt>Пас</dt><dd>Летит прямо в руки, если на линии нет соперника. Красный кружок: линия закрыта. Без мяча та же кнопка меняет бойца.</dd><dt>Ульта</dt><dd>Копится от красивой игры. Соперник может её накрыть, но редко. Его ульту отбивай тапом в точку.</dd><dt>Способность</dt><dd>У каждого бойца своя, восстанавливается сама. Описание на странице бойца.</dd></dl></div>`; },
-  about() { return `${top('Авторы')}<div class="hp scroll ab"><dl><dt>Музыка</dt>${tracks.length ? tracks.map(t => `<dd><b>${t.name}</b> ${t.author || ''}${t.credit ? `, ${t.credit}` : ''}</dd>`).join('') : '<dd>Список откроется после загрузки.</dd>'}</dl><dl><dt>Удары и грохот</dt><dd>OpenGameArt, CC0</dd><dt>Модели и движение</dt><dd>MakeHuman, CC0</dd><dd>CMU Graphics Lab Motion Capture Database</dd><dt>Шрифты</dt><dd>Dela Gothic One, Reggae One, M PLUS 1p, OFL</dd><dt>Движок</dt><dd>three.js, MIT</dd></dl></div>`; },
+  about() { return `${top('Авторы')}<div class="hp scroll ab"><dl><dt>Музыка</dt>${tracks.length ? tracks.map(t => `<dd><b>${t.name}</b> ${t.author || ''}${t.credit ? `, ${t.credit}` : ''}</dd>`).join('') : '<dd>Список откроется после загрузки.</dd>'}</dl><dl><dt>Удары и грохот</dt><dd>OpenGameArt, CC0</dd><dt>Модели и движение</dt><dd>MakeHuman, CC0</dd><dd>CMU Graphics Lab Motion Capture Database</dd><dt>Шрифты</dt><dd>Dela Gothic One, Reggae One, M PLUS 1p, OFL</dd><dt>Движок</dt><dd>three.js, MIT</dd><dt>Версия</dt><dd>${VER}</dd></dl></div>`; },
   reveal() { const s = byId(view); return `<button class="rv-t" data-do="revealed" aria-label="Дальше"></button><div class="rv-b" aria-hidden="true"></div><div class="rv-j" aria-hidden="true">${s.jp}</div><div class="rv-n"><i class="rk" data-r="${s.rank || 'R'}">${s.rank || 'R'}</i><h2>${s.name}</h2><p>${s.role}. ${s.line}</p></div>`; },
 };
 async function offline() { // how much of the game already lives on the phone
@@ -111,8 +121,8 @@ async function offline() { // how much of the game already lives on the phone
 }
 const see = e => { const p = e.closest('.scroll'); if (!p) return; const a = e.getBoundingClientRect(), b = p.getBoundingClientRect(), m = 9; if (a.top < b.top + m) p.scrollTop -= b.top + m - a.top; else if (a.bottom > b.bottom - m) p.scrollTop += a.bottom - b.bottom + m; if (a.left < b.left + m) p.scrollLeft -= b.left + m - a.left; else if (a.right > b.right - m) p.scrollLeft += a.right - b.right + m; }; // the chosen fighter is never outside the list
 export const LIVE = {}; // what a page does right after it is drawn
-export const PARENT = { play: () => (node ? 'career' : 'home'), help: () => 'settings', about: () => 'settings' };
-export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'fighter', shop: 'fighter', reveal: 'reveal' };
+export const PARENT = { play: () => (node ? 'career' : 'home'), help: () => 'settings', about: () => 'settings', gfx: () => 'settings' };
+export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'fighter', shop: 'fighter', gfx: 'fighter', reveal: 'reveal' };
 
 const who = () => (page === 'fighters' || page === 'reveal' ? view : page === 'my' ? 'my' : page === 'pick' ? pk : prog.hero);
 export function draw(anim) {
@@ -143,6 +153,7 @@ export const ACT = {
   shopgo(p) { if (p === page) return; sfx('click'); go(p); }, perk(id) { const r = prog.perkTap(id); if (!r) { sfx('deny'); pop($('.purse', P), 'no'); return; } sfx(r === 'buy' ? 'buy' : 'click'); draw(); if (r === 'buy') pop($('.purse', P)); }, slot2() { if (prog.slotBuy()) { sfx('buy'); draw(); pop($('.purse', P)); } else { sfx('deny'); pop($('.purse', P), 'no'); } },
   tab(t) { shopTab = t; shopSel = prog.cos()[t].id; sfx('click'); call('wear', null); draw(); }, item(id) { shopSel = id; sfx('click'); draw(); const it = COS[shopTab].find(q => q.id === id); if (shopTab === 'boom') call('boom', it); else if (shopTab !== 'trail') call('wear', { [shopTab]: it }); }, take() { const had = prog.cosOwned(shopSel); if (prog.cosTake(shopTab, shopSel)) { call('wear', null); sfx(had ? 'click' : 'buy'); draw(); if (!had) pop($('.purse', P)); } else { sfx('deny'); pop($('.purse', P), 'no'); } },
   track(id) { track = id || null; LS.set('track', track); sfx('click'); call('track', track); draw(); },
+  gfxq(q) { setG({ q }); }, gfxt(k) { setG({ [k]: !gfx()[k] }); },
   wipe() { if (!wipe) { wipe = 1; sfx('click'); return draw(); } prog.reset(); syncMy(); LS.set('pick', null); loadPick(); view = prog.hero; shown = ''; go('home'); },
 };
 export const ui_toast = t => call('_toast', t);

@@ -116,7 +116,7 @@ uniform vec3 c1,c2,cSh,cShoe,cShoeB,cHair,cHairB,cEye,cBand,cGlow,cSleeve,cLeg; 
 ${CUT}
 float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
 void main(){
- float k=floor(vK+.5); if(gone(k,vB)) discard;
+ float k=floor(vK+.5); vec3 fB=min(fwidth(vB)*.75+1e-5,vec3(.006)); float dT=tank(vB), fD=min(fwidth(dT)*.75+1e-5,.004); if(gone(k,vB)) discard;
  vec3 N=normalize(vN), Vw=normalize(cameraPosition-vW), H=normalize(uLightDir+Vw), a=vec3(1.); float ao=vM.y, sp=0., gl=30., soft=.09, rimK=.5, sss=0., wrap=0.;
  vec4 tS=texture2D(uSkin,vUv), tB=texture2D(uShoeT,vUv);
 #ifndef LITE
@@ -130,10 +130,10 @@ void main(){
   vec2 n2=(tC.rg*2.-1.)*(k==1.?mix(2.3,.7,smoothstep(.085,.115,abs(vB.x))):2.); N=normalize(N+(T*iv*n2.x+B*iv*n2.y)*1.); ao*=mix(.55,1.,smoothstep(.1,.9,k==1.?max(tC.b,.6):max(tC.b,.4))); soft=.13;
   float fw=fwidth(vUv.x)*520.; float ms=sin(vUv.x*1650.)*sin(vUv.y*1650.); ms=step(.55,ms)*clamp(1.-fw*1.4,0.,1.)*.10;
 #endif
-  if(k==1.){ a=c1; float d=tank(vB), ax=abs(vB.x), sd=abs(vB.z+.012); float side=step(.095,ax)*step(vB.y,uCutA.y-.10); float pw=.034+.05*smoothstep(uCutA.y-.12,uCutA.y-.62,vB.y); if(side>.5&&sd<pw){ a=c2; } if(side>.5&&abs(sd-pw)<.0045) a=vec3(.97);
-   if(d<.017) a=c2; if(d<.021&&d>.017) a=vec3(.97);
+  if(k==1.){ a=c1; float d=dT, ax=abs(vB.x), sd=abs(vB.z+.012); float side=step(.095,ax)*step(vB.y,uCutA.y-.10); float pw=.034+.05*smoothstep(uCutA.y-.12,uCutA.y-.62,vB.y); a=mix(a,c2,side*(1.-smoothstep(pw-fB.z,pw+fB.z,sd))); a=mix(a,vec3(.97),side*(1.-smoothstep(.0045-fB.z,.0045+fB.z,abs(sd-pw))));
+   a=mix(a,c2,1.-smoothstep(.017-fD,.017+fD,d)); a=mix(a,vec3(.97),1.-smoothstep(.002-fD,.002+fD,abs(d-.019))); // stripes keep a soft edge at any distance
    float fr=vNb.z>0.?0.:1.; vec2 q=vec2((fr<.5?vB.x:-vB.x)/.30+.5,(vB.y-(uCutA.z-(fr<.5?.40:.40)))/.30); if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&d>.02){ vec4 t=texture2D(uNum,vec2((q.x+fr)*.5,q.y)); a=mix(a,t.rgb/max(t.a,.01),t.a); }
-  } else { a=cSh; float an=abs(vB.z+.0+(.5-vB.y)*.03), ax=abs(vB.x); float lim=.026+.05*smoothstep(1.,uCutB.x,vB.y); float outer=step(.12+.03*smoothstep(1.,.7,vB.y),ax)*step(.35,abs(vNb.x)); if(outer>.5&&an<lim) a=c2; if(outer>.5&&abs(an-lim)<.0045) a=vec3(.97); if(vB.y<uCutB.x+.018) a=c2; if(abs(vB.y-uCutB.x-.021)<.003) a=vec3(.97); }
+  } else { a=cSh; float an=abs(vB.z+.0+(.5-vB.y)*.03), ax=abs(vB.x); float lim=.026+.05*smoothstep(1.,uCutB.x,vB.y); float outer=step(.12+.03*smoothstep(1.,.7,vB.y),ax)*step(.35,abs(vNb.x)); a=mix(a,c2,outer*(1.-smoothstep(lim-fB.z,lim+fB.z,an))); a=mix(a,vec3(.97),outer*(1.-smoothstep(.0045-fB.z,.0045+fB.z,abs(an-lim)))); a=mix(a,c2,1.-smoothstep(.018-fB.y,.018+fB.y,vB.y-uCutB.x)); a=mix(a,vec3(.97),1.-smoothstep(.003-fB.y,.003+fB.y,abs(vB.y-uCutB.x-.021))); }
   a*=1.-ms; sp=.10; gl=9.; rimK=.45;
  } else if(k==0.){
   a=tS.rgb; sss=1.; sp=.11; gl=22.; rimK=.6; soft=.17;

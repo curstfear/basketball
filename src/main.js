@@ -1,8 +1,9 @@
 import { S, V, timeStep, runCam, shot, camSet, fit, fx, clamp, lerp, damp, camBase } from './core.js';
-import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, post, resize, sunDir } from './gfx.js';
+import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, post, resize, sunDir, setGfx, gfxInfo } from './gfx.js';
 import { Char, LIGHT, loadHuman, loadShared, P } from './char.js';
 import * as PO from './poses.js';
 import { ROSTER, byId } from './roster.js';
+import { gfx as gfxPrefs, pages as menuPages } from './pages.js';
 import { ball, updateFx3d, clearFx, burst } from './fx.js';
 import { hoop, court, setTheme } from './court.js';
 import { A } from './audio.js';
@@ -58,10 +59,16 @@ async function saveEdit() {
   try { const len = 11; let t0 = performance.now(), iv = setInterval(() => ui.editState('rec', { k: Math.min(.98, (performance.now() - t0) / 1000 / Edit.length) }), 200); ui.editState('rec', { k: 0 }); const f = await recordEdit(canvas, star(), M.all, lastRes?.win); clearInterval(iv); if (!M) return; video = f; holdLast(); ui.editState('ready', { canSave }); } catch (e) { console.warn(e); ui.editState('done', { canSave: false }); ui.hud.toast('Этот браузер не умеет писать видео', { col: '#ffd400' }); }
 }
 const cb = {
-  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, hold(on) { noBall = !on; }, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); },
+  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, hold(on) { noBall = !on; }, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); }, gfx: applyGfx,
   pause() { if (S.mode === 'play' || S.mode === 'cine') { paused = true; ui.screen('pause'); A.lowpass(380, .1); } }, resume() { paused = false; ui.screen(S.mode === 'cine' ? 'cine' : 'match'); A.lowpass(20000, .1); }, quit() { A.lowpass(20000, .1); toMenu(); },
   rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else game.skip(); }, touch() { if (M?.after) game.skip(); },
 };
+
+// ---------------------------------------------------------------- picture settings
+let fpsEl = null, fpsT = 0; function applyGfx({ fps, ...o }) {
+  setGfx(o); clearInterval(fpsT); if (!fps) { fpsEl?.remove(); fpsEl = null; return; }
+  if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.className = 'fps'; fpsEl.setAttribute('aria-hidden', 'true'); document.body.append(fpsEl); } const f = () => { fpsEl.hidden = S.mode === 'menu' && menuPages.page !== 'gfx'; fpsEl.textContent = `Кадров: ${gfxInfo().fps}`; }; f(); fpsT = setInterval(f, 500);
+}
 
 // ---------------------------------------------------------------- frame loop
 let last = performance.now();
@@ -77,9 +84,9 @@ function step(rdt, draw = true) {
 }
 function frame(now) { const rdt = Math.min(.05, (now - last) / 1000); last = now; if (!Q.has('manual')) { requestAnimationFrame(frame); adapt(rdt); step(rdt); } } // next frame first: one failed frame must not stop the game
 async function boot() {
-  initGfx(canvas); ui.init(cb); ui.progress(.05); addEventListener('pointerdown', () => A.unlock(), { capture: true }); addEventListener('touchend', () => A.unlock(), { capture: true });
+  initGfx(canvas); ui.init(cb); applyGfx(gfxPrefs()); ui.progress(.05); addEventListener('pointerdown', () => A.unlock(), { capture: true }); addEventListener('touchend', () => A.unlock(), { capture: true });
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER) if (prog.owned(r.id)) { try { await loadHuman(r.id); } catch { } } });
 }
-if (Q.has('manual') || Q.has('dev')) window.DEV = { ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
+if (Q.has('manual') || Q.has('dev')) window.DEV = { gfxInfo, setGfx, adapt, noScale, ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
 boot().catch(e => { console.error(e); ui.loadText?.('Не загрузилось. Проверь интернет и открой снова'); });
