@@ -15,6 +15,8 @@ export const ROLES = {
   jin: R('Мастер трёхи', 'После финта окно броска намного шире', 'слабый отбор', { off: 1.65, three: 1.1, steal: .75, take: -.3, a3: 4, am: 1.6, ad: .2, af: 1.6, cut: 2, moves: ['step', 'step', 'cross', 'step'] }),
   goro: R('Центровой', 'Блок и подбор с большого расстояния', 'медленный, легко падает от финтов', { wind: 1.3, block: .9, cont: 1.4, reb: 1.7, body: 1.4, feet: 1.45, three: .55, thru: .3, a3: .03, am: .4, ad: 2, af: .3, cut: .8, rim: true, help: 1.7, aj: 1.25, moves: ['spin'] }),
 };
+// what a fighter is taken for: the second filter of the list
+export const TYPES = [['dunk', 'Данк', ['ren', 'bruno', 'taro', 'riko', 'ryuga', 'zero']], ['shot', 'Бросок', ['yuki', 'dan', 'jin', 'rei']], ['drib', 'Финты', ['kai', 'mika', 'nana', 'kage', 'noa']], ['def', 'Защита', ['tetsu', 'amara', 'goro']]];
 export const roleOf = id => ROLES[id] || ROLES.ryuga;
 const c = (x, n = 2) => String(+x.toFixed(n)).replace('.', ',');
 // one upgrade step = one clear change. n is 0..5
