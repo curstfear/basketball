@@ -1,6 +1,6 @@
-@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=86ce87a1) format("woff2"); font-display: block; }
-@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=54c5ae03) format("woff2"); font-display: swap; }
-@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=cd6ec7e4) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=8091b320) format("woff2"); font-display: block; }
+@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=d298625d) format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=45013247) format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --ink: #0b0709; --paper: #fff; --ac: #e3261b; --on: #fff;
@@ -411,3 +411,27 @@ button.dn { filter: brightness(.86); }
 .twr p.hot { font-size: 13px; align-self: flex-start; }
 @media (max-height: 350px) { .tw { gap: 16px; grid-template-columns: 130px 1fr; padding-top: 8px; } .flr b { font-size: 68px; } .twr { gap: 6px; } .twr h3 { font-size: 17px; } .twr p { font-size: 11.500px; line-height: 1.22; } .twr p.hot { font-size: 11.500px; } .twr .go2 { min-height: 42px; } .twb .go2 { font-size: 16px; } .gt { font-size: 11px; } .gt i { font-size: 10px; padding: 1px 5px 2px; } }
 @media (max-width: 600px) { .tabs button { padding: 0 9px; min-width: 0; font-size: 13px; } }
+/* fighters: the fighter gets the middle of the screen, the list and the panel keep to the edges */
+.pg-fighters { --rw: 112px; --cw: clamp(214px, 29vw, 272px); --pe: calc(var(--sr) + 12px); --fw: calc(var(--cw) + var(--pe) + 36px); }
+.pg-fighters::after { width: var(--fw); clip-path: polygon(24px 0, 30px 0, 6px 100%, 0 100%); }
+.fp.fpx { width: var(--fw); clip-path: polygon(28px 0, 100% 0, 100% 100%, 4px 100%); padding: calc(var(--st) + 6px) var(--pe) calc(var(--sb) + 8px) 36px; gap: 7px; }
+.pg-fighters .tb { padding-right: var(--pe); } .pg-fighters .bk { padding-right: 34px; } .pg-fighters .purse { height: 40px; font-size: 17px; padding: 0 14px 2px 12px; } .pg-fighters .purse .coin { width: 19px; height: 19px; }
+.fp-r { height: 40px; flex: none; display: flex; align-items: center; } .fp-r b { background: var(--ac); color: var(--on); font: 400 14px/1 var(--display); padding: 5px 9px 7px; white-space: nowrap; }
+.fpx .ab2 > div { grid-template-columns: 50px 1fr; } .fpx .ab2 dt { font-size: 11px; }
+.fpx .st.o, .fp.fpx.mine .st.o { grid-template-columns: 1fr 50px 68px; column-gap: 8px; }
+.pg-fighters .swipe.low { left: calc(var(--px) + var(--rw)); right: calc(var(--fw) - 20px); }
+.fl.fg { left: calc(var(--px) - 14px); width: calc(var(--rw) + 16px); top: calc(var(--st) + 100px); padding: 8px 8px calc(var(--sb) + 10px); grid-template-columns: 1fr 1fr; grid-auto-rows: 58px; gap: 7px; }
+.flt { position: absolute; z-index: 2; left: calc(var(--px) - 6px); top: calc(var(--st) + 66px); width: var(--rw); height: 32px; padding: 0 4px 2px; border: 3px solid var(--ink); background: #fff; font: 400 13px/1 var(--display); white-space: nowrap; } .flt::after { content: ""; position: absolute; inset: -6px; } .flt.on { background: #ffd400; font-size: 12px; } .flt[aria-expanded="true"] { background: var(--ink); color: #fff; }
+.nm { position: absolute; z-index: 1; left: calc(var(--px) + var(--rw) + 14px); bottom: calc(var(--sb) + 12px); display: grid; gap: 7px; justify-items: start; pointer-events: none; } .nm h2 { font: 400 38px/1 var(--display); color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; padding: 0 0 4px 4px; }
+.fsc { position: absolute; z-index: 3; inset: 0; } .fpo { position: absolute; z-index: 4; left: calc(var(--px) + var(--rw) + 6px); top: calc(var(--st) + 66px); display: grid; gap: 7px; padding: 11px 13px 14px; background: #fff; border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); } .fpo h3 { font: 400 14px/1 var(--display); }
+.fpo .rks { margin: 0; transform: none; } .fpo .rks button { flex: 1; height: 42px; font-size: 16px; padding: 0 9px 2px; } .fpo .tys { position: static; width: auto; } .fpo .tys button { height: 40px; font-size: 12.500px; padding: 0 9px 1px; }
+@media (max-width: 760px) { .pg-fighters { --rw: 100px; } .fl.fg { width: calc(var(--rw) + 16px); top: calc(var(--st) + 98px); grid-auto-rows: 54px; gap: 6px; } .nm { left: calc(var(--px) + var(--rw) + 6px); gap: 5px; } .nm h2 { font-size: 26px; -webkit-text-stroke-width: 7px; } .pg-fighters .purse { font-size: 14px; padding: 0 12px 2px 10px; gap: 5px; height: 36px; } .fp-r { height: 36px; } .fp-r b { font-size: 12px; } }
+.fpx .buyb.poor .bb-l { font-size: 14px; padding: 0 5px 3px; } .fp.fpx .go2.buyb .pr { font-size: 16px; padding: 0 11px 3px; gap: 5px; } .fpx .buyb .bb-l { white-space: nowrap; }
+.fp-r b { font-size: 12px; letter-spacing: -.02em; padding: 5px 7px 6px; } .pg-fighters .purse { font-size: 15px; padding: 0 12px 2px 11px; gap: 5px; } .pg-fighters .purse .coin { width: 17px; height: 17px; }
+@media (max-width: 760px) { .fpx .buyb.poor .bb-l { font-size: 12px; } .fp.fpx .go2.buyb .pr { font-size: 14px; padding: 0 8px 3px; } .fp-r b { font-size: 11px; } .pg-fighters .purse { font-size: 13px; padding: 0 10px 2px 9px; }
+  .fpx:not(.mine) .sts { grid-template-columns: 1fr 1fr; gap: 6px 12px; } .pg-fighters .fpx:not(.mine) .st { grid-template-columns: 1fr; gap: 3px; min-height: 0; padding-right: 0; font-size: 12px; line-height: 1.1; } .fpx .ro { font-size: 12px; line-height: 1.22; } .fpx .ab2 b { font-size: 12.500px; } .fpx .ab2 span { font-size: 11px; line-height: 1.18; } .fpx .ab2 dt { font-size: 10px; } .fpx .ab2 > div { grid-template-columns: 42px 1fr; } }
+@media (max-height: 350px) { .fp.fpx { gap: 5px; padding-top: calc(var(--st) + 4px); } .fpx .ftb button { height: 27px; } .fp.fpx.mine .st.o button { height: 28px; min-height: 28px; } .fp.fpx.mine .ab2 { gap: 5px; } .fp.fpx.mine .ab2 dd { padding: 4px 8px 6px; } .fp.fpx.mine .ab2 b { font-size: 13px; } .fp.fpx.mine .ab2 span { font-size: 11px; line-height: 1.2; margin-top: 2px; } .fp.fpx .go2 { min-height: 36px; } .fpx .now { font-size: 11px; margin: 0; } .fp.fpx.mine .st.o small { white-space: nowrap; letter-spacing: -.03em; } .fp.fpx.mine .ro { font-size: 11.500px; line-height: 1.2; } }
+@media (max-height: 430px) { .pg-fighters .fpx:not(.mine) .st { min-height: 20px; } .fp.fpx.mine .ab2 { gap: 6px; } .fp.fpx.mine .ab2 dd { padding: 5px 9px 7px; } .fp.fpx.mine .ab2 b { font-size: 15px; } .fp.fpx.mine .ab2 span { font-size: 12px; line-height: 1.22; margin-top: 2px; } .fp.fpx.mine .ro { font-size: 13px; line-height: 1.28; } }
+@media (max-height: 350px) { .fp.fpx.mine .ab2 b { font-size: 13px; } .fp.fpx.mine .ab2 span { font-size: 11px; } .fp.fpx.mine .ro { font-size: 11.500px; line-height: 1.2; } .fp.fpx.mine .ab2 dd { padding: 4px 8px 6px; } }
+.fl.fg .fc em.rk[data-r="SSS"] { padding: 0 2px 1px; font-size: 8.500px; }
+@media (max-width: 760px) { .fp-r b { font-size: 10px; padding: 4px 5px 5px; } }
