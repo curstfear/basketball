@@ -188,6 +188,7 @@ const hud = {
   mode(m) { if (m !== mode) { mode = m; label(); } }, dunk(d) { if (!!d !== isDunk) { isDunk = !!d; label(); } },
   ring(o) { if (!o) { if (ringOn) { ringOn = false; D.ring.classList.remove('on', 'ok'); } return; } if (!ringOn) { ringOn = true; D.ring.classList.add('on'); }
     D.ring.style.transform = `translate(${o.x - 100}px,${o.y - 100}px)`; const tg = o.target || .8, r = cl(o.t < tg ? 36 + (1 - o.t / tg) * 56 : 36 - (o.t - tg) / Math.max(.05, 1 - tg) * 26, 4, 96); D.r2.setAttribute('r', r); D.r3.setAttribute('r', r); if (o.w !== undefined) { const w = cl(o.w, 5, 40); if (Math.abs(w - (D.rw || 0)) > .5) { D.rw = w; D.r1.style.strokeWidth = w; D.r0.style.strokeWidth = w + 7; } } D.ring.classList.toggle('ok', Math.abs(r - 36) < (D.rw || 10) / 2); },
+  wind(k) { const q = Math.round(k * 40) / 40; if (q !== D.wd) { D.wd = q; D.b.alt.style.setProperty('--wd', q); D.b.alt.classList.toggle('low', q < .2); } }, noWind() { pop(D.b.alt, 'no'); },
   energy(k, tired) { const q = Math.round(k * 50) / 50; if (q !== D.en) { D.en = q; D.stick.style.setProperty('--en', q); } D.stick.classList.toggle('tired', !!tired); },
   hint(t) { D.hint.classList.toggle('on', !!t); if (t) put(D.hint, t); },
   toast(t, o = {}) { while (D.toasts.children.length > 1) D.toasts.firstChild.remove(); const n = el('<p><span></span></p>'); n.firstChild.textContent = t; const c = o.col || '#ffffff'; n.style.setProperty('--tc', c); n.style.setProperty('--ti', onAccent(c.length === 7 ? c : '#ffffff')); D.toasts.append(n); setTimeout(() => n.remove(), o.dur || 1300); },

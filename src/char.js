@@ -162,7 +162,7 @@ function skel() { const s = new THREE.Skeleton(Array.from({ length: NB }, () => 
 function mk(geo, mat, sk, order) { const m = new THREE.SkinnedMesh(geo, mat); m.bind(sk, new THREE.Matrix4()); m.frustumCulled = false; m.renderOrder = order; return m; }
 const lum = c => { const q = new THREE.Color(c); return q.r * .3 + q.g * .59 + q.b * .11; };
 const numTex = (s, small) => canvasTex(small ? 512 : 1024, small ? 256 : 512, (c, w, h) => {
-  if (small) c.scale(.5, .5); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const edge = s.id === 'yuki' || s.id === 'ren' || Math.max(lum(s.c1), lum(s.c2)) < .42 ? '#ffffff' : lum(s.c2) < .25 ? (s.voidC || '#ffffff') : s.ink, tx = (t, x, y, sz, mw, lw) => { c.font = `${sz}px "Dela Gothic One", sans-serif`; c.lineWidth = lw; c.strokeStyle = edge; c.fillStyle = s.c2; const m = Math.min(mw, c.measureText(t).width); c.strokeText(t, x, y, m); c.fillText(t, x, y, m); };
+  if (small) c.scale(.5, .5); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const edge = s.dressed ? (lum(s.c2) > .42 ? '#0b0709' : '#ffffff') : s.id === 'yuki' || s.id === 'ren' || Math.max(lum(s.c1), lum(s.c2)) < .42 ? '#ffffff' : lum(s.c2) < .25 ? (s.voidC || '#ffffff') : s.ink, tx = (t, x, y, sz, mw, lw) => { c.font = `${sz}px "Dela Gothic One", sans-serif`; c.lineWidth = lw; c.strokeStyle = edge; c.fillStyle = s.c2; const m = Math.min(mw, c.measureText(t).width); c.strokeText(t, x, y, m); c.fillText(t, x, y, m); };
   tx('' + s.num, 256, 330, 300, 400, 26); tx(s.jp, 256, 118, 92, 380, 14); tx('' + s.num, 768, 320, 330, 430, 26); tx(s.jp, 768, 88, 84, 400, 14);
 }, { aniso: 8 });
 

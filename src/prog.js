@@ -1,5 +1,6 @@
 // Progress: coins, fighters, upgrades, career, tasks, cosmetics. No DOM here, so node can simulate it.
 import { ROSTER, byId } from './roster.js';
+import { KITS, SHOES, GEAR, HAIR, NUMS, BOOMS, PERKS, SLOT2 } from './looks.js';
 
 const KEY = 'dunk.save', V = 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const mem = {}; // private mode and node fall back to memory
@@ -35,7 +36,7 @@ export const TRAILS = [
   { id: 'sakura', name: 'Сакура', price: 900, a: '#ffffff', b: '#ff7ab8' },
   { id: 'royal', name: 'Корона', price: 1600, a: '#fff3b0', b: '#ffb400' },
 ];
-const COS = { ball: BALLS, trail: TRAILS };
+export const COS = { kit: KITS, shoe: SHOES, gear: GEAR, hair: HAIR, num: NUMS, boom: BOOMS, ball: BALLS, trail: TRAILS };
 
 // ---------- career: five districts, 1x1 .. 5x5 and a boss ----------
 const GOALS = {
@@ -67,7 +68,7 @@ export const TASKS = [
 
 // ---------- save ----------
 let S = null;
-const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', stars: {}, tasks: [], bag: [], plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
+const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', perks: [], perkOwn: [], slot2: false, stars: {}, tasks: [], bag: [], plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
 function newTask() { if (!S.bag.length) S.bag = TASKS.map(t => t.id).filter(id => !S.tasks.some(q => q.id === id)).map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); const id = S.bag.pop(); return { id, k: 0 }; }
 function load() {
   const o = json(KEY, null); S = o && typeof o === 'object' ? { ...blank(), ...o, v: V } : blank();
@@ -91,8 +92,12 @@ export const prog = {
   stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, dash: 0, ...s }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },
   base(id) { const s = byId(id)?.st || {}; return { def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s }; },
   // cosmetics: null trail colours mean the fighter's own
-  cos() { return { ball: BALLS.find(b => b.id === S.ball) || BALLS[0], trail: TRAILS.find(b => b.id === S.trail) || TRAILS[0] }; },
-  cosOwned(id) { return S.cosOwn.includes(id); },
+  cos() { const o = {}; for (const k in COS) o[k] = COS[k].find(b => b.id === S[k]) || COS[k][0]; return o; },
+  cosOwned(id) { return S.cosOwn.includes(id) || id.endsWith('_own'); },
+  // perks: owned for good, one or two are on
+  perk(id) { return S.perks.includes(id); }, perkOwned(id) { return S.perkOwn.includes(id); }, get slots() { return S.slot2 ? 2 : 1; }, get perks() { return S.perks.slice(); },
+  perkTap(id) { const p = PERKS.find(x => x.id === id); if (!p) return ''; if (!this.perkOwned(id)) { if (S.coins < p.price) return ''; S.coins -= p.price; S.perkOwn.push(id); if (S.perks.length < this.slots) S.perks.push(id); save(); return 'buy'; } const i = S.perks.indexOf(id); if (i >= 0) S.perks.splice(i, 1); else { while (S.perks.length >= this.slots) S.perks.shift(); S.perks.push(id); } save(); return 'set'; },
+  slotBuy() { if (S.slot2 || S.coins < SLOT2) return false; S.coins -= SLOT2; S.slot2 = true; save(); return true; },
   cosTake(kind, id) { const it = COS[kind].find(x => x.id === id); if (!it) return false; if (!this.cosOwned(id)) { if (S.coins < it.price) return false; S.coins -= it.price; S.cosOwn.push(id); } S[kind] = id; save(); return true; },
   // career
   stars(node) { return (S.stars[node] || 0).toString(2).replace(/0/g, '').length; }, starBits(node) { return S.stars[node] || 0; },
@@ -108,6 +113,7 @@ export const prog = {
     const n = k => Math.max(0, Number(st[k]) || 0), size = cfg.size || 1, diff = clamp(cfg.diff ?? .3, 0, 1), long = clamp((cfg.target || 11) / 11, 1, 1.7), parts = [], add = (label, value) => { value = Math.round(value); if (value > 0) parts.push({ label, value }); };
     S.plays++; if (win) { S.wins++; S.streak++; S.best = Math.max(S.best, S.streak); } else S.streak = 0;
     add(win ? 'Победа' : 'Матч сыгран', (win ? 45 : 14) * long * (1 + (size - 1) * .06)); add('Сложность', win ? 45 * diff * long : 8 * diff); add('Игра', Math.min(30, n('dunk') + n('three') * 2 + n('ankle') + n('block') * 2 + n('pblock') * 3 + n('steal') + n('pass') + n('alley') * 3 + n('ult') * 2)); add('Стиль', Math.min(20, style / 150)); if (st.mvp) add('Лучший игрок', 8); if (win && S.streak > 1) add('Серия побед: ' + S.streak, Math.min(5, S.streak - 1) * 4);
+    if (this.perk('p_gold')) add('Золотая жила', parts.reduce((q, p) => q + p.value, 0) * .25);
     let stars = null; const node = cfg.career && nodeById(cfg.career); if (node) { const had = S.stars[node.id] || 0, got = win ? 1 | (score[0] - score[1] >= MARGIN ? 2 : 0) | (n(node.goal.st) >= node.goal.n ? 4 : 0) : 0, now = had | got, fresh = [1, 2, 4].filter(b => (now & b) && !(had & b)).length; if (now) S.stars[node.id] = now; stars = { got: [1, 2, 4].map(b => !!(got & b)), all: [1, 2, 4].map(b => !!(now & b)), fresh }; add('Новые звёзды', fresh * (node.boss ? 30 : 15)); if (node.boss && got && !had) add('Босс повержен', 80 + CAREER.indexOf(node.district) * 50); }
     const tasks = []; for (const q of S.tasks) { const t = TASKS.find(x => x.id === q.id), d = t.st === 'win' ? +win : t.st === 'team' ? +(size > 1) : t.st === 'five' ? +(size === 5) : t.st === 'style' ? style : n(t.st), was = q.k; q.k = Math.min(t.n, q.k + d); if (q.k !== was) tasks.push({ text: t.text, k: q.k, n: t.n, done: q.k >= t.n, coins: t.coins }); }
     const coins = parts.reduce((q, p) => q + p.value, 0); const before = this.xp(hero), xp = Math.round((win ? 60 : 32) * long + Math.min(60, n('pts') * 2 + n('block') * 4 + n('steal') * 3 + n('pass') * 4)); S.xp[hero] = (S.xp[hero] || 0) + xp; const after = this.xp(hero); const could = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins).map(r => r.id); S.coins += coins; S.earned += coins; save();

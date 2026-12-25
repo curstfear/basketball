@@ -17,19 +17,21 @@ import { prog } from './prog.js';
 import { byId } from './roster.js';
 import { skill, wants } from './skills.js';
 import { roleOf, UP, NONE } from './roles.js';
+import { dress } from './looks.js';
 
-const HOOP = V(0, RIM.y, 0), G = 12.5, tv = V(), tw = V(), tx = V();
+const HOOP = V(0, RIM.y, 0), G = 12.5, tv = V(), tw = V(), tx = V(), tv2 = V();
 export const B = { st: 'held', v: V(), who: null, make: false, t: 0, hit: false, through: false, pts: 2, to: null, tx: 0, tz: 0, T: 1 };
 export let M = null; let btrail, eyeT;
 const col = p => p.spec.c2, acol = p => p.spec.aura;
 
 const dist3 = (a, b) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), (x >> 8 & 255) - (y >> 8 & 255), (x & 255) - (y & 255)); };
+const mine = cfg => dress(byId(cfg.me[0]), prog.cos()); // your fighter with everything bought for him
 function kits(cfg) { // two team uniforms that cannot be mixed up
-  if (cfg.size === 1) return [null, null]; const a = cfg.me[0], sa = byId(a), of = q => ({ c1: q.c1, c2: q.c2, shorts: q.shorts, shoe: q.shoe, shoeB: q.shoeB }); const A1 = of(sa); let B1 = null; for (const id of cfg.opp) { const q = of(byId(id)); if (dist3(q.c1, A1.c1) > 150) { B1 = q; break; } } B1 ||= dist3('#16131c', A1.c1) > 150 ? { c1: '#16131c', c2: '#ffffff', shorts: '#16131c', shoe: '#ffffff', shoeB: '#16131c' } : { c1: '#f6f7fb', c2: '#e3261b', shorts: '#f6f7fb', shoe: '#e3261b', shoeB: '#ffffff' }; return [A1, B1];
+  if (cfg.size === 1) return [null, null]; const sa = mine(cfg), of = q => ({ c1: q.c1, c2: q.c2, shorts: q.shorts, shoe: q.shoe, shoeB: q.shoeB }); const A1 = of(sa); let B1 = null; for (const id of cfg.opp) { const q = of(byId(id)); if (dist3(q.c1, A1.c1) > 150) { B1 = q; break; } } B1 ||= dist3('#16131c', A1.c1) > 150 ? { c1: '#16131c', c2: '#ffffff', shorts: '#16131c', shoe: '#ffffff', shoeB: '#16131c' } : { c1: '#f6f7fb', c2: '#e3261b', shorts: '#f6f7fb', shoe: '#e3261b', shoeB: '#ffffff' }; return [A1, B1];
 }
 const MATE_BOOST = { shot: .5, dunk: .5, spd: .6, def: .5 };
 export function startMatch(cfg) {
-  endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const spec = byId(id), dup = (team ? cfg.me : cfg.opp).includes(id) && team === 1; const p = new Player(spec, dup && n === 1, { kit: K[team], lod: n > 2 ? 1 : 0 }); p.team = team; p.idx = i; p.slot = i; p.up = team === 0 ? prog.ups(id) : NONE; p.R = roleOf(id).p; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; p.kitCol = (K[team] || spec).c1; p.tune(); if (team) p.spd += (cfg.diff ?? .3) ** 2 * .55; p.skT = p.skM = team ? rand(4, 9) : id === cfg.me[0] ? 2 : rand(6, 12); p.ai = newBrain(); return p; };
+  endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const me = !team && !i, spec = me ? mine(cfg) : byId(id), dup = team === 1 && (cfg.me.includes(id) || n === 1 && dist3(mine(cfg).c1, spec.c1) < 90); const p = new Player(spec, dup && n === 1, { kit: K[team] && me ? { ...K[team], shoe: spec.shoe, shoeB: spec.shoeB, band: spec.band, sleeve: spec.sleeve } : K[team], lod: n > 2 ? 1 : 0 }); if (!team) for (const q of prog.perks) p.pk[q] = true; p.team = team; p.idx = i; p.slot = i; p.up = team === 0 ? prog.ups(id) : NONE; p.R = roleOf(id).p; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; p.kitCol = (K[team] || spec).c1; p.tune(); if (team) p.spd += (cfg.diff ?? .3) ** 2 * .55; p.skT = p.skM = team ? rand(4, 9) : id === cfg.me[0] ? 2 : rand(6, 12); p.ai = newBrain(); return p; };
   const T = [cfg.me.slice(0, n).map((id, i) => mk(id, 0, i)), cfg.opp.slice(0, n).map((id, i) => mk(id, 1, i))]; T[0].forEach(p => { p.mates = T[0].filter(q => q !== p); p.opps = T[1]; }); T[1].forEach(p => { p.mates = T[1].filter(q => q !== p); p.opps = T[0]; });
   M = { cfg, size: n, teams: T, all: [...T[0], ...T[1]], hero: T[0][0], rival: T[1][0], holder: null, side: 0, flip: 0, diff: clamp(cfg.diff ?? .3), target: cfg.mode === 'time' ? 1e9 : cfg.target || 11, rd: cfg.mode === 'time' ? { n: 1, of: 3, len: cfg.len || 60, t: cfg.len || 60, wins: [0, 0], gold: false } : null, score: [0, 0], zone: [0, 0], clock: 20, live: false, wait: 0, over: false, t: 0, seq: [], poss: 0, hints: new Set(), dunks: [], press: null, aim: null, style: 0, mult: 1, styleT: 0, styleSum: 0, blk: null, later };
   M.all.forEach((p, i) => { p.n = i; p.foe = p.opps[Math.min(p.idx, n - 1)]; p.mark = p.foe; Object.defineProperty(p, 'zone', { configurable: true, get: () => M ? M.zone[p.team] : 0, set: v => { if (M) M.zone[p.team] = v; } }); }); S.hero = M.hero; S.rival = M.rival; M.lead = [T[0][0], T[1][0]];
@@ -89,7 +91,7 @@ export function flick(dx, dy) {
 export function release(n) { if (!M || n !== 'main') return; const h = M.hero; if (M.press === 'main') { M.press = null; letGo(h); } }
 
 // ---------------------------------------------------------------- offence
-export const inDunk = p => { const d = Math.hypot(p.pos.x, p.pos.z), far = Math.min(6.4, 3.1 + p.sk.dunk * 1.3 + p.R.take + UP.dunk.take(p.up.dunk) + (p.runK > .5 ? .9 : 0)); const toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1); return d < 1.7 || (d < far && toward > 1.2); };
+export const inDunk = p => { const d = Math.hypot(p.pos.x, p.pos.z), far = Math.min(6.4, 3.1 + p.sk.dunk * 1.3 + p.R.take + UP.dunk.take(p.up.dunk) + (p.runK > .5 ? .9 : 0) + (p.pk.p_spring ? .5 : 0)); const toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1); return d < 1.7 || (d < far && toward > 1.2); };
 const SIGN = { ren: 'eastbay360', yuki: 'cradle', kai: 'spin360', kage: 'reverse', ryuga: 'scorpion', mika: 'doubleclutch', bruno: 'elbow', amara: 'cradle', jin: 'windmill', goro: 'hammer2' };
 export function shoot(p, q) {
   const soft = p !== M.hero && !S.auto && Math.random() < (p.sk.dunk < .6 ? .5 : .16); if (inDunk(p) && !soft) return dunk(p, q); const d = Math.hypot(p.pos.x, p.pos.z), toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1), lat = Math.hypot(p.v.x, p.v.z);
@@ -99,7 +101,7 @@ export function shoot(p, q) {
   else if (p.team === 1) openAim(p);
 }
 // how forgiving the release is: role x upgrade x moment
-export function winK(p, three) { const R = p.R; return (three ? R.three : R.mid) * UP.shot.win(p.up.shot) * (p.assist > 0 ? 1.45 : 1) * (R.off > 1 && (p.comboT > 0 || p.sep > 0) ? R.off : 1) * (p.up.shot >= 5 && p.hot >= 2 ? 1.3 : 1); }
+export function winK(p, three) { const R = p.R; return (three ? R.three : R.mid) * UP.shot.win(p.up.shot) * (p.assist > 0 ? 1.45 : 1) * (R.off > 1 && (p.comboT > 0 || p.sep > 0) ? R.off : 1) * (p.up.shot >= 5 && p.hot >= 2 ? 1.3 : 1) * (p.pk.p_hot && p.hot >= 1 ? 1.25 : 1); }
 const shotW = p => (.038 + p.sk.shot * .026) * lerp(1.1, .72, M.diff) * winK(p, p.pts === 3) * (p.focus > 0 ? 2.4 : 1 - clamp(contest(p)) * .4) * (p.sep > 0 ? 1.3 : 1) * (p.runK > .5 ? .75 : 1);
 const dunkW = p => (lerp(.05, .026, M.diff) + p.sk.dunk * .014) * (p.up.dunk >= 5 ? 2 : 1 + p.up.dunk * .06);
 function letGo(p) { if (p.state === 'shoot' && !p.rel && p.want === null) p.want = p.st; else if (p.state === 'dunk' && !p.dk.rel) { p.dk.rel = true; const e = Math.abs(p.dk.u - .57); p.dk.q = e < dunkW(p) ? 2 : e < .12 ? 1 : 0; if (p.dk.q === 2) perfectFx(p); } }
@@ -121,9 +123,15 @@ function dunkCam(p) {
     else camSet(tw.set(c.x + sd * 1.3 * f, c.y + 1.9, c.z + 1.7 * f), tx, 56, sd * .14); }, 4);
 }
 const NAMES = { snatch: 'СНЭТЧ', doublecross: 'ДВОЙНОЙ КРОСС', shamgod: 'ШЕМГОД', cross: 'КРОССОВЕР', legs: 'МЕЖДУ НОГ', behind: 'ЗА СПИНОЙ', spin: 'РАЗВОРОТ', step: 'СТЕПБЭК', hesi: 'ХЕЗИ' };
+const COST = { legs: .1, hesi: .15, cross: .17, behind: .19, step: .2, spin: .22 }; // breath per move, 1 is a full ring
+function breath(p, kind) { // false: too tired for this move
+  const beat = p.lastF !== undefined && M.t - p.lastF > .3 && M.t - p.lastF < .72, c = (COST[kind] || .18) * p.R.wind * UP.spd.drib(p.up.spd) * (p.pk.p_wind ? .67 : 1) * (beat ? .8 : 1);
+  if (p.wind < c) { p.cdF = .3; if (p === M.hero && !(M.t - (M.windTip ?? -9) < .9)) { M.windTip = M.t; ui.hud.toast('Нет сил', { col: '#ff8a7a', dur: 600 }); ui.hud.noWind?.(); A.sfx('deny', { v: .5 }); tip('wind', 'Кольцо вокруг «Дрибла» показывает силы. Подожди секунду, отдай пас или бросай'); } return false; }
+  p.wind -= c; p.windT = .5; return true;
+}
 export function feint(p, kind, x, z) {
   if (p.cdF > 0 || !p.has || (p.state !== 'move' && !(p.state === 'feint' && p.st > MOVES[p.kind].d * .7))) return; const f = p.foe, d = Math.hypot(p.pos.x, p.pos.z) || 1, ax = -p.pos.x / d, az = -p.pos.z / d;
-  if (x === undefined) { x = p.mx; z = p.mz; if (Math.hypot(x, z) < .3) { const q = p.hand < 0 ? 1 : -1; x = -az * q + ax * .3; z = ax * q + az * .3; } } const l = Math.hypot(x, z) || 1; x /= l; z /= l; kind ||= pick(['cross', 'behind', 'spin', 'cross', 'step']); if (kind === 'step' && x * ax + z * az > -.3) { x = -ax; z = -az; } p.fx = x; p.fz = z;
+  if (x === undefined) { x = p.mx; z = p.mz; if (Math.hypot(x, z) < .3) { const q = p.hand < 0 ? 1 : -1; x = -az * q + ax * .3; z = ax * q + az * .3; } } const l = Math.hypot(x, z) || 1; x /= l; z /= l; kind ||= pick(['cross', 'behind', 'spin', 'cross', 'step']); if (!breath(p, kind)) return; if (kind === 'step' && x * ax + z * az > -.3) { x = -ax; z = -az; } p.fx = x; p.fz = z;
   const rhythm = p.lastF !== undefined && M.t - p.lastF > .3 && M.t - p.lastF < .72, same = p.lastKind === kind && p.comboT > 0; p.lastF = M.t; p.combo = p.comboT > 0 ? p.combo + (same ? .4 : rhythm ? 1.25 : 1) : 1; p.comboT = 1.25; p.cdF = MOVES[kind].d * .75; p.lastKind = kind;
   const mv = kind === 'cross' && p.combo >= 2 && Math.random() < .5 ? 'doublecross' : kind === 'behind' && p.combo >= 2 && Math.random() < .55 ? 'shamgod' : kind === 'step' && Math.random() < .4 ? 'snatch' : kind; p.kind = mv; p.cdF = MOVES[mv].d * (p.R.ankle > 1.5 ? .55 : .75); p.from0 = p.hand; p.fs = x * az - z * ax > 0 ? 1 : -1; p.y0 = p.ch.yaw; p.set('feint', .05); if (mv !== 'hesi' && mv !== 'step' && mv !== 'doublecross') p.hand *= -1; if (kind === 'step') p.sep = 1.1; A.sfx('whoosh', { v: .7 }); A.sfx('squeak', { v: .55 }); A.sfx('dash', { v: .35 }); if (kind !== 'legs') for (let i = 0; i < 4; i++) M.seq.push({ d: i * .055, f: () => p.ch.ghost(.32, .7) }); kick(.12, .012, 0, .25); burst('dust', p.pos, { n: 5, spd: 2, size: .25 });
   if (p === M.hero) { const n = Math.floor(p.combo); ui.hud.toast(NAMES[mv] + (n > 1 ? ' x' + n : ''), { col: rhythm ? p.spec.c2 : '#ffffff', dur: 700 }); if (rhythm) gain(p, .025); style(kind === p.prevKind ? 20 : 45 * (rhythm ? 1.6 : 1)); p.prevKind = kind; }
@@ -133,7 +141,7 @@ export function feint(p, kind, x, z) {
   }
 }
 export function ankles(p, f, clean, quiet) {
-  f.set('fall', .06); f.v.set(-p.fx * 2.4, 0, -p.fz * 1.2 - .4); p.stat.ankle++; gain(p, .3); p.ch.auraK = 1; const mine = p.team === 0; ui.hud.warn(null); f.ch.face(3); later(1.4, () => f.ch.face(0));
+  f.set('fall', .06); f.v.set(-p.fx * 2.4, 0, -p.fz * 1.2 - .4); p.stat.ankle++; p.wind = Math.min(1, p.wind + .3); gain(p, .3); p.ch.auraK = 1; const mine = p.team === 0; ui.hud.warn(null); f.ch.face(3); later(1.4, () => f.ch.face(0));
   A.sfx('fall'); A.sfx('impact', { v: .85 }); inkHit(p.spec.c2); hitstop(.07); slow(.22, mine ? .85 : .45); kick(.7, .035, .1, .9); sfxText('ズザァ', { col: p.spec.c2, side: p.fx > 0 ? -1 : 1 }); if (!quiet) word(mine ? 'ЩИКОЛОТКИ' : 'ПОЙМАЛ', { font: 'dela', size: .9, y: .34, rot: -.06, col: '#fff', stroke: p.spec.c1, dur: .8, anim: 'slam' }); Rec.mark('ankle', p, 3, .1);
   if (mine && !quiet && Math.random() < .5) shot(t => { const c = f.ch.chestPos(tv), s = p.pos.x > f.pos.x ? -1 : 1; camSet(tw.set(c.x + s * 2.3 * fit(), .55, c.z + 1.9 * fit() - t * .5), tx.set(lerp(c.x, p.pos.x, .35), .95, lerp(c.z, p.pos.z, .35)), 52, s * .09); }, .8);
 }
@@ -143,7 +151,7 @@ export function block(p, far) {
   if (p.cdJ > 0 || p.busy()) return false; const f = p.foe, D = d2(p.pos, f.pos); p.swat = 0; p.set('block', .05); p.cdJ = 1.05; p.fx = p.fz = 0; const max = far ? 13 : 7; if (D < (far || 3) && (f.has || far)) { const tz = f.state === 'dunk' ? tv.set(f.dk.x1, 0, f.dk.z1 + .55) : tv.copy(f.pos).add(tw.set(-f.pos.x, 0, -f.pos.z).normalize().multiplyScalar(.75)); p.fx = (tz.x - p.pos.x) / .32; p.fz = (tz.z - p.pos.z) / .32; const l = Math.hypot(p.fx, p.fz); if (l > max) { p.fx *= max / l; p.fz *= max / l; } } else { p.fx = p.v.x; p.fz = p.v.z; } A.sfx('whoosh', { v: .5 }); return true;
 }
 // ---- precise targets: the finger has to land on the point while the ring closes
-const REACH = 3.7, reach = h => REACH + h.R.block + UP.def.reach(h.up.def);
+const REACH = 3.7, reach = h => REACH + h.R.block + UP.def.reach(h.up.def) + (h.pk.p_wall ? .5 : 0);
 function openAim(p) { // an opponent goes up: offer the point if the hero can get there
   if (p.focus > 0) return;
   let h = M.hero, D = d2(h.pos, p.pos), by = h; if (D >= reach(h) || h.state === 'fall') { const m = nearest(p, M.teams[0]), dm = d2(m.pos, p.pos); if (m !== h && dm < 2.6 && m.state === 'move') { by = m; D = dm; } } h = by; if (S.auto) { if (D < reach(h) && !h.busy()) M.aim = { kind: 'block', by, who: p, D, auto: rand(-.3, .3) }; return; }
@@ -172,7 +180,7 @@ export function dash(p) {
 }
 export function steal(p) {
   const f = M.holder; if (p.cdS > 0 || p.busy()) return; if (!f || f.team === p.team) { p.cdS = .5; p.set('steal', .04); p.fx = Math.sin(p.ch.yaw); p.fz = Math.cos(p.ch.yaw); return; } dir2(p.pos, f.pos, tv); p.fx = tv.x; p.fz = tv.z; p.cdS = .95; p.set('steal', .04); A.sfx('whoosh', { v: .5, rate: 1.2 });
-  later(.12, () => { if (f.safe > 0 && d2(p.pos, f.pos) < 2) { p.lag = .5; return; } if (!f.has || d2(p.pos, f.pos) > 1.75 || (f.state !== 'move' && f.state !== 'pump')) { if (f.state === 'feint' && d2(p.pos, f.pos) < 2.2 && p.team === 0 && Math.random() < .35 + M.diff * .4) ankles(f, p, true); return; } const ch = p === M.hero ? (f.exposed > 0 ? .9 : (.5 + p.sk.def * .15 - M.diff * .28) * p.R.steal + UP.def.steal(p.up.def)) : p.team === 0 ? .35 : lerp(.35, .8, M.diff) * p.R.steal; if (Math.random() < ch) stolen(p, f); else p.lag = .5; });
+  later(.12, () => { if (f.safe > 0 && d2(p.pos, f.pos) < 2) { p.lag = .5; return; } if (!f.has || d2(p.pos, f.pos) > 1.75 || (f.state !== 'move' && f.state !== 'pump')) { if (f.state === 'feint' && d2(p.pos, f.pos) < 2.2 && p.team === 0 && Math.random() < .35 + M.diff * .4) ankles(f, p, true); return; } const ch = p === M.hero ? (f.exposed > 0 ? .9 : (.5 + p.sk.def * .15 - M.diff * .28) * p.R.steal + UP.def.steal(p.up.def)) : p.team === 0 ? .35 : lerp(.35, .8, M.diff) * p.R.steal * (f.pk.p_hands ? .55 : 1); if (Math.random() < ch) stolen(p, f); else p.lag = .5; });
 }
 export function stolen(p, f) { p.stat.steal++; if (p.up.def >= 5) p.haste = 2; gain(p, .26); give(p); f.lag = .8; f.set('move', .1); A.sfx('steal'); A.sfx('impact', { v: .5 }); turnover(p); inkHit(p.spec.c2); hitstop(.06); slow(.4, .3); kick(.5, .025, .06, .6); word('ОТБОР', { font: 'dela', size: .7, y: .32, rot: .06, col: '#fff', stroke: p.spec.c1, dur: .65, anim: 'slam' }); sfxText('バシッ', { col: p.spec.c2, side: 1 }); burst('spark', ball.pos, { n: 18, col: p.spec.c2, spd: 7, life: .35 }); Rec.mark('steal', p, 2, 0); }
 function turnover(p) { if (M.side !== p.team) { flipWorld(); assignMarks(1 - p.team); } M.clock = M.size > 2 ? 24 : 20; M.poss++; M.aim = M.blk = null; if (p.team === 1) { if (M.hero.state === 'fall') control(nearest(p, M.teams[0])); } focus(); ui.hud.mode(p.team === 0 ? 'off' : 'def'); ui.hud.ring(null); ui.hud.warn(null); M.press = null; }
@@ -212,10 +220,10 @@ function blocked(d, o, big) {
   A.sfx('block'); A.sfx('impact'); inkHit(d.spec.c2); hitstop(.11); slow(.2, .55); kick(1, .05, .14, 1); focusPost(ball.pos); word('БЛОК', { font: 'dela', size: .85, y: .28, rot: -.08, col: '#fff', stroke: d.spec.c1, dur: .8, anim: 'slam' }); sfxText('ドガッ', { col: d.spec.c2, side: s }); burst('spark', ball.pos, { n: 34, col: d.spec.c2, spd: 11, life: .5 }); ring(ball.pos, { col: d.spec.c2, r: 2, life: .35, axis: B.v, width: .2 }); Rec.mark('block', d, 4, 0); ui.hud.ring(null); ui.hud.warn(null); M.press = null; court.hype(1);
   shot(t => { camSet(tw.set(d.pos.x + s * 2.6 * fit(), 1.1, d.pos.z + 2.6 * fit()), tx.set(d.pos.x, 2.1, d.pos.z), 56, s * .12); }, .5);
 }
-export function gain(p, k) { const was = p.zone; p.zone = clamp(p.zone + k * [1, 1, .85, .75, .7, .6][M.size] * (p.team === 0 ? lerp(.85, .62, M.diff) : .5 + M.diff * .5)); if (p.team === 0) style(k * 400, null, p); if (p.team === 0 && was < 1 && p.zone >= 1) { A.sfx('charge', { v: 1 }); A.sfx('heartbeat', { v: 1 }); p.ch.auraK = 1.4; flash(p.spec.aura, .35); word('ЗОНА', { font: 'dela', size: .7, y: .3, col: p.spec.auraB, stroke: p.spec.ink, dur: .8, anim: 'zoom' }); kick(.4, .03); tip('ult', 'Зона полна. Жми «' + p.spec.kanji + '»'); } }
+export function gain(p, k) { const was = p.zone; p.zone = clamp(p.zone + k * (p.pk.p_rage ? 1.33 : 1) * [1, 1, .85, .75, .7, .6][M.size] * (p.team === 0 ? lerp(.85, .62, M.diff) : .5 + M.diff * .5)); if (p.team === 0) style(k * 400, null, p); if (p.team === 0 && was < 1 && p.zone >= 1) { A.sfx('charge', { v: 1 }); A.sfx('heartbeat', { v: 1 }); p.ch.auraK = 1.4; flash(p.spec.aura, .35); word('ЗОНА', { font: 'dela', size: .7, y: .3, col: p.spec.auraB, stroke: p.spec.ink, dur: .8, anim: 'zoom' }); kick(.4, .03); tip('ult', 'Зона полна. Жми «' + p.spec.kanji + '»'); } }
 
 // ---------------------------------------------------------------- release, flight
-function contest(p) { const f = nearest(p, p.opps), D = d2(p.pos, f.pos); if (f.state === 'fall' || f.state === 'steal') return 0; return clamp(1.25 - D * .5) * (f.airborne() ? 1.1 : .45) * (.7 + (f.sk?.def ?? .5) * .5) * f.R.cont - (p.freeLook ? .4 : 0); }
+function contest(p) { const f = nearest(p, p.opps), D = d2(p.pos, f.pos); if (f.state === 'fall' || f.state === 'steal') return 0; return clamp(1.25 - D * .5) * (f.airborne() ? 1.1 : .45) * (.7 + (f.sk?.def ?? .5) * .5) * f.R.cont * (p.pk.p_cold ? .5 : 1) - (p.freeLook ? .4 : 0); }
 function launch(p) {
   const f = p.foe, d = p.d0, st = p.sk; p.ch.palm(-1, ball.pos); if (p.kindS === 'cannon') { p.ch.palm(1, tv); ball.pos.lerp(tv, .5); }
   if (resolveBlk(p)) return; // block check
@@ -277,8 +285,12 @@ function slamDown(p) {
 
 // ---------------------------------------------------------------- scoring
 const RANK = { ult: 9, poster: 7, dunk: 5, three: 5, perfect: 4, shot: 1 };
+// the bought score effect, also shown in the shop
+export function boom(b, at, k = 1) {
+  if (!b?.parts) return; for (const [w, n, c, d] of b.parts) if (w === 'pillar') pillar(tv2.set(at.x, 0, at.z), { col: c, r: .7 * k, h: 8, life: .7 }); else if (w === 'bolt') for (let i = 0; i < n; i++) bolt(at, tv2.set(at.x + rand(-2.4, 2.4) * k, at.y + rand(-1.6, 2) * k, at.z + rand(-1.2, 1.2) * k).clone(), { col: c, w: .07, life: .4 }); else burst(w, at, { n, col: c, col2: d, spd: 6.5 * k, life: w === 'smoke' ? .9 : 1.3, r: .3 });
+}
 export function scored(p, pts, kind) {
-  if (M.over) return; M.live = false; const i = p.team; M.score[i] += pts; M.lead[i] = p; if (i === 0) bank(); M.aim = M.blk = null; p.stat.pts += pts; ui.hud.score(M.score[0], M.score[1], i); ui.hud.ring(null); ui.hud.warn(null); ui.hud.hint(null); M.press = null; court.hype(kind === 'shot' ? .5 : 1); A.sfx('cheer', { v: kind === 'shot' ? .4 : .8, delay: .15 }); if (kind !== 'ult') gain(p, { poster: .4, dunk: .28, three: .28, perfect: .22, shot: .12 }[kind]);
+  if (M.over) return; M.live = false; const i = p.team; M.score[i] += pts; M.lead[i] = p; if (i === 0) bank(); M.aim = M.blk = null; p.stat.pts += pts; if (!i) { const bm = prog.cos().boom; if (bm.parts) { boom(bm, HOOP); sfxText(bm.jp, { col: bm.parts[0][2], side: -1, size: .34, dur: .8 }); } } ui.hud.score(M.score[0], M.score[1], i); ui.hud.ring(null); ui.hud.warn(null); ui.hud.hint(null); M.press = null; court.hype(kind === 'shot' ? .5 : 1); A.sfx('cheer', { v: kind === 'shot' ? .4 : .8, delay: .15 }); if (kind !== 'ult') gain(p, { poster: .4, dunk: .28, three: .28, perfect: .22, shot: .12 }[kind]);
   if (kind !== 'ult') Rec.mark(kind, p, RANK[kind] + (p.team === 0 ? 2 : 0), 0, pts); const win = M.score[i] >= M.target; M.after = true; M.afterT = M.t; if (kind !== 'ult') p.hot = (p.hot || 0) + 1;
   if (M.rd && (M.rd.gold || M.rd.t <= 0)) { later(1.2, endRound); return; }
   if (win) { M.over = true; later(1.15, () => finish(p)); return; }
@@ -368,7 +380,7 @@ export function updateMatch(dt, rdt) {
   }
   for (const p of M.all) p.update(dt, rdt, p.foe, ball); ballStep(dt); lods(); for (const p of M.all) p.ch.update(dt, rdt); ball.update(dt); const h = M.hero, r = M.rival;
   if (B.st !== 'held') { M.heldT = 0; if (btrail.on) btrail.push(ball.pos); } else if (btrail.on && S.mode === 'play' && (M.heldT = (M.heldT || 0) + rdt) > .09) { btrail.clear(); btrail.on = false; } btrail.update(dt); for (const [i, t] of eyeT.entries()) { const z = S.eye || (M.zone[0] >= 1 ? h : M.zone[1] >= 1 ? r : null); if (z !== t.who) { t.clear(); t.who = z; } if (z && z.ch.visible) { t.on = true; t.set({ color: z.spec.auraB, color2: z.spec.aura }); t.push(z.ch.eyePos(i ? 1 : -1, tv)); } else t.on = false; t.update(dt); }
-  if (S.mode === 'play') { ui.hud.zone(M.zone[0], M.zone[1]); ui.hud.dunk(h.has && inDunk(h)); ui.hud.energy?.(h.en, h.tired); ui.hud.skill?.(1 - clamp(h.skT / (h.skM || 1)), h.spec.id); ui.hud.dash?.(Math.floor(h.dashN), h.dashM, h.dashN % 1); if (M.hero.idx !== M._act) { M._act = h.idx; ui.hud.active?.(h.idx, 0); } if (r.idx !== M._ract) { M._ract = r.idx; ui.hud.active?.(r.idx, 1); }
+  if (S.mode === 'play') { ui.hud.zone(M.zone[0], M.zone[1]); ui.hud.dunk(h.has && inDunk(h)); ui.hud.energy?.(h.en, h.tired); ui.hud.wind?.(h.wind); ui.hud.skill?.(1 - clamp(h.skT / (h.skM || 1)), h.spec.id); ui.hud.dash?.(Math.floor(h.dashN), h.dashM, h.dashN % 1); if (M.hero.idx !== M._act) { M._act = h.idx; ui.hud.active?.(h.idx, 0); } if (r.idx !== M._ract) { M._ract = r.idx; ui.hud.active?.(r.idx, 1); }
     for (const p of M.all) { const z = p.zone >= 1 && (p === h || p === r); if (p.state === 'move') { p.ch.auraTo = z ? .35 : 0; if (z) p.ch.face(1); } } hudRing(h, r); }
   clearView(); contact(inVoid() ? [] : M.all); markers(rdt); Rec.push(M.all, ball, dt);
 }
