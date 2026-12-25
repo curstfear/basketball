@@ -9,7 +9,8 @@ const cl = (x, a, b) => (x < a ? a : x > b ? b : x), rnd = n => Math.random() * 
 const mix = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
 const S = () => prog._save, COURTS = ['kai', 'ren', 'yuki', 'kage', 'ryuga'];
 export const TEAMS = [['Асфальт', '#5a6072'], ['Гроза', '#e0b400'], ['Лисы', '#e8622a'], ['Полночь', '#3a2a8a'], ['Маяк', '#1b8dff'], ['Акулы', '#0f8f9a'], ['Вороны', '#22222c'], ['Кобры', '#2f9a3a'], ['Метеор', '#d81e5a'], ['Тигры', '#e88a00'], ['Призраки', '#8a5ad8'], ['Драконы', '#c81a1a'], ['Волки', '#6a7a94'], ['Сакура', '#ff6aa8']];
-const foes = (n, not, seed) => { const L = ids.filter(i => !not.includes(i)), o = []; for (let i = 0; o.length < n; i++) { const x = L[(seed * 3 + i * (1 + seed % 3)) % L.length]; if (!o.includes(x)) o.push(x); else if (i > 40) o.push(L.find(q => !o.includes(q))); } return o; };
+const RK = { R: 0, S: 1, SS: 2, SSS: 4 }, rk = id => RK[byId(id).rank]; // the strongest fighters wait in the high leagues
+const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !not.includes(i) && rk(i) <= max), o = []; for (let i = 0; o.length < n; i++) { const x = L[(seed * 3 + i * (1 + seed % 3)) % L.length]; if (!o.includes(x)) o.push(x); else if (i > 40) o.push(L.find(q => !o.includes(q))); } return o; };
 
 // ---------- my career ----------
 export const NAMES = ['Рей', 'Тору', 'Хиро', 'Акира', 'Сора', 'Рио', 'Юто', 'Нао', 'Кен', 'Мей', 'Алекс', 'Макс', 'Дэн', 'Ник', 'Лео', 'Саша', 'Зен', 'Ария', 'Ника', 'Тео'];
@@ -30,7 +31,7 @@ export function sync(draft) { const m = draft || S().my; setCustom(m ? mySpec(m)
 const season = () => ({ wl: [], opp: mix(TEAMS.map((_, i) => i)).slice(0, 8), week: null, deal: null });
 export const my = {
   get on() { return S().my; },
-  draft: () => ({ name: any(NAMES), body: any(ids), role: any(ids.filter(i => i !== 'ryuga')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
+  draft: () => ({ name: any(NAMES), body: any(ids), role: any(ids.filter(i => byId(i).rank === 'R')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
   create(d) { S().my = { ...d, at: { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0 }, dp: 3, fans: 0, sp: 0, lg: 0, cups: 0, years: 1, ...season() }; prog.commit(); sync(); this.deal(); },
   look(d) { Object.assign(S().my, d); prog.commit(); sync(); },
   ovr: (m = S().my) => 60 + Math.floor(Object.values(m.at || {}).reduce((q, x) => q + x, 0) / (AMAX * 5) * 39),
@@ -38,7 +39,7 @@ export const my = {
   up(k) { const a = this.attr(k), m = S().my; if (!a.ok) return false; m.dp -= a.cost; m.at[k]++; prog.commit(); sync(); return true; },
   // the season: six games and the play-off
   round() { const m = S().my, i = m.wl.length, w = m.wl.filter(x => x).length; return { i, wins: w, po: i >= PLAY, name: i < PLAY ? `Игра ${i + 1} из ${PLAY}` : i === PLAY ? 'Полуфинал' : 'Финал', need: NEED }; },
-  game() { const m = S().my, r = this.round(), L = LEAGUES[m.lg], size = r.i < PLAY ? SIZES[r.i] : r.i === PLAY ? 3 : 1, t = TEAMS[m.opp[r.i]], seed = m.years * 7 + r.i + m.lg, mates = foes(size - 1, [L.boss], seed + 2), opp = r.i > PLAY ? [L.boss] : r.i === PLAY ? [L.boss, ...foes(size - 1, [...mates, L.boss], seed)] : foes(size, [...mates, L.boss], seed); return { size, team: t, me: ['my', ...mates], opp, court: r.i > PLAY ? L.court : COURTS[(m.lg + r.i) % 5], diff: cl(L.diff + r.i * .018 + Math.max(0, m.years - 1 - m.lg) * .02, 0, 1) }; },
+  game() { const m = S().my, r = this.round(), L = LEAGUES[m.lg], size = r.i < PLAY ? SIZES[r.i] : r.i === PLAY ? 3 : 1, t = TEAMS[m.opp[r.i]], seed = m.years * 7 + r.i + m.lg, mates = foes(size - 1, [L.boss], seed + 2, m.lg), opp = r.i > PLAY ? [L.boss] : r.i === PLAY ? [L.boss, ...foes(size - 1, [...mates, L.boss], seed, m.lg)] : foes(size, [...mates, L.boss], seed, m.lg); return { size, team: t, me: ['my', ...mates], opp, court: r.i > PLAY ? L.court : COURTS[(m.lg + r.i) % 5], diff: cl(L.diff + r.i * .018 + Math.max(0, m.years - 1 - m.lg) * .02, 0, 1) }; },
   deal() { const m = S().my, g = this.game(); if (!m.deal) { m.deal = mix(Object.keys(WEEK).filter(k => g.size > 1 || !WEEK[k].team)).slice(0, 3); m.week = null; prog.commit(); } return m.deal; },
   pickWeek(k) { const m = S().my; if (m.week === k || !m.deal?.includes(k)) return false; m.week = k; prog.commit(); return true; },
   fans(n) { const m = S().my; m.fans += n; let c = 0; while (m.sp < FANS.length && m.fans >= FANS[m.sp]) c += SPONSOR[m.sp++]; if (c) prog.earn(c); return c; },
@@ -74,7 +75,7 @@ export const club = {
   place() { return this.rows().findIndex(r => r.me) + 1; },
   size(d) { const c = S().club, L = [2, 3, 5].filter(n => n <= this.squad().length); c.size = L[(Math.max(0, L.indexOf(c.size)) + d + L.length) % L.length]; prog.commit(); },
   get n() { return Math.min(S().club.size, this.squad().length); },
-  game() { const c = S().club, r = c.tb[c.md], me = this.squad().slice(0, this.n); return { team: TEAMS[r.t], me, opp: foes(me.length, me.length > 4 ? [] : me, r.t + c.year), court: COURTS[(r.t + c.div) % 5], diff: cl(DDIF[c.div] + (r.s - .5) * .24 - c.b.coach * .04, .05, 1) }; },
+  game() { const c = S().club, r = c.tb[c.md], me = this.squad().slice(0, this.n); return { team: TEAMS[r.t], me, opp: foes(me.length, me.length > 4 ? [] : me, r.t + c.year, 6 - c.div), court: COURTS[(r.t + c.div) % 5], diff: cl(DDIF[c.div] + (r.s - .5) * .24 - c.b.coach * .04, .05, 1) }; },
   cfg() { const g = this.game(); return { size: g.me.length, me: g.me, opp: g.opp, court: g.court, diff: g.diff, target: 11, mode: 'points', ctx: 'club', kits: null, buff: { mate: 1 + S().club.b.gym * .08 } }; },
   after(win) {
     const c = S().club, r = c.tb[c.md], out = { lines: [], text: '', coins: 0 }; if (win) { c.p += 3; c.w++; const a = c.b.arena * 12; if (a) { prog.earn(a); out.lines.push(`Арена +${a} монет`); } } else { r.p += 3; r.w++; }
@@ -90,9 +91,9 @@ export const BUFFS = { ...Object.fromEntries(PK.map(p => [p.id, { name: p.name, 
 const TROOM = ['kai', 'ren', 'yuki', 'kage', 'ryuga'];
 export const tower = {
   get run() { return S().tw; }, get best() { return S().twBest || 0; },
-  start(hero) { S().tw = { hero: prog.owned(hero) ? hero : prog.hero, fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids) }; prog.commit(); },
+  start(hero) { S().tw = { hero: prog.owned(hero) ? hero : prog.hero, fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids).sort((a, b) => Math.max(1, rk(a)) - Math.max(1, rk(b))) }; prog.commit(); },
   boss: f => f % 5 === 0,
-  game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) o = [...new Set(['kage', 'ryuga', 'goro', 'amara'])].filter(x => x !== r.hero)[(f / 5 - 1) % 3]; return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 5) % 5], diff: cl(.1 + (f - 1) * .058 + (bs ? .1 : 0), 0, 1), target: bs ? 7 : 5, pay: 6 + f * 2 + (bs ? 25 + f * 2 : 0) }; },
+  game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) { const L = ['kage', 'riko', 'ryuga', 'rei', 'zero', 'goro'].filter(x => x !== r.hero); o = L[(f / 5 - 1) % L.length]; } return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 5) % 5], diff: cl(.1 + (f - 1) * .058 + (bs ? .1 : 0), 0, 1), target: bs ? 7 : 5, pay: 6 + f * 2 + (bs ? 25 + f * 2 : 0) }; },
   count(k) { return S().tw.buff.filter(x => x === k).length; },
   take(k) { const r = S().tw; if (!r?.deal?.includes(k)) return false; r.deal = null; if (k === 'life') r.life++; else r.buff.push(k); prog.commit(); return true; },
   cfg() { const r = S().tw, g = this.game(), up = {}; for (const k of ['shot', 'dunk', 'spd', 'def', 'dash']) up[k] = this.count(k) * 2; return { size: 1, me: [r.hero], opp: [g.opp], court: g.court, diff: g.diff, target: g.target, mode: 'points', ctx: 'tower', boss: g.bs, kits: null, buff: { pk: r.buff.filter(x => x.startsWith('p_')), up, lead: this.count('lead'), zone: this.count('zone') * .34 } }; },

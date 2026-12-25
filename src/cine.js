@@ -9,12 +9,13 @@ import { A } from './audio.js';
 import { ui } from './ui.js';
 import { Rec } from './edit.js';
 import { M } from './game.js';
+import { MORE, clearProps } from './cine2.js';
 
 const E = PO.E, HOOP = V(0, RIM.y, 0), a1 = V(), a2 = V(), a3 = V();
 export const Cine = {
   g: null, w: 0, tw: [], dt: 0, ts: 1, tapped: 0, wantTap: false,
   play(gen) { this.stop(); this.g = gen; this.w = 0; this.ts = 1; this.age = 0; this.step(0); },
-  stop() { this.g = null; this.tw.length = 0; this.dt = 0; this.wantTap = false; S.eye = null; if (dragon) dragon.visible = false; moon.visible = false; },
+  stop() { this.g = null; this.tw.length = 0; this.dt = 0; this.wantTap = false; S.eye = null; if (dragon) dragon.visible = false; moon.visible = false; moon.eclipse = 0; clearProps(); },
   hit(ok) { if (this.wantTap) { this.tapped = performance.now(); this.good = ok; } },
   tween(d, fn, ease = E.io) { this.tw.push({ d, t: 0, fn, ease }); fn(ease(0), 0); },
   step() { const r = this.g.next(); if (r.done) { this.stop(); return; } this.w += r.value ?? 0; },
@@ -25,11 +26,11 @@ export const Cine = {
   },
 };
 let dragon = null; const dHead = V(), dDir = V(0, 0, 1);
-const cam = (fn, d) => shot(fn, d);
-const orbit = (c, r, h, a0, w, fov, roll = 0, ly = 0) => cam(t => camSet(a1.set(c.x + Math.sin(a0 + w * t) * r * fit(), h, c.z + Math.cos(a0 + w * t) * r * fit()), a2.set(c.x, c.y + ly, c.z), fov, roll));
-const face = (p, foe) => { p.ch.yaw = Math.atan2(foe.x - p.pos.x, foe.z - p.pos.z); };
+export const cam = (fn, d) => shot(fn, d);
+export const orbit = (c, r, h, a0, w, fov, roll = 0, ly = 0) => cam(t => camSet(a1.set(c.x + Math.sin(a0 + w * t) * r * fit(), h, c.z + Math.cos(a0 + w * t) * r * fit()), a2.set(c.x, c.y + ly, c.z), fov, roll));
+export const face = (p, foe) => { p.ch.yaw = Math.atan2(foe.x - p.pos.x, foe.z - p.pos.z); };
 const rimYaw = p => { p.ch.yaw = Math.atan2(-p.pos.x, -p.pos.z); };
-const hitText = (t, p, o = {}) => word(t, { font: 'dela', size: .95, y: .38, rot: -.07, col: '#fff', stroke: p.spec.c1, dur: 1, anim: 'slam', ...o });
+export const hitText = (t, p, o = {}) => word(t, { font: 'dela', size: .95, y: .38, rot: -.07, col: '#fff', stroke: p.spec.c1, dur: 1, anim: 'slam', ...o });
 
 export function ultimate(p, foe, X) { ball.visible = true; X.B.st = 'cine'; p.cine = foe.cine = null; p.state = foe.state = 'move'; p.v.set(0, 0, 0); foe.v.set(0, 0, 0); p.y = foe.y = 0; Cine.play(script(p, foe, X)); }
 
@@ -42,34 +43,34 @@ function* intro(p, foe, X) {
   p.act(PO.crouchPow, { fade: .1, hold: true }); setVoid(2, s.voidA, s.voidB, s.voidC, .3); cam(t => { c.chestPos(a3); const y = c.yaw + .5 + t * .35, d = (3.0 - t * .5) * fit(); camSet(a1.set(a3.x + Math.sin(y) * d, .45, a3.z + Math.cos(y) * d), a2.set(a3.x, .95, a3.z), 50, .12); });
   yield BEAT * 2.4; fx.linesHold = 0;
 }
-function world(p, foe) { setVoid(null); hoop.visible = true; foe.ch.visible = true; ball.visible = true; p.ch.meshes.shadow.visible = true; }
+export function world(p, foe) { setVoid(null); hoop.visible = true; foe.ch.visible = true; ball.visible = true; p.ch.meshes.shadow.visible = true; }
 // leap from (x,z): returns after `u` reaches slam, moving root along an arc
-function leap(p, clip, o) {
+export function leap(p, clip, o) {
   const { x0, z0, dur, peak = 1.7, x1 = 0, z1 = .47, spin = 0, flip = 0 } = o, s = p.ch.scale, sy = 3.2 - 2.18 * s; p.act(PO.C[clip], { fade: .05, rate: 0 }); const cc = p.cine, base = Math.atan2(x1 - x0, z1 - z0);
   Cine.tween(dur, u => { cc.t = u * PO.SLAM; const k = smooth(.05, .97, u); p.pos.x = lerp(x0, x1, k); p.pos.z = lerp(z0, z1, k); const a = clamp(u / .62); p.y = p.pos.y = u < .62 ? peak * (1 - (1 - a) ** 2) : lerp(peak, sy, smooth(.62, 1, u)); p.ch.yaw = base + (spin ? -E.io(clamp((u - .1) / .6)) * Math.PI * 2 * spin : 0); p.ch.pitch = flip ? E.io(clamp((u - .1) / .5)) * Math.PI * 2 * flip : 0; }, E.lin);
 }
-const hold = (p, X) => { X.B.st = 'held'; X.B.who = p; };
+export const hold = (p, X) => { X.B.st = 'held'; X.B.who = p; };
 // rival specials can be answered: tap as the ring closes
-function* counter(p, foe, X) {
+export function* counter(p, foe, X) {
   if (!p.team || S.auto) return Math.random() < (p.team ? .4 : clamp(lerp(.12, .3, M.diff) + ((foe.sk?.def ?? .5) - .5) * .16 + (foe.wall > 0 ? .3 : 0))); Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('targetOn'); const T0 = performance.now(), D = rand(470, 760); let ok = false; fx.linesHold = .4; ui.hud.toast('Бей точно в точку!', { col: '#ffd400' });
   const x = clamp(innerWidth * rand(.1, .9), 74, innerWidth - 74), y = clamp(innerHeight * rand(.2, .84), 66, innerHeight - 58); while (performance.now() - T0 < D * 1.25) { const t = (performance.now() - T0) / D; if (Cine.tapped) { ok = Cine.good && Math.abs((Cine.tapped - T0) / D - 1) < .27; A.sfx(ok ? 'targetPerfect' : 'targetMiss'); break; } ui.hud.target?.({ x, y, t: clamp(t), r: 40, kind: 'block' }); yield 0.0001; }
   ui.hud.target?.(null); Cine.wantTap = false; Cine.ts = was; fx.linesHold = 0; A.lowpass(20000, .05); return ok;
 }
-function* denied(p, h, X) { // hero swats a special out of the sky
-  A.duck(1, .2); const at = p.ch.palm(-1, V()); setVoid(null); hoop.visible = true; h.ch.visible = true; p.ch.sil(0); h.pos.set(at.x + .35, 0, at.z + .5); h.y = h.pos.y = 1.25; h.ch.yaw = Math.atan2(p.pos.x - h.pos.x, p.pos.z - h.pos.z); h.act(PO.C.swat, { fade: .02 }); h.ch.auraTo = 1; X.B.st = 'cine'; ball.pos.copy(at); inkHit(h.spec.c2); hitstop(.16); A.sfx('block'); A.sfx('impact'); A.sfx('shatter', { v: .6 }); kick(1.2, .06, .2, 1); h.stat.block++; X.elem(h, at, 40); ring(at, { col: h.spec.aura, r: 3, life: .5, axis: V(.3, .2, 1), width: .25 }); hitText('НЕ СЕГОДНЯ', h); sfxText('ガキィン', { col: h.spec.c2, side: -1 }); Rec.mark('block', h, 8, 0);
+export function* denied(p, h, X) { // hero swats a special out of the sky
+  A.duck(1, .2); clearProps(); const at = p.ch.palm(-1, V()); setVoid(null); hoop.visible = true; h.ch.visible = true; p.ch.sil(0); h.pos.set(at.x + .35, 0, at.z + .5); h.y = h.pos.y = 1.25; h.ch.yaw = Math.atan2(p.pos.x - h.pos.x, p.pos.z - h.pos.z); h.act(PO.C.swat, { fade: .02 }); h.ch.auraTo = 1; X.B.st = 'cine'; ball.pos.copy(at); inkHit(h.spec.c2); hitstop(.16); A.sfx('block'); A.sfx('impact'); A.sfx('shatter', { v: .6 }); kick(1.2, .06, .2, 1); h.stat.block++; X.elem(h, at, 40); ring(at, { col: h.spec.aura, r: 3, life: .5, axis: V(.3, .2, 1), width: .25 }); hitText('НЕ СЕГОДНЯ', h); sfxText('ガキィン', { col: h.spec.c2, side: -1 }); Rec.mark('block', h, 8, 0);
   Cine.ts = .35; const v = V(-3, 5, 7); p.act(PO.C.fall); Cine.tween(1, (u, dt) => { ball.pos.addScaledVector(v, dt); v.y -= 9 * dt; p.pos.z += 2.4 * dt; p.y = p.pos.y = Math.max(0, p.pos.y - 1.7 * dt); h.y = h.pos.y = Math.max(0, h.pos.y - 1.2 * dt); }, E.lin); orbit(V(at.x, 1.9, at.z), 3.4, 1.1, .9, -.5, 56, .1); yield .5; Cine.ts = 1; yield .7;
 }
-function slamHit(p, foe, X, o = {}) {
+export function slamHit(p, foe, X, o = {}) {
   const s = p.spec; X.B.st = 'free'; X.B.dead = true; X.B.who = p; ball.pos.set(0, RIM.y - .1, 0); X.B.v.set(rand(-1, 1), -18, 1); X.trail(s.auraB, s.aura, .22, true); hoop.swish(1); hoop.clang(1.6); if (o.shatter) { hoop.shatter(); A.sfx('shatter'); } A.duck(1, .05); A.sfx('slam'); A.sfx('impact'); A.sfx('drop', { v: .8 }); focusPost(HOOP); ink([.06, '#0a0508', '#ffffff', .4], [.05, '#ffffff', '#0a0508', .45], [.06, '#0a0508', s.c2, .42], [.05, s.c2, '#0a0508', .5], [.05, '#ffffff', s.c1, .45]); hitstop(.16); kick(1.5, .07, .25, 1); flash(s.auraB, .0);
   ring(HOOP, { col: s.auraB, r: 4, life: .6, axis: 'y', width: .3 }); ring(a1.set(0, .05, .2), { col: s.aura, r: 6, life: .8, axis: 'y', width: .25 }); crack(a1.set(0, .01, .3), { r: 3.2, col: s.aura }); pillar(a1.set(0, 0, 0), { col: s.aura, r: .9, h: 12, life: .7 }); X.elem(p, HOOP, 60); burst('rock', a1.set(0, .1, .3), { n: 22, spd: 7, size: .22, life: 1 }); burst('dust', a1.set(0, .1, .3), { n: 20, spd: 5, size: .7, life: .8 }); court.hype(1); Rec.mark('ult', p, 10, 0, 3); p.ch.face(2);
 }
-function hangOn(p) { p.ch.pitch = 0; p.act(PO.hang, { fade: .08, hold: true }); p.hold('one'); Cine.tween(1.2, u => { p.ch.pitch = -Math.sin(u * 9) * .26 * (1 - u); }, E.lin); }
-function blown(foe, vx, vz) { foe.act(PO.C.fall, { fade: .05 }); foe.ch.face(3); Cine.tween(.7, (u, dt) => { foe.pos.x += vx * dt * (1 - u); foe.pos.z += vz * dt * (1 - u); foe.y = foe.pos.y = Math.sin(clamp(u) * Math.PI) * .5; }, E.lin); }
-function* after(p, foe, X) { S.eye = null; orbit(V(0, 2.2, .4), 3.1, .9, .8, .5, 56, -.1, .15); Cine.ts = .4; yield .32; X.score(); Cine.ts = 1; yield .4; flash('#fff', .5); fx.tear = .1; A.sfx('whoosh'); kick(.4, .03, .12); cam(t => { p.ch.headPos(a3); camSet(a1.set(a3.x + .75, a3.y - .35, a3.z + (1.35 - t * .15) * fit()), a2.set(a3.x + .02, a3.y + .02, a3.z), 46, .16); }); yield .75; p.grabK = null; const y0 = p.y; Cine.tween(.22, u => { p.y = p.pos.y = lerp(y0, 0, u); }, E.in); p.act(PO.land, { fade: .1, hold: true }); yield .24; kick(.5); A.sfx('bounce', { rate: .6 }); burst('dust', p.pos, { n: 12, spd: 3, size: .5 }); p.act(PO.crouchPow, { fade: .2, hold: true }); p.ch.yaw = .3; cam(t => camSet(a1.set(p.pos.x + .8, .7, p.pos.z + (2.6 - t * .3) * fit()), a2.set(p.pos.x, .95, p.pos.z), 48, .07)); yield .75; }
+export function hangOn(p) { p.ch.pitch = 0; p.act(PO.hang, { fade: .08, hold: true }); p.hold('one'); Cine.tween(1.2, u => { p.ch.pitch = -Math.sin(u * 9) * .26 * (1 - u); }, E.lin); }
+export function blown(foe, vx, vz) { foe.act(PO.C.fall, { fade: .05 }); foe.ch.face(3); Cine.tween(.7, (u, dt) => { foe.pos.x += vx * dt * (1 - u); foe.pos.z += vz * dt * (1 - u); foe.y = foe.pos.y = Math.sin(clamp(u) * Math.PI) * .5; }, E.lin); }
+export function* after(p, foe, X) { S.eye = null; orbit(V(0, 2.2, .4), 3.1, .9, .8, .5, 56, -.1, .15); Cine.ts = .4; yield .32; X.score(); Cine.ts = 1; yield .4; flash('#fff', .5); fx.tear = .1; A.sfx('whoosh'); kick(.4, .03, .12); cam(t => { p.ch.headPos(a3); camSet(a1.set(a3.x + .75, a3.y - .35, a3.z + (1.35 - t * .15) * fit()), a2.set(a3.x + .02, a3.y + .02, a3.z), 46, .16); }); yield .75; p.grabK = null; const y0 = p.y; Cine.tween(.22, u => { p.y = p.pos.y = lerp(y0, 0, u); }, E.in); p.act(PO.land, { fade: .1, hold: true }); yield .24; kick(.5); A.sfx('bounce', { rate: .6 }); burst('dust', p.pos, { n: 12, spd: 3, size: .5 }); p.act(PO.crouchPow, { fade: .2, hold: true }); p.ch.yaw = .3; cam(t => camSet(a1.set(p.pos.x + .8, .7, p.pos.z + (2.6 - t * .3) * fit()), a2.set(p.pos.x, .95, p.pos.z), 48, .07)); yield .75; }
 
 function* script(p, foe, X) {
   const x0 = p.pos.x, z0 = Math.max(p.pos.z, 3.4); p.pos.z = z0; foe.pos.set(x0 * .45, 0, z0 * .45); face(foe, p.pos); foe.act(PO.ready, { hold: true }); foe.ch.face(3);
-  yield* intro(p, foe, X); const ok = yield* ({ ren, yuki, kai, kage, ryuga }[p.spec.ultKind || p.spec.id])(p, foe, X, x0, z0); fx.barsTo = 0; fx.linesHold = 0; A.duck(1, .2); X.done(ok !== false);
+  yield* intro(p, foe, X); const ok = yield* ({ ren, yuki, kai, kage, ryuga, ...MORE }[p.spec.ultKind || p.spec.id])(p, foe, X, x0, z0); fx.barsTo = 0; fx.linesHold = 0; A.duck(1, .2); X.done(ok !== false);
 }
 
 // ---- Рен: flame dragon escorts the slam

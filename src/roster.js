@@ -1,4 +1,4 @@
-// Fighters. The first five are the original ladder (boss last), then the five that joined in update 2.
+// Fighters. The first five are the original ladder (boss last), then the five that joined in update 2, then the second wave of eight.
 // body: whose prebuilt mesh stands in while assets/<id>.bin is missing. ultKind: which cinematic is reused with this fighter's colours.
 export const ROSTER = [
   { id: 'ren', name: 'Рен', jp: 'レン', kanji: '炎', role: 'Данкер', ult: 'Драконий данк', ultJp: '龍炎', line: 'Кольцо согнётся первым.',
@@ -41,6 +41,38 @@ export const ROSTER = [
     c1: '#2447c9', c2: '#e8edf5', ink: '#08103a', aura: '#5b86ff', auraB: '#dfe8ff', voidA: '#0e1f7a', voidB: '#3f6bff', voidC: '#e8edf5',
     skin: '#d9a07a', hair: '#3b2a22', hairB: '#8a6248', eye: '#4a7bff', shorts: '#2447c9', shoe: '#e8edf5', shoeB: '#2447c9', band: null, num: 99,
     style: 'flat', sleeve: null, scale: 1.17, bulk: 1.12, st: { shot: .5, dunk: 1, spd: .45, def: .97 }, ultKind: 'ryuga', price: 3600, rank: 'SS' },
+  { id: 'taro', name: 'Таро', jp: 'タロウ', kanji: '猿', role: 'Акробат', ult: 'Прыжок выше крыш', ultJp: '飛猿', line: 'Земля нужна, чтобы оттолкнуться.', body: 'kai',
+    c1: '#ff8a00', c2: '#16244f', ink: '#1a0d02', aura: '#ff9a2e', auraB: '#fff0b8', voidA: '#b84a00', voidB: '#ff9a1f', voidC: '#16244f',
+    skin: '#e8b184', hair: '#5a2a12', hairB: '#c8652a', eye: '#c86a10', shorts: '#16244f', shoe: '#ff8a00', shoeB: '#16244f', band: '#16244f', num: 8,
+    style: 'spiky', sleeve: null, scale: 0.93, bulk: 0.92, st: { shot: 0.5, dunk: 0.88, spd: 0.92, def: 0.5 }, ultKind: 'taro', price: 800, rank: 'R' },
+  { id: 'nana', name: 'Нана', jp: 'ナナ', kanji: '蝶', role: 'Неутомимая', ult: 'Танец бабочек', ultJp: '蝶舞', line: 'Устал? А я только начала.', body: 'yuki', fem: true,
+    c1: '#5b2a86', c2: '#3fe0a5', ink: '#160a26', aura: '#46e8b0', auraB: '#e6ffe8', voidA: '#2b1050', voidB: '#1fa57c', voidC: '#e6ffe8',
+    skin: '#ffdcc6', hair: '#3fcf9c', hairB: '#b8ffe2', eye: '#8a4be0', shorts: '#5b2a86', shoe: '#3fe0a5', shoeB: '#5b2a86', band: null, num: 33,
+    style: 'twin', sleeve: '#3fe0a5', scale: 0.93, bulk: 0.88, st: { shot: 0.68, dunk: 0.4, spd: 0.95, def: 0.66 }, ultKind: 'nana', price: 1200, rank: 'R' },
+  { id: 'tetsu', name: 'Тэцу', jp: 'テツ', kanji: '鉄', role: 'Тюремщик', ult: 'Стальной капкан', ultJp: '鉄鎖', line: 'Отсюда с мячом не уходят.', body: 'ryuga',
+    c1: '#2f3742', c2: '#b6c92f', ink: '#0c1014', aura: '#c4d84a', auraB: '#f6ffc4', voidA: '#12181e', voidB: '#55637a', voidC: '#c4d84a',
+    skin: '#dea581', hair: '#20242a', hairB: '#8fa03a', eye: '#9aa83a', shorts: '#2f3742', shoe: '#b6c92f', shoeB: '#2f3742', band: null, num: 44,
+    style: 'mohawk', sleeve: null, scale: 1.05, bulk: 1.18, st: { shot: 0.5, dunk: 0.8, spd: 0.62, def: 0.94 }, ultKind: 'tetsu', price: 1700, rank: 'S' },
+  { id: 'dan', name: 'Дэн', jp: 'ダン', kanji: '砲', role: 'Бомбардир', ult: 'Ядро с того края', ultJp: '砲撃', line: 'С центра? Да запросто.', body: 'kai',
+    c1: '#17121c', c2: '#ff36c8', ink: '#17040f', aura: '#ff4fd0', auraB: '#ffe0f6', voidA: '#4a0838', voidB: '#d8189c', voidC: '#ffe0f6',
+    skin: '#6e452e', hair: '#1c1210', hairB: '#8a3a6a', eye: '#c0408a', shorts: '#17121c', shoe: '#ff36c8', shoeB: '#17121c', band: null, num: 66,
+    style: 'curls', sleeve: null, scale: 1.03, bulk: 0.98, st: { shot: 0.98, dunk: 0.5, spd: 0.7, def: 0.5 }, ultKind: 'dan', price: 2300, rank: 'S' },
+  { id: 'riko', name: 'Рико', jp: 'リコ', kanji: '獣', role: 'Зверь', ult: 'Прыжок тигра', ultJp: '虎牙', line: 'Слышишь? Это не гром.', body: 'ryuga',
+    c1: '#0f3a22', c2: '#58d63a', ink: '#04140a', aura: '#6bea4a', auraB: '#f0ffc0', voidA: '#062010', voidB: '#1f8a3a', voidC: '#d8ff5a',
+    skin: '#c58a5e', hair: '#4a2c14', hairB: '#d08a34', eye: '#9adf2a', shorts: '#0f3a22', shoe: '#58d63a', shoeB: '#0f3a22', band: null, num: 5,
+    style: 'beast', sleeve: null, scale: 1.04, bulk: 1.08, st: { shot: 0.55, dunk: 1, spd: 0.9, def: 0.8 }, ultKind: 'riko', price: 4000, rank: 'SS' },
+  { id: 'noa', name: 'Ноа', jp: 'ノア', kanji: '鏡', role: 'Копирщица', ult: 'Зеркальный зал', ultJp: '鏡界', line: 'Твой приём? Теперь мой.', body: 'yuki', fem: true,
+    c1: '#dfe6ff', c2: '#6f7dff', ink: '#12163c', aura: '#8f9bff', auraB: '#ffffff', voidA: '#1c2260', voidB: '#6f7dff', voidC: '#ffffff',
+    skin: '#ffe6d8', hair: '#e4e6f6', hairB: '#ffffff', eye: '#6f7dff', shorts: '#dfe6ff', shoe: '#6f7dff', shoeB: '#ffffff', band: null, num: 2,
+    style: 'hime', sleeve: '#6f7dff', scale: 0.99, bulk: 0.89, st: { shot: 0.86, dunk: 0.62, spd: 0.88, def: 0.84 }, ultKind: 'noa', price: 4500, rank: 'SS' },
+  { id: 'rei', name: 'Рэй', jp: 'レイ', kanji: '時', role: 'Хозяйка времени', ult: 'Стоп-кадр', ultJp: '停止', line: 'Тик. Так. Ты проиграл.', body: 'yuki', fem: true,
+    c1: '#14213d', c2: '#d9a15c', ink: '#0a1020', aura: '#ffc887', auraB: '#fff3dc', voidA: '#0c1730', voidB: '#7a5430', voidC: '#ffe2b0',
+    skin: '#c99068', hair: '#14161f', hairB: '#6a4a3a', eye: '#e0a050', shorts: '#14213d', shoe: '#d9a15c', shoeB: '#14213d', band: null, num: 12,
+    style: 'bob', sleeve: '#d9a15c', scale: 1.0, bulk: 0.92, st: { shot: 0.92, dunk: 0.7, spd: 0.84, def: 0.88 }, ultKind: 'rei', price: 5500, rank: 'SS' },
+  { id: 'zero', name: 'Зеро', jp: 'ゼロ', kanji: '零', role: 'Легенда', ult: 'Абсолютный ноль', ultJp: '絶零', line: 'Я начинаю там, где ты кончился.', body: 'ryuga',
+    c1: '#fbfbff', c2: '#0e0e14', ink: '#08080c', aura: '#ffffff', auraB: '#cfe8ff', voidA: '#050508', voidB: '#5a6078', voidC: '#ffffff',
+    skin: '#f2d2bc', hair: '#f4f6ff', hairB: '#ffffff', eye: '#9fd8ff', shorts: '#fbfbff', shoe: '#0e0e14', shoeB: '#ffffff', band: null, num: 100,
+    style: 'rise', sleeve: '#0e0e14', scale: 1.07, bulk: 1.06, st: { shot: 1, dunk: 1, spd: 1, def: 1 }, ultKind: 'zero', price: 9000, rank: 'SSS' },
 ];
 let custom = null; export const setCustom = s => { custom = s; }; // 'my': the player made in my career
 export const byId = id => (id === 'my' ? custom : ROSTER.find(r => r.id === id));

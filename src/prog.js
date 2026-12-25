@@ -57,7 +57,8 @@ export const nodeById = id => NODES.find(n => n.id === id);
 const MARGIN = 4;
 export const starGoals = n => ['Победа', `Отрыв ${MARGIN} очка и больше`, n.goal.text];
 // opponents of a node: the boss leads his own match, the rest rotate through the roster
-export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !(x === 'ryuga' && d < 3)) out.push(x); } return out; }
+const RK = { S: 1, SS: 2, SSS: 4 }, byRank = x => ROSTER.find(r => r.id === x).rank; // strong fighters wait in the later districts
+export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !((RK[byRank(x)] || 0) > d)) out.push(x); } return out; }
 
 // ---------- save ----------
 let S = null; export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold

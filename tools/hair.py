@@ -14,6 +14,7 @@ def hairline(v, H, S):
     if S['hair'] == 'swept': m = m * (1 - .45 * (1 - sm(.35, .62, y)))
     if S['hair'] == 'flat': m = m * (1 - .50 * (1 - sm(.10, .55, y)))
     if S['hair'] == 'topknot': m = m * (1 - .42 * (1 - sm(.44, .50, y)))
+    if S['hair'] == 'mohawk': side = np.hypot(d[:, 0], 0) / .078; m = m * (1 - .62 * sm(.42, .62, side))
     if S['hair'] == 'beard':  # shaved head: stubble shade only, and a dense beard line on the jaw
         m = m * .36; a = np.abs(np.degrees(lon)); jaw = sm(BL(a) + .02, BL(a) - .10, y) * sm(100, 88, a) * sm(-1.34, -1.12, y); m = np.maximum(m, jaw * .62)
     return m
@@ -109,7 +110,7 @@ def light(G, budget):  # the same clumps, one closed three-sided spike each, no 
 
 def bandv(lon): return .30 + .30 * np.cos(lon)
 def spots(h, S, N, vmin=-9, vmax=9, seed=1, edge=.05):
-    banded = S['hair'] in ('flame', 'swept', 'mane')
+    banded = S.get('band', S['hair'] in ('flame', 'swept', 'mane'))
     rs = np.random.RandomState(seed); out = []; M = N * 6; ph = np.pi * (3 - 5 ** .5); c = []
     for i in range(M):
         y = 1 - 2 * (i + .5) / M; lat = np.arcsin(y); lon = (i * ph) % (2 * np.pi) - np.pi; p = h.surf(lon, lat); v = (p[1] - h.H['eyeY']) / (h.H['top'] - h.H['eyeY'])
@@ -118,13 +119,13 @@ def spots(h, S, N, vmin=-9, vmax=9, seed=1, edge=.05):
     return c
 
 def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
-    h = Head(mesh, H); st = S['hair']; G = Grow(h, {'flame': 4, 'pony': 5, 'swept': 6, 'veil': 7, 'mane': 8, 'buns': 9, 'braids': 10, 'flat': 11, 'beard': 12, 'topknot': 13}[st]); rs = G.rs; U = np.array([0, 1., 0]); Z = np.array([0, 0, 1.]); X = np.array([1., 0, 0])
+    h = Head(mesh, H); st = S['hair']; G = Grow(h, {'flame': 4, 'pony': 5, 'swept': 6, 'veil': 7, 'mane': 8, 'buns': 9, 'braids': 10, 'flat': 11, 'beard': 12, 'topknot': 13, 'spiky': 14, 'twin': 15, 'mohawk': 16, 'curls': 17, 'bob': 18, 'beast': 19, 'hime': 20, 'rise': 21}[st]); rs = G.rs; U = np.array([0, 1., 0]); Z = np.array([0, 0, 1.]); X = np.array([1., 0, 0])
     W0 = h.surf(np.pi, 1.15)  # whorl near the crown
     def flow(p, w=W0):  # direction combed away from the whorl, tangent to the skull
         o = nrm(p - h.c); t = p - w; t = t - o * (t @ o); return o, nrm(t + 1e-6)
     B = lambda lons, v0=.72: [(np.radians(l), h.at(np.radians(l), v0 + .05 * (i % 2))) for i, l in enumerate(lons)]
     rings = []  # hair ties and cuffs: (centre, axis, radius, thickness, flex)
-    if st in ('swept', 'veil', 'flame', 'mane'): G.solid(S, lambda lo, la, v, u: .0045 * sm(0, .15, u), (32, 9), (16, 5), vmin=.10)  # nothing shows through between the clumps
+    if st in ('swept', 'veil', 'flame', 'mane', 'spiky', 'beast', 'rise', 'bob', 'hime'): G.solid(S, lambda lo, la, v, u: .0045 * sm(0, .15, u), (32, 9), (16, 5), vmin=.10)  # nothing shows through between the clumps
     if st == 'flame':
         for lon, lat, v, p in spots(h, S, 40, vmin=.45, seed=2, edge=.0):  # crown spikes
             o, t = flow(p); fz = max(0, np.cos(lon)) * (1 - v); d = o * .62 + U * .62 - Z * .30 + t * .15 + rs.normal(size=3) * .10; L = (.062 + .045 * sm(.55, 1, v)) * rs.uniform(.85, 1.2); G.lock(p - o * .006, d, L, rs.uniform(.021, .027), U * 2 - Z * 5 + rs.normal(size=3) * 3, 3, 6)
@@ -217,6 +218,68 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
         c = g0 + o * .034; G.ball(c, o, .029, 8, .016, 2.6)
         for k in range(9): a = k * 2.4; d = nrm(o * .7 + U * .5 + X * np.cos(a) * .8 + Z * np.sin(a) * .5 - Z * .3); G.lock(c + d * .018, d, rs.uniform(.06, .085), .0085, -U * 10 - Z * 5, 2, 6, flex=.5)
         for lon, sx, L in ((-34, -.5, .150), (-22, -.1, .105), (24, .3, .125), (36, .5, .085)): p = h.at(np.radians(lon), .70); G.lock(p, nrm(p - h.c) * .6 + U * .12 - X * sx * .25, L, .0072, lambda u, q, sx=sx: -U * 44 + X * sx * (2 - 9 * u) - Z * (4 - 3 * u), 2, 10, lift=.010, flex=1.2)
+    elif st == 'spiky':  # wild crown thrown to one side, long nape
+        for lon, lat, v, p in spots(h, S, 46, vmin=.42, seed=14, edge=.0):
+            o, t = flow(p); d = o * .85 + U * .25 + X * .35 - Z * .25 + rs.normal(size=3) * .14; L = (.060 + .055 * sm(.45, 1, v)) * rs.uniform(.8, 1.3); G.lock(p - o * .006, d, L, rs.uniform(.022, .029), -U * 5 + X * 5 + rs.normal(size=3) * 4, 3, 6)
+        for lon, lat, v, p in spots(h, S, 44, vmax=.5, seed=15, edge=.02):
+            o, t = flow(p); bk = (1 - np.cos(lon)) / 2; G.lock(p - o * .003, t + o * .35 - Z * .2, rs.uniform(.055, .07) + .05 * bk ** 2, rs.uniform(.016, .021), o * 9 - U * 4, 3, 6, lift=.006)
+        for (lon, p), sx, L in zip(B([-64, -48, -32, -16, 0, 16, 32, 48, 64], .74), [.0, .2, .4, .6, .7, .7, .7, .6, .5], [.07, .085, .10, .11, .105, .095, .085, .08, .07]):
+            o = nrm(p - h.c); G.lock(p - o * .004, o * .9 + U * .45 + X * sx * .5, L, .017, -U * 17 + X * sx * 7, 3, 7, lift=.012)
+    elif st == 'twin':  # two high tails and a straight fringe
+        for q in (1, -1):
+            b0 = h.surf(q * 1.95, .72); o = nrm(b0 - h.c); g0 = b0 + o * .008; rings.append((b0 + o * .014, o, .021, .008, 0))
+            for lon, lat, v, p in spots(h, S, 150, seed=22, edge=.0):
+                if p[0] * q < -.001: continue
+                a = np.linalg.norm(p - g0)
+                if a < .02: continue
+                G.strand(G.over(p, g0, 8, .004, .012), rs.uniform(.014, .018) * min(1, .5 + a * 5), .34, rs.uniform(.2, .8), 0)
+            for k in range(17):
+                a = k * 2.4; r_ = .013 * (k / 17) ** .5; e1 = nrm(np.cross(o, Z)); p = g0 + o * .010 + e1 * np.cos(a) * r_ + Z * np.sin(a) * r_; L = rs.uniform(.30, .44)
+                G.lock(p, o * 1.1 + U * .35 + e1 * np.cos(a) * .3 + Z * (np.sin(a) * .3 - .15), L, .0175, lambda u, z, q=q, a=a: -U * (17 - 9 * sm(.5, 1, u)) + X * q * (1.5 - 7 * sm(.25, .7, u) + 14 * sm(.75, 1, u)) - Z * 1.5, 3, 10, flex=1.1)
+            for lo, L, w in ((60, .12, .012), (70, .17, .0125)): p = h.at(q * np.radians(lo), .52); o1 = nrm(p - h.c); G.lock(p, o1 * .55 - U * .5, L, w, lambda u, z, q=q: -U * 18 - X * q * 4 * u + Z * 1.5, 2, 10, lift=.009)
+        for k_ in (0, 1):
+            for i, lon in enumerate(np.linspace(-54, 54, 11) + (5 if k_ else 0)):
+                p = h.at(np.radians(lon), (.84, .74)[k_]); o = nrm(p - h.c); sx = lon / 60; L = (.104, .078)[k_] * (1 + .30 * abs(sx) ** 2) * rs.uniform(.94, 1.06); G.lock(p - o * .002, nrm(np.array([o[0] * .4, 0, 1.])) * .75 + o * .25 - U * .15 * k_, L, .0135, -U * 22 - Z * 2.5 + X * sx * 2, 3, 8, lift=.009 + .003 * (1 - k_))
+    elif st == 'mohawk':  # shaved sides, a crest from the forehead to the nape
+        for i in range(30):
+            t = i / 29; lat = np.interp(t, [0, .45, 1], [np.radians(48), np.radians(90), np.radians(168)]); d0 = np.array([0, np.sin(lat), np.cos(lat)]); hh = np.interp(t, [0, .25, .6, 1], [.075, .098, .085, .05])
+            for x in (-.016, 0., .016):
+                d1 = nrm(d0 + X * x / .1); p = h.c + d1 * h.r(d1); G.lock(p - d1 * .006, d1 + X * x * 6 - Z * .18 + U * .15 + rs.normal(size=3) * .05, hh * rs.uniform(.88, 1.14), .0165, -Z * 5 + rs.normal(size=3) * 2, 3, 6, lift=.004, flex=.6)
+    elif st == 'curls':  # round cloud of coils
+        def kc(lo, la, v, u): n_ = .003 * np.sin(lo * 19 + v * 27) + .003 * np.sin(lo * 11 - v * 41); return .003 + sm(0, .35, u) * (.030 + .016 * sm(.3, 1, v) + n_)
+        G.solid(S, kc, (64, 20), (28, 10), .35)
+        for lon, lat, v, p in spots(h, S, 170, vmin=.0, seed=17, edge=.03):
+            o = nrm(p - h.c); k = min(.046, kc(lon, lat, v, max(0, (v - limv(lon, S)) / (1 - limv(lon, S))))); c = p + o * k; e1 = nrm(np.cross(o, [.3, .9, .2])); e2 = np.cross(o, e1); r_ = rs.uniform(.009, .014); ph = rs.uniform(0, 6.28); t = np.linspace(0, 1, 9); a = ph + t * rs.uniform(6.5, 8.5)
+            G.strand(c + (np.cos(a)[:, None] * e1 + np.sin(a)[:, None] * e2) * r_ * (1 - .35 * t)[:, None] + o * (.004 + .013 * t)[:, None], .0072, .8, rs.uniform(0, 1), .3, 1.6, 4, ctr=c - o * .02)
+        for lon in np.linspace(-46, 46, 9): p = h.at(np.radians(lon), .80); o = nrm(p - h.c); t = np.linspace(0, 1, 10); a = rs.uniform(0, 6.28) + t * 9; C = p + o * (.034 + .012 * np.sin(np.pi * t))[:, None] - U * (t * .042)[:, None] + X * (np.cos(a) * .008)[:, None] + Z * (np.sin(a) * .008)[:, None]; G.strand(C, .0085, .8, rs.uniform(0, 1), .4, 1.6, 5)
+    elif st in ('bob', 'hime'):  # straight sheets: to the jaw, or down the back
+        long = st == 'hime'
+        for lon, lat, v, p in spots(h, S, 96 if long else 88, seed=18 if long else 19, edge=.0):
+            if abs(lon) < 1.05 and v < .97: continue  # the fringe has its own locks
+            o, t = flow(p, h.surf(0, 1.35))
+            if p[2] > h.c[2] - .02: t = nrm(X * (1 if p[0] > 0 else -1) - U * .2 - Z * .55)  # the top falls to the sides, never over the face
+            bk = sm(1.2, 2.3, abs(lon)); drop = (p[1] - H['eyeY']) + (.105 if not long else .11 + .36 * bk); L = drop * 1.12 + .02
+            G.lock(p - o * .003, t + o * .10, L * rs.uniform(.97, 1.03), rs.uniform(.019, .024), lambda u, q, o=o: -U * 17 * (1 - sm(.75, 1, u) * .5) + (np.array([o[0], 0, o[2]]) * (-9 * sm(.72, .98, u) if not long else -1.5 * u)), 3, 11 if long else 9, lift=.009, spread=.8)
+        for q in (1, -1):  # face-framing sides
+            for lo, L in ((62, .185), (71, .20), (80, .205)): p = h.at(q * np.radians(lo), .66); o = nrm(p - h.c); G.lock(p, o * .5 - U * .4, L * (.86 if not long else 1.0), .0165, lambda u, z, q=q: -U * 20 - X * q * (3 * u + (6 * sm(.7, 1, u) if not long else 0)) + Z * .8, 3, 10, lift=.010, spread=.8)
+        for k_ in (0, 1):
+            for i, lon in enumerate(np.linspace(-54, 54, 12) + (4.5 if k_ else 0)):
+                p = h.at(np.radians(lon), (.88, .78)[k_]); o = nrm(p - h.c); sx = lon / 60; side = 0 if long else .5; L = (.104, .080)[k_] * (1 + (.12 if long else .20) * abs(sx) ** 2)
+                G.lock(p - o * .002, nrm(np.array([o[0] * .4 + side * .4, 0, 1.])) * .75 + o * .25 - U * .15 * k_, L * rs.uniform(.98, 1.02), .0145, -U * 22 - Z * 2.5 + X * (sx * 1.2 + side * 6), 3, 8, lift=.009 + .003 * (1 - k_), spread=.85)
+    elif st == 'beast':  # shaggy, with two tufts like ears
+        for lon, lat, v, p in spots(h, S, 84, seed=23, edge=.0):
+            o, t = flow(p, h.surf(0, 1.1)); bk = (1 - np.cos(lon)) / 2; L = (.080 + .13 * bk ** 1.2) * rs.uniform(.8, 1.3); G.lock(p - o * .003, o * .75 + t * .5 - Z * .25 + rs.normal(size=3) * .2, L, rs.uniform(.020, .029), -U * (13 - 6 * bk) + o * 3 + rs.normal(size=3) * 3, 3, 8, lift=.010)
+        for q in (1, -1):
+            b0 = h.surf(q * 1.15, .95)
+            for k in range(5): o = nrm(b0 - h.c); G.lock(b0 + X * (k - 2) * .006 * q - Z * (k % 2) * .008 - o * .004, o * .6 + U * .9 + X * q * (.15 + .08 * k), .078 - .008 * abs(k - 2), .015, X * q * 3 - Z * 4, 2, 6, lift=.004, flex=.4)
+        for (lon, p), sx, L in zip(B([-60, -44, -28, -12, 6, 22, 38, 54], .76), [-.6, -.4, -.3, .2, -.2, .3, .5, .6], [.125, .115, .10, .085, .10, .085, .11, .125]):
+            o = nrm(p - h.c); G.lock(p, o * .7 + U * .35 + X * sx * .4, L, .018, -U * 21 - Z * 2 + X * sx * 4, 3, 8, lift=.012)
+    elif st == 'rise':  # everything stands up as if gravity were gone
+        for lon, lat, v, p in spots(h, S, 58, vmin=.38, seed=24, edge=.0):
+            o, t = flow(p); fz = np.cos(lon); L = (.085 + .105 * sm(.45, 1, v)) * rs.uniform(.85, 1.2); G.lock(p - o * .006, o * .45 + U * .95 - Z * .12 + rs.normal(size=3) * .06, L, rs.uniform(.022, .030), U * 9 - np.array([o[0], 0, o[2]]) * 4 - Z * 2 + rs.normal(size=3) * 2, 3, 7)
+        for lon, lat, v, p in spots(h, S, 46, vmax=.46, seed=25, edge=.02):
+            o, t = flow(p); G.lock(p - o * .003, o * .35 + U * .5 - Z * .4, rs.uniform(.07, .09), rs.uniform(.016, .021), U * 9 + o * 2 - Z * 4, 3, 6, lift=.006)
+        for lon, sx, L in ((-40, -.5, .12), (-22, -.3, .105), (14, .25, .09), (30, .5, .115)): p = h.at(np.radians(lon), .76); o = nrm(p - h.c); G.lock(p, o * .8 + U * .5 + X * sx * .3, L, .013, -U * 24 + X * sx * 5, 3, 8, lift=.012)
     else:  # mane
         for lon, lat, v, p in spots(h, S, 78, seed=13, edge=.0):
             o, t = flow(p, h.surf(0, .95)); bk = (1 - np.cos(lon)) / 2; L = (.085 + .20 * bk ** 1.3 + .03 * sm(.4, 1, v)) * rs.uniform(.85, 1.2); d = o * .55 + U * .30 * sm(.45, 1, v) - Z * (.55 + .1 * bk) + t * .45 + rs.normal(size=3) * .12
@@ -226,7 +289,7 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
     from humans_n import normals_q
     def pack(G):
         P = np.array(G.P); F = np.array(G.F); bw = np.zeros((len(P), NB)); dn = sm(J[NECK][1] + .02, J[NECK][1] - .16, P[:, 1]) * .55; bw[:, HEAD] = 1 - dn; bw[:, CHEST] = dn
-        if st in ('pony', 'mane', 'braids', 'beard', 'buns'): bw[:, HEAD] = 1; bw[:, CHEST] = 0
+        if st in ('pony', 'mane', 'braids', 'beard', 'buns', 'twin', 'bob', 'beast', 'hime', 'spiky', 'mohawk', 'curls', 'rise'): bw[:, HEAD] = 1; bw[:, CHEST] = 0
         n = normals_q(P, F); rd = P - np.array(G.cc); rd /= np.linalg.norm(rd, axis=1, keepdims=True); u_ = np.array(G.UV)[:, 1:2]; k_ = .62 * (1 - .55 * u_); n = n * (1 - k_) + rd * k_; n /= np.linalg.norm(n, axis=1, keepdims=True)
         return Part(HAIR, P, F, np.array(G.UV), F, bw, np.array(G.fl), np.array(G.ax), nrm=n)
     G.lite = light(G, S.get('hair1', 1500))

@@ -15,7 +15,7 @@ import { Anim, KEY, AIR, dribBall } from './anim.js';
 // d: seconds, v: dash speed, b: seconds of speed boost afterwards
 export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 }, snatch: { d: .4, v: 7.8, b: .1 }, doublecross: { d: .44, v: 6.6, b: .45 }, shamgod: { d: .44, v: 7.4, b: .5 } };
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
-const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste'];
+const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
 export class Player {
   constructor(spec, alt, o) {
@@ -26,7 +26,7 @@ export class Player {
   get pos() { return this.ch.pos; }
   set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); this.state = state; this.st = 0; }
   tune() { const s = this.sk; this.spd = (4.3 + s.spd + this.R.spd) * UP.spd.v(this.up.spd); this.dashM = this.dashN = this.up.dash >= 5 ? 3 : 2; this.dashR = UP.dash.rate(this.up.dash) / lerp(3.2, 1.9, clamp(s.dash || 0)); this.stam = this.R.sprint * UP.spd.stam(this.up.spd); }
-  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = 0; } // skill effects end with the possession
+  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = 0; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
   airborne() { return this.state === 'block' && this.st > .13 && this.st < .62; }
   place(x, z, yaw) { this.grabK = null; this.pos.set(x, 0, z); this.v.set(0, 0, 0); this.ch.yaw = yaw; this.ch.pitch = this.ch.roll = 0; this.ch.sq = 1; this.y = 0; this.state = 'move'; this.st = 0; this.catchT = 0; this.lag = 0; this.exposed = 0; this.combo = 0; this.boost = this.sep = 0; this.en = 1; this.wind = 1; this.runK = 0; this.ch.last.copy(this.pos); }
@@ -37,6 +37,7 @@ export class Player {
     const hy = dribBall(this.dph, s, BALL_R, db); out.y = hy.y; return out;
   }
   update(dt, rdt, foe, ball) {
+    if (this.frozen > 0) { this.frozen -= dt; if (!this.cine) this.ch.sil(this.frozen > 0 ? .5 : 0, '#93a4c8'); if (!this.cine && this.state !== 'dunk' && this.state !== 'hang') { this.ch.solve(); return; } } // his time stands still
     const c = this.ch; this.st += dt; this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
     let sq = 1; c.ik.L.w = c.ik.R.w = 0;
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
@@ -75,13 +76,13 @@ export class Player {
       else if (st === 'steal') this.an.clip('steal', this.st, buf);
       else if (st === 'wind') { PO.sample(PO.C.wind, this.st, buf); }
       else if (st === 'fall') { this.an.fall(this.fallK || 0, this.st, buf); if (!this.fallK) buf[0] += .115 * smooth(.3, .4, this.st) * (1 - smooth(.68, .84, this.st)); if (this.st > 1.72) this.set('move', .15); }
-      else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; this.an.clip(n, this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
+      else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; this.an.clip(n, this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); const o = st === 'skill' && this.vault; if (o) { const u = clamp(this.st / o.d), k = smooth(0, 1, u) * .5 + u * .5; this.pos.x = lerp(o.x0, o.x1, k); this.pos.z = lerp(o.z0, o.z1, k); this.y = 4 * u * (1 - u) * 1.75; c.pitch = PO.E.io(clamp((u - .08) / .84)) * Math.PI * 2; if (u >= 1) { this.vault = null; this.y = 0; c.pitch = 0; this.v.set(this.mx, 0, this.mz).multiplyScalar(this.spd); } } if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
       else if (st === 'emote') { if (this.emote instanceof Float32Array) buf.set(this.emote); else PO.sample(this.emote, this.st, buf); if (this.st > this.emD) this.set('move', .2); }
       this.pos.y = this.y; if (st === 'move' || st === 'fall' || st === 'feint' || st === 'steal') { this.y = Math.max(0, this.y - 6 * dt); }
     }
     if (this.grabK && (this.cine || (this.state === 'hang' && this.st <= this.hangD))) this.grabRim(dt); else { this.grabK = null; c.ik.L.d = c.ik.R.d = null; }
     if (!this.cine && this.state === 'dunk') this.reachRim(this.dk);
-    if (!this.grabK && this.state !== 'hang') c.grip[0] = c.grip[1] = GRIP; this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve(); if (this.has && S.mode !== 'cine' && (this.cine || this.state === 'skill')) c.carry(dt); else if (c._c) c._c.t = 0;
+    if (!this.grabK && this.state !== 'hang') c.grip[0] = c.grip[1] = GRIP; this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve(); if (this.has && S.mode !== 'cine' && (this.cine || this.state === 'skill' && !this.vault)) c.carry(dt); else if (c._c) c._c.t = 0;
   }
   // hanging on the rim: hands hold the iron (it bends under the weight), the body hangs from the hands
   hold(kind) { this.grabK = kind; this.grabT = 0; this.gUp = 0; this.gA = clamp(Math.atan2(this.pos.x, this.pos.z), -1.3, 1.3); }

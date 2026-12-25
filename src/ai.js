@@ -21,7 +21,7 @@ const go = (p, x, z, k = 1, slow = .5) => { tv.set(x - p.pos.x, 0, z - p.pos.z);
 export function think(p, dt) {
   const a = p.ai, holder = M.holder, df = p.team ? M.diff : .55; p.mx = p.mz = 0; p.sprint = false;
   if (p.state === 'wind') { if (p.st > lerp(.52, .36, df)) { const h = holder; if (h && h.team !== p.team) { p.set('steal', .03); dir2(p.pos, h.pos, tv); p.fx = tv.x; p.fz = tv.z; p.cdS = 1.2; M.later(.11, () => { if (h.has && h.state === 'move' && d2(p.pos, h.pos) < 1.7) stolen(p, h); }); } else p.set('move'); } return; }
-  if (p.busy()) return; if (p.fooled > 0 && p.decoy) { go(p, p.decoy.x, p.decoy.z, .6, .4); return; }
+  if (p.busy() || p.frozen > 0) return; if (p.fooled > 0 && p.decoy) { go(p, p.decoy.x, p.decoy.z, .6, .4); return; }
   if (p.skT <= 0 && Math.random() < dt * lerp(.5, 2.4, df) && wants(p) && skill(p)) return;
   if (B.st === 'pass' && B.to === p) { go(p, B.tx, B.tz, 1, .3); p.sprint = d2(p.pos, tv.set(B.tx, 0, B.tz)) > 2; return; }
   if (S.loose) return chase(p, df);
