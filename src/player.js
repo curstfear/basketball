@@ -17,6 +17,7 @@ export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2,
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
 const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast', 'beat', 'mag'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
+const TOP = 7.4, GRIPA = 32; // metres a second, metres a second squared
 const FLY = new Set(['dunk', 'hang', 'shoot', 'block']);
 export class Player {
   constructor(spec, alt, o) {
@@ -26,7 +27,7 @@ export class Player {
   }
   get pos() { return this.ch.pos; }
   set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); if (state !== 'skill') this.vault = null; this.state = state; this.st = 0; }
-  tune() { const s = this.sk; this.spd = (4.3 + s.spd + this.R.spd) * UP.spd.v(this.up.spd); this.dashM = this.dashN = this.up.dash >= 5 ? 3 : 2; this.dashR = UP.dash.rate(this.up.dash) / lerp(3.2, 1.9, clamp(s.dash || 0)); this.stam = this.R.sprint * UP.spd.stam(this.up.spd); }
+  tune() { const s = this.sk; this.spd = (3.5 + s.spd * .75 + this.R.spd * .8) * UP.spd.v(this.up.spd); this.dashM = this.dashN = this.up.dash >= 5 ? 3 : 2; this.dashR = UP.dash.rate(this.up.dash) / lerp(3.2, 1.9, clamp(s.dash || 0)); this.stam = this.R.sprint * UP.spd.stam(this.up.spd); }
   calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = 0; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
   airborne() { return this.state === 'block' && this.st > .13 && this.st < .62; }
@@ -44,9 +45,9 @@ export class Player {
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
     else {
       if (this.lastF === undefined || (this.windT = Math.max(0, (this.windT || 0) - dt)) <= 0) this.wind = clamp(this.wind + dt * (this.has ? (this.run ? .07 : .14) : .3) * (this.flowT > 0 ? 1.6 : 1)); // breath for dribbling comes back between moves
-      const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 * this.stam : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.28 : 1) * (this.haste > 0 ? 1.2 : 1) * (this.flowT > 0 ? 1.08 : 1) * (this.slowT > 0 ? .2 : 1), ax = 0, az = 0;
+      const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 * this.stam : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.22 : 1) * (this.haste > 0 ? 1.16 : 1) * (this.flowT > 0 ? 1.07 : 1), ax = 0, az = 0; max = Math.min(max, TOP) * (this.slowT > 0 ? .2 : 1);
       const st = this.state;
-      if (st === 'move') { const l = Math.hypot(this.mx, this.mz), k = l > 1 ? 1 / l : 1; if (this.lag > 0) max *= .35; ax = this.mx * k * max; az = this.mz * k * max; const acc = run ? 7 : 12; this.v.x = damp(this.v.x, ax, acc, dt); this.v.z = damp(this.v.z, az, acc, dt); }
+      if (st === 'move') { const l = Math.hypot(this.mx, this.mz), k = l > 1 ? 1 / l : 1; if (this.lag > 0) max *= .35; ax = this.mx * k * max; az = this.mz * k * max; const acc = run ? 6 : 9; let dx = damp(this.v.x, ax, acc, dt) - this.v.x, dz = damp(this.v.z, az, acc, dt) - this.v.z; const q = Math.hypot(dx, dz), lim = GRIPA * dt; if (q > lim && q > 0) { dx *= lim / q; dz *= lim / q; } this.v.x += dx; this.v.z += dz; } // shoes grip only so much: no turning on the spot at full speed
       else if (st === 'feint') { const m = MOVES[this.kind], k = this.kind === 'hesi' ? smooth(.2, .3, this.st) : 1 - smooth(m.d * .55, m.d, this.st), c0 = this.kind === 'hesi' ? .15 * (1 - k) : 1 - k; this.v.x = this.fx * m.v * k + this.mx * this.spd * c0; this.v.z = this.fz * m.v * k + this.mz * this.spd * c0; if (this.st > m.d) { this.boost = m.b; this.set('move', .1); } }
       else if (st === 'dash') { const D = this.ram > 0 ? .42 : .26, k = 1 - smooth(D * .55, D, this.st), v = (this.ram > 0 ? 12 : 10.5) * UP.dash.len(this.up.dash) + (this.sk.dash || 0) * 2; this.v.x = this.fx * v * k + this.mx * this.spd * 1.3 * (1 - k); this.v.z = this.fz * v * k + this.mz * this.spd * 1.3 * (1 - k); if (this.st > D) { this.boost = .45; this.set('move', .1); } }
       else if (st === 'pass') { this.v.multiplyScalar(Math.exp(-4 * dt)); if (this.st > .42) this.set('move', .14); }
@@ -60,7 +61,11 @@ export class Player {
       const turn = Math.hypot(this.v.x - ox, this.v.z - oz); if (turn > 42 * dt && st === 'move' && dt > 0 && Math.random() < 6 * dt) A.sfx('squeak', { v: .3, rate: rand(.9, 1.15) });
       const sp = Math.hypot(this.v.x, this.v.z); this.ph += dt * (3 + sp * 2.05); const toHoop = Math.atan2(-this.pos.x, -this.pos.z);
       // facing
-      if (st === 'move') { let want; if (this.has) { want = toHoop; if (sp > 1.2 && (this.run || Math.hypot(this.pos.x, this.pos.z) > 9.5)) want = Math.atan2(this.v.x, this.v.z); else if (sp > 1.2) { const mv = Math.atan2(this.v.x, this.v.z); want = toHoop + clamp(angDiff(toHoop, mv), -1.9, 1.9) * .8; } } else want = foe ? (foe.has || S.loose !== true ? Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) : Math.atan2(ball.pos.x - this.pos.x, ball.pos.z - this.pos.z)) : toHoop; c.yaw += angDiff(c.yaw, want) * (1 - Math.exp(-11 * dt)); }
+      if (st === 'move') { let want; if (this.has) { want = toHoop; if (sp > 1.2 && (this.run || sp > 3.6 || Math.hypot(this.pos.x, this.pos.z) > 9.5)) want = Math.atan2(this.v.x, this.v.z); else if (sp > 1.2) { const mv = Math.atan2(this.v.x, this.v.z); want = toHoop + clamp(angDiff(toHoop, mv), -1.9, 1.9) * .8; } } else { want = foe ? (foe.has || S.loose !== true ? Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) : Math.atan2(ball.pos.x - this.pos.x, ball.pos.z - this.pos.z)) : toHoop;
+          // nobody runs sideways: a slow step keeps the chest to the ball, a run turns the body where it goes and only the head looks back
+          const near = foe && (foe.has || foe.state === 'shoot') && Math.hypot(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) < 3.2; if (sp > (near ? 3.4 : 2)) this.fwd = true; else if (sp < (near ? 2.6 : 1.4)) this.fwd = false; if (this.fwd) want = Math.atan2(this.v.x, this.v.z); }
+        c.yaw += angDiff(c.yaw, want) * (1 - Math.exp(-(this.fwd && !this.has ? 13 : 11) * dt)); }
+      if (st === 'dash' && !this.has && this.st < .2) c.yaw += angDiff(c.yaw, Math.atan2(this.fx, this.fz)) * (1 - Math.exp(-18 * dt));
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), mz = sp > .1 ? (this.v.x * fx + this.v.z * fz) / sp : 0, mx = sp > .1 ? (this.v.x * fz - this.v.z * fx) / sp : 0;
       if (st === 'move' || st === 'feint' || st === 'dash') {
         const def = !this.has && foe && (foe.has || foe.state === 'shoot') && Math.hypot(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) < 5; this.an.move(buf, dt, { mx, mz, sp, run: this.runK, has: this.has, hand: this.hand, def }); lifeMove(this, buf, dt, { mx, mz, sp, def, foe, ball });

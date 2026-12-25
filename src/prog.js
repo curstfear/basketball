@@ -40,7 +40,7 @@ export const TRAILS = [
 export const COS = { kit: KITS, shoe: SHOES, gear: GEAR, hair: HAIR, num: NUMS, boom: BOOMS, ball: BALLS, trail: TRAILS };
 
 // ---------- career: five districts, 1x1 .. 5x5 and a boss ----------
-const GOALS = {
+export const GOALS = {
   dunk: n => ({ st: 'dunk', n, text: `Данки: ${n}` }), three: n => ({ st: 'three', n, text: `Трёхочковые: ${n}` }), ankle: n => ({ st: 'ankle', n, text: `Сломанные щиколотки: ${n}` }),
   block: n => ({ st: 'block', n, text: `Блоки: ${n}` }), steal: n => ({ st: 'steal', n, text: `Отборы: ${n}` }), pass: n => ({ st: 'assist', n, text: `Голевые пасы: ${n}` }), alley: n => ({ st: 'alley', n, text: `Аллей-упы: ${n}` }), perfect: n => ({ st: 'perfect', n, text: `Идеальные броски: ${n}` }), ult: n => ({ st: 'ult', n, text: `Ульты: ${n}` }), pblock: n => ({ st: 'pblock', n, text: `Блоки точно в цель: ${n}` }),
 };
@@ -86,6 +86,7 @@ export const prog = {
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
   get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
   owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && S.coins >= price(id); },
+  give(id) { if (!this.owned(id)) { S.own.push(id); save(); } },
   buy(id) { const p = price(id); if (this.owned(id) || S.coins < p) return false; spend(p); S.own.push(id); save(); return true; },
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
   commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; spend(n); save(); return true; },

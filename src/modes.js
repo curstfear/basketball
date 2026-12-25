@@ -4,6 +4,7 @@ import { ROLES } from './roles.js';
 import { SKILLS } from './skilldata.js';
 import { HAIR, KITS, PERKS } from './looks.js';
 import { prog } from './prog.js';
+import { story } from './story.js';
 
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x), rnd = n => Math.random() * n | 0, any = L => L[rnd(L.length)], ids = ROSTER.map(r => r.id);
 const mix = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
@@ -104,5 +105,5 @@ export const tower = {
     prog.commit(); return out;
   },
 };
-export const after = (cfg, win, score, st, style) => { const o = { my, club, tower }[cfg.ctx]?.after(win, score, st, style) || null; return o; };
+export const after = (cfg, win, score, st, style) => { const o = cfg.ctx === 'story' ? story.after(win, score, st, cfg) : { my, club, tower }[cfg.ctx]?.after(win, score, st, style) || null; return o; };
 sync();

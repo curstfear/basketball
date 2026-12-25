@@ -6,6 +6,7 @@ import { ROLES, UP } from './roles.js';
 import { SKILLS } from './skilldata.js';
 import { KITS, HAIR } from './looks.js';
 import { prog } from './prog.js';
+import { story, CHAPTERS } from './story.js';
 import { $, I, call, pop, onAccent, cl } from './ui.js';
 
 const ids = ROSTER.map(r => r.id), tabs = (k, on, L) => `<div class="tabs" role="tablist">${L.map(([id, t]) => `<button role="tab" aria-selected="${id === on}" data-do="${k}:${id}">${t}</button>`).join('')}</div>`;
@@ -79,8 +80,9 @@ PAGES.home = () => {
   return `<div class="swipe"></div><div class="logo"><span class="lg-t">Данк</span><span class="lg-jp" aria-hidden="true">ダンク</span></div>
   <div class="hm-t">${purse()}<button class="ico" data-do="go:shop" aria-label="Магазин">${G.shop}</button><button class="ico${prog.ready() ? ' dot' : ''}" data-do="go:tasks" aria-label="Задания">${G.tasks}</button><button class="ico" data-do="go:settings" aria-label="Настройки">${G.gear}</button></div>
   <button class="me-p${can ? ' dot2' : ''}" data-do="fighter:${s.id}" aria-label="Бойцы. Сейчас ${s.name}, уровень ${x.level}">${tile(s.id)}<span><b>${s.name}</b><small>Уровень ${x.level}. Все бойцы</small>${bar(x.k)}</span></button>
-  <nav class="hg">${card('go:my', '我', 'Моя карьера', m ? `${m.name} ${my.ovr()}, лига «${LEAGUES[m.lg].name}»` : 'Создай своего игрока', 'big')}${card('go:club', '団', 'Мой клуб', c ? `Дивизион ${c.div}, место ${club.place()} из 8` : 'Состав, лига и база', 'big')}
+  <nav class="hg">${storyCard()}${card('go:my', '我', 'Моя карьера', m ? `${m.name} ${my.ovr()}, лига «${LEAGUES[m.lg].name}»` : 'Создай своего игрока', 'sm')}${card('go:club', '団', 'Мой клуб', c ? `Дивизион ${c.div}, место ${club.place()} из 8` : 'Состав, лига и база', 'sm')}
   ${card('go:tower', '塔', 'Башня', t ? `Ты на ${t.fl} этаже` : tower.best ? `Рекорд: ${tower.best} этаж` : 'Один на один без конца')}${card('career', '街', 'Улицы', nx ? `${nx.district.name}, звёзд ${prog.allStars()} из 75` : 'Все районы пройдены')}
   <div class="qk"><button class="mc ac" data-do="points"><b>Быстрый матч</b><small>До 11, 15 или 21 очка</small></button><button class="mc" data-do="rounds"><b>Раунды</b><small>3 по минуте</small></button></div></nav>`;
 };
+const storyCard = () => { const n = story.next(), c = CHAPTERS[n ? n.ch : 4]; return `<button class="mc camp" data-do="story"><i style="background-image:url(assets/world/sky-${c.court}.webp)"></i><u aria-hidden="true">${byId(c.boss).kanji}</u><b>Кампания</b><small>${n ? n.id === '1-1' ? 'Верни городу его площадки' : `Глава ${n.ch + 1}, «${n.name}»` : `Пройдена. Звёзд ${story.stars()} из ${story.total}`}</small></button>`; };
 const purse = () => `<button class="purse" data-do="go:shop" aria-label="Монеты: ${prog.coins}. Магазин">${coin}<b>${num(prog.coins)}</b></button>`;

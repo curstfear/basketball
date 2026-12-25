@@ -73,7 +73,7 @@ export class Anim {
       const a = ph * TAU; PO.loco(buf, base, a, mx, mz, sp); if (def && !has && sp > .4 && run < .5) PO.slide(buf, a, mx, mz); if (run > .02) PO.sprint(buf, a, run, has ? -1 : 0); else if (!has && !def && mz > .5) PO.runArms(buf, a, sp / 6); else if (has) PO.runArms(buf, a, sp / 7, 1); stride = lerp(1.1, 2.5, smooth(1, 6.5, sp));
     }
     if (has && LOCO.free.F && run > .3) buf[23] = lerp(buf[23], .34, .5);
-    if (fl) buf.set(PO.mirror(buf)); this.ph = (this.ph + dt * Math.max(sp / Math.max(.5, stride), sp > .12 ? .55 * w : 0)) % 1; this.stride = stride * s; this.idW = 1 - w;
+    if (fl) buf.set(PO.mirror(buf)); this.ph = (this.ph + dt * Math.min(2.5, Math.max(sp / Math.max(.5, stride), sp > .12 ? .55 * w : 0))) % 1; /* legs have a limit, a dash glides */ this.stride = stride * s; this.idW = 1 - w;
     // balance: the body leans into its acceleration, sinks when it brakes or changes direction
     const ax = this.ax, az = this.az, l = Math.hypot(ax, az), lx = clamp(ax * .011, -.17, .17), lz = clamp(az * .0085, -.14, .13); buf[1] += lx * .75; buf[2] += lz * .7; buf[3] += lz * .7; buf[5] -= lx * .8; buf[6] += lz * .5; buf[8] -= lx * .5; buf[12] -= lz * 1; buf[14] += lx * 1.1; buf[0] -= Math.min(.1, l * .0055);
     // in place: weight shifts from leg to leg, breathing in the shoulders
