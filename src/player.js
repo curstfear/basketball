@@ -17,6 +17,7 @@ export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2,
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
 const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
+const FLY = new Set(['dunk', 'hang', 'shoot', 'block']);
 export class Player {
   constructor(spec, alt, o) {
     this.ch = new Char(spec, alt, o); this.an = new Anim(this); this.sk = spec.st; this.up = NONE; this.R = roleOf(spec.id).p; this.hot = 0; this.fl = 0; this.flowT = 0; this.assist = 0; this.team = 0; this.mates = []; this.opps = []; this.dashN = this.dashM = 2; this.catchT = 0; this.spec = this.ch.spec; this.v = V(); this.mx = 0; this.mz = 0; this.state = 'move'; this.st = 0; this.has = false; this.hand = -1; this.dph = 0; this.ph = 0;
@@ -24,7 +25,7 @@ export class Player {
     this.en = 1; this.wind = 1; this.pk = {}; this.sprint = false; this.boost = 0; this.sep = 0; this.kind = 'cross'; this.runK = 0; this.ai = null; this.cine = null; this.stat = { pts: 0, dunk: 0, three: 0, ankle: 0, block: 0, steal: 0, perfect: 0, ult: 0, best: 0 };
   }
   get pos() { return this.ch.pos; }
-  set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); this.state = state; this.st = 0; }
+  set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); if (state !== 'skill') this.vault = null; this.state = state; this.st = 0; }
   tune() { const s = this.sk; this.spd = (4.3 + s.spd + this.R.spd) * UP.spd.v(this.up.spd); this.dashM = this.dashN = this.up.dash >= 5 ? 3 : 2; this.dashR = UP.dash.rate(this.up.dash) / lerp(3.2, 1.9, clamp(s.dash || 0)); this.stam = this.R.sprint * UP.spd.stam(this.up.spd); }
   calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = 0; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
@@ -78,7 +79,7 @@ export class Player {
       else if (st === 'fall') { this.an.fall(this.fallK || 0, this.st, buf); if (!this.fallK) buf[0] += .115 * smooth(.3, .4, this.st) * (1 - smooth(.68, .84, this.st)); if (this.st > 1.72) this.set('move', .15); }
       else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; this.an.clip(n, this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); const o = st === 'skill' && this.vault; if (o) { const u = clamp(this.st / o.d), k = smooth(0, 1, u) * .5 + u * .5; this.pos.x = lerp(o.x0, o.x1, k); this.pos.z = lerp(o.z0, o.z1, k); this.y = 4 * u * (1 - u) * 1.75; c.pitch = PO.E.io(clamp((u - .08) / .84)) * Math.PI * 2; if (u >= 1) { this.vault = null; this.y = 0; c.pitch = 0; this.v.set(this.mx, 0, this.mz).multiplyScalar(this.spd); } } if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
       else if (st === 'emote') { if (this.emote instanceof Float32Array) buf.set(this.emote); else PO.sample(this.emote, this.st, buf); if (this.st > this.emD) this.set('move', .2); }
-      this.pos.y = this.y; if (st === 'move' || st === 'fall' || st === 'feint' || st === 'steal') { this.y = Math.max(0, this.y - 6 * dt); }
+      this.pos.y = this.y; if (!FLY.has(st) && !this.vault) { if (this.y > 0) this.y = Math.max(0, this.y - 6 * dt); if (c.pitch) { c.pitch = Math.atan2(Math.sin(c.pitch), Math.cos(c.pitch)); c.pitch = Math.abs(c.pitch) < .01 ? 0 : damp(c.pitch, 0, 14, dt); } } // whatever cut a jump or a flip short, he comes down and straightens up
     }
     if (this.grabK && (this.cine || (this.state === 'hang' && this.st <= this.hangD))) this.grabRim(dt); else { this.grabK = null; c.ik.L.d = c.ik.R.d = null; }
     if (!this.cine && this.state === 'dunk') this.reachRim(this.dk);

@@ -184,7 +184,7 @@ const hud = {
   size(n) { size = n; D.match.dataset.size = n; }, target: setTarget, dash: setDash, style: setStyle, marks: setMarks,
   score(a, b, who) { put(D.sa, '' + a); put(D.sb, '' + b); const w = who === 'hero' || who === 0 || who === 'a' ? D.me : who === 'rival' || who === 1 || who === 'b' ? D.op : null; if (w) pop(w); },
   skill: setSkill,
-  flow(mask) { [D.me, D.op].forEach((n, t) => { n.classList.toggle('flw', size === 1 && !!(mask >> t * 5 & 1)); [...$('.tm', n).children].forEach((q, i) => q.classList.toggle('flw', !!(mask >> i + t * 5 & 1))); }); },
+  flow(mask) { [D.me, D.op].forEach((n, t) => { [...$('.tm', n).children].forEach((q, i) => q.classList.toggle('flw', !!(mask >> i + t * 5 & 1))); }); },
   round(r) { D.me.dataset.w = r ? '●'.repeat(r.wins[0]) : ''; D.op.dataset.w = r ? '●'.repeat(r.wins[1]) : ''; if (r) put(D.goal, r.gold ? 'Золотой' : 'Раунд ' + r.n); },
   clock(s) { const n = Math.max(0, Math.ceil(s)); if (n === D.ckn) return; D.ckn = n; put(D.ckb, '' + n); D.ck.classList.toggle('low', n <= 5); },
   zone(a, b) { D.za.style.transform = `scaleX(${cl(a, 0, 1)})`; D.zb.style.transform = `scaleX(${cl(b, 0, 1)})`; D.me.classList.toggle('full', a >= 1); D.op.classList.toggle('full', b >= 1); const r = a >= 1; if (r !== ultReady) { ultReady = r; D.b.ult.classList.toggle('rdy', r); } },
@@ -194,7 +194,7 @@ const hud = {
   wind(k) { const q = Math.round(k * 40) / 40; if (q !== D.wd) { D.wd = q; D.b.alt.style.setProperty('--wd', q); D.b.alt.classList.toggle('low', q < .2); } }, noWind() { pop(D.b.alt, 'no'); },
   energy(k, tired) { const q = Math.round(k * 50) / 50; if (q !== D.en) { D.en = q; D.stick.style.setProperty('--en', q); } D.stick.classList.toggle('tired', !!tired); },
   hint(t) { D.hint.classList.toggle('on', !!t); if (t) put(D.hint, t); },
-  toast(t, o = {}) { while (D.toasts.children.length > 1) D.toasts.firstChild.remove(); const n = el('<p><span></span></p>'); n.firstChild.textContent = t; const c = o.col || '#ffffff'; n.style.setProperty('--tc', c); n.style.setProperty('--ti', onAccent(c.length === 7 ? c : '#ffffff')); D.toasts.append(n); setTimeout(() => n.remove(), o.dur || 1300); },
+  toast(t, o = {}) { for (const q of [...D.toasts.children]) if (o.k && q.dataset.k === o.k || q.textContent === t) q.remove(); /* a new dribble move takes the place of the last one */ while (D.toasts.children.length > 1) D.toasts.firstChild.remove(); const n = el('<p><span></span></p>'); if (o.k) n.dataset.k = o.k; n.firstChild.textContent = t; const c = o.col || '#ffffff'; n.style.setProperty('--tc', c); n.style.setProperty('--ti', onAccent(c.length === 7 ? c : '#ffffff')); D.toasts.append(n); setTimeout(() => n.remove(), o.dur || 1300); },
   warn(x, y) { const on = x !== null && x !== undefined; if (on) D.warn.style.transform = `translate(${x}px,${y}px)`; if (on !== D.wOn) { D.wOn = on; D.warn.classList.toggle('on', on); } },
 };
 

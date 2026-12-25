@@ -3,6 +3,7 @@ import { S, V, clamp, lerp, smooth, shot, camSet, fit, fx, kick, focusPost } fro
 import { rand, pick, ink, inkHit, flash, setVoid, inVoid } from './gfx.js';
 import { ball, burst, ring, word, sfxText, clearFx, Trail } from './fx.js';
 import { hoop, court } from './court.js';
+import { contact } from './marks.js';
 import { BEAT, RIM } from './const.js';
 import { A } from './audio.js';
 import * as PO from './poses.js';
@@ -28,7 +29,7 @@ export const Edit = {
   start(h, all, win, done) {
     this.stop(); let cl = Rec.clips.filter(c => c.hero).sort((a, b) => b.rank - a.rank).slice(0, 5); if (cl.length < 3) cl = cl.concat(Rec.clips.filter(c => !c.hero).sort((a, b) => b.rank - a.rank).slice(0, 3 - cl.length)); if (!cl.length) { done(); return; }
     const best = cl[0]; cl = cl.filter(c => c !== best).sort((a, b) => a.t - b.t); cl.push(best); clearFx(); ball.visible = true; for (const p of all) { p.cine = null; p.ch.playback = true; p.ch.visible = false; p.ch.auraTo = 0; p.ch.clearGhosts(); p.ch.sil(0); }
-    tr ||= new Trail({ color: '#fff', color2: '#fff', width: .16, n: 26, add: true }); E = { h, r: all.find(q => q.team), all, cl, t: 0, done, i: -1, seg: -1, win, ofs: 2, last: -1 }; A.lowpass(20000, .01); A.rate(1, .01); A.duck(1, .01); A.music(null, { fade: .15 }); A.prepare?.('edit'); S.mode = 'edit'; this.length = (E.ofs + cl.length * 4 + 5) * BEAT; fx.barsTo = innerWidth < innerHeight ? .035 : .07;
+    tr ||= new Trail({ color: '#fff', color2: '#fff', width: .16, n: 26, add: true }); E = { h, r: all.find(q => q.team), all, cl, t: 0, done, i: -1, seg: -1, win, ofs: 2, last: -1 }; contact([]); A.lowpass(20000, .01); A.rate(1, .01); A.duck(1, .01); A.music(null, { fade: .15 }); A.prepare?.('edit'); S.mode = 'edit'; this.length = (E.ofs + cl.length * 4 + 5) * BEAT; fx.barsTo = innerWidth < innerHeight ? .035 : .07;
   },
   stop() { if (!E) return; for (const p of E.all) { p.ch.playback = false; p.ch.sil(0); p.ch.visible = true; p.ch.face(0); } setVoid(null); hoop.visible = true; tr?.clear(); fx.barsTo = 0; fx.linesHold = 0; S.cam = null; E = null; },
   skip() { if (E) { const d = E.done; this.stop(); d(); } },

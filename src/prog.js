@@ -42,7 +42,7 @@ export const COS = { kit: KITS, shoe: SHOES, gear: GEAR, hair: HAIR, num: NUMS, 
 // ---------- career: five districts, 1x1 .. 5x5 and a boss ----------
 const GOALS = {
   dunk: n => ({ st: 'dunk', n, text: `Данки: ${n}` }), three: n => ({ st: 'three', n, text: `Трёхочковые: ${n}` }), ankle: n => ({ st: 'ankle', n, text: `Сломанные щиколотки: ${n}` }),
-  block: n => ({ st: 'block', n, text: `Блоки: ${n}` }), steal: n => ({ st: 'steal', n, text: `Отборы: ${n}` }), pass: n => ({ st: 'pass', n, text: `Голевые пасы: ${n}` }), alley: n => ({ st: 'alley', n, text: `Аллей-упы: ${n}` }), perfect: n => ({ st: 'perfect', n, text: `Идеальные броски: ${n}` }), ult: n => ({ st: 'ult', n, text: `Ульты: ${n}` }), pblock: n => ({ st: 'pblock', n, text: `Блоки точно в цель: ${n}` }),
+  block: n => ({ st: 'block', n, text: `Блоки: ${n}` }), steal: n => ({ st: 'steal', n, text: `Отборы: ${n}` }), pass: n => ({ st: 'assist', n, text: `Голевые пасы: ${n}` }), alley: n => ({ st: 'alley', n, text: `Аллей-упы: ${n}` }), perfect: n => ({ st: 'perfect', n, text: `Идеальные броски: ${n}` }), ult: n => ({ st: 'ult', n, text: `Ульты: ${n}` }), pblock: n => ({ st: 'pblock', n, text: `Блоки точно в цель: ${n}` }),
 };
 const D = (id, name, court, boss, diff, goals) => ({ id, name, court, boss, nodes: [1, 2, 3, 5, 1].map((size, i) => ({ id: `${id}-${i + 1}`, size, boss: i === 4, diff: clamp(.24 + diff * 1.02 + i * .05 + (i === 4 ? .06 : 0), 0, 1.3), target: size === 5 || i === 4 && id === 'temple' ? 15 : 11, goal: goals[i] })) });
 export const CAREER = [

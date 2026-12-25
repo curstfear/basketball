@@ -117,7 +117,7 @@ export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'fighter', shop:
 const who = () => (page === 'fighters' || page === 'reveal' ? view : page === 'my' ? 'my' : page === 'pick' ? pk : prog.hero);
 export function draw(anim) {
   const s = byId(who()) || byId(prog.hero), keep = page === P.dataset.p ? [...P.querySelectorAll('.scroll')].map(q => [q.scrollTop, q.scrollLeft]) : []; colours(P, page === 'career' && node?.boss ? byId(node.district.boss) : s); P.dataset.p = page; P.innerHTML = `<div class="pg pg-${page}${STAGE[page] ? '' : ' full'}">${PAGES[page]()}</div>`; if (anim) pop(P.firstChild, 'in'); else P.querySelectorAll('.scroll').forEach((q, i) => { if (keep[i]) [q.scrollTop, q.scrollLeft] = keep[i]; }); P.querySelectorAll('.scroll [aria-checked="true"].fc, .strip .cur').forEach(see);
-  cancelAnimationFrame(raf); if (page === 'shop') shopLoop(); if (page === 'settings') offline(); bindSwipe(); installHint(page === 'home'); LIVE[page]?.();
+  cancelAnimationFrame(raf); if (page === 'shop') shopLoop(); if (page === 'settings') offline(); bindSwipe(); call('hold', page !== 'shop' || shopTab !== 'trail'); /* the preview has its own ball */ installHint(page === 'home'); LIVE[page]?.();
 }
 export function show(dir = 0, force) { const id = who(), k = id + prog.owned(id); if (!STAGE[page] || (k === shown && !force)) return; shown = k; call('show', id, { locked: page !== 'pick' && !prog.owned(id), dir }); }
 export function go(p, dir = 0) { if (prog.first) p = 'pick'; if (p !== 'settings') wipe = 0; if (p !== 'play') slot = null; if (p === 'home') node = null; if (page === 'shop' && p !== 'shop') call('wear', null); if (p === 'shop') shopSel = prog.cos()[shopTab].id; page = p; draw(true); call('stage', STAGE[p] || 'none'); show(dir); }

@@ -185,7 +185,7 @@ export class Char {
     this.spec = kit ? { ...spec, ...kit, band: spec.band ? kit.band || kit.c2 : null, sleeve: spec.sleeve ? kit.sleeve || kit.c2 : null } : alt ? { ...spec, c1: spec.c2, c2: spec.c1, shorts: spec.c2, band: spec.band ? spec.c1 : null } : spec; const s = this.spec, h = humans[s.id]; if (!h) throw new Error('loadHuman first: ' + s.id); this.h = h;
     this.pos = V(); this.yaw = 0; this.pitch = 0; this.roll = 0; this.scale = s.scale; this.sq = 1; this.pivot = 1.05; this.grip = [.45, .45];
     this.pose = P(); this.ik = { L: { w: 0, p: V() }, R: { w: 0, p: V() } }; this.bq = h.J.map(() => new THREE.Quaternion()); this.bp = h.J.map(() => V()); this.M = new THREE.Matrix4();
-    this.sway = V(); this.swv = V(); this.last = V(); this.vel = V(); this.auraK = 0; this.auraTo = 0; this.eyeK = 0; this.visible = true; this.playback = false; this.ex = [0, 0, 0, 0]; this.exT = [0, 0, 0, 0]; this.glowT = 0; this.blinkT = 1 + Math.random() * 3; this.skel = skel();
+    this.sway = V(); this.swv = V(); this.last = V(); this.vel = V(); this.auraK = 0; this.auraTo = 0; this.eyeK = 0; this._vis = true; this.playback = false; this.ex = [0, 0, 0, 0]; this.exT = [0, 0, 0, 0]; this.glowT = 0; this.blinkT = 1 + Math.random() * 3; this.skel = skel();
     const C = c => ({ value: new THREE.Color(c) }), c = h.m.cut, J = h.J, arm = J[HAR].clone().sub(J[UAR]), al = arm.length(); arm.normalize();
     const base = { uSway: { value: this.sway }, uMin: { value: V(...h.m.min) }, uExt: { value: V(...h.m.ext) }, uMs: { value: h.m.morphScale }, uLegX: { value: Math.abs(h.J[THL].x) * 1.06 }, uMaxS: { value: .055 }, uHeadC: { value: V(...h.m.head) }, uEx: { value: new THREE.Vector4() }, uCutA: { value: new THREE.Vector4(c.sx, c.sy, c.ny, h.m.neckZ) }, uCutB: { value: new THREE.Vector4(c.hem, c.sock, h.J[FTL].y + .062, c.ah || .215) }, uTime: LIGHT.time, uLightDir: LIGHT.dir };
     const uni = o => ({ ...base, uW: { value: 0 }, ...o });
@@ -274,6 +274,8 @@ export class Char {
     const bx = P.x + d.x * hl - c.x, bz = P.z + d.z * hl - c.z, r = Math.hypot(bx, bz), need = .36 * (1 - smooth(s.y + .35, s.y + .5, P.y)); if (r < need) { const a = Math.max(bz, .1), l = Math.hypot(bx, a); P.x += bx / l * (need - r); P.z += a / l * (need - r) + Math.max(0, -bz); }
     const mid = (1 - smooth(.22, .5, Math.abs(P.x + d.x * hl - c.x))) * smooth(-.05, .1, P.z + d.z * hl - c.z) * (1 - smooth(s.y + .3, s.y + .45, P.y)); if (mid > 0) P.y = lerp(P.y, Math.min(P.y, s.y - .36), mid); const k = dt > 0 && K.t > 0 ? 1 - Math.exp(-16 * dt) : 1; K.t = 1; K.p.lerp(P, k); K.d.lerp(d, k).normalize(); K.n.set(-K.d.x * .16, 1, -K.d.z * .16).normalize(); I.p.copy(K.p); I.d = K.d; I.n = K.n; I.w = 1; const g = this.grip[1]; this.grip[1] = .3; this.solve(); this.grip[1] = g; I.w = 0;
   }
+  get visible() { return this._vis; }
+  set visible(v) { this._vis = v; this.group.visible = v; if (!v) { if (this.tails) this.tails.mesh.visible = false; if (this.flow?.on) this.flow.show(false); } } // at once: a hidden fighter is not updated any more
   shoulder(sg, out = V()) { const i = sg > 0 ? UAL : UAR, j = this.h.J[i]; return this.pt(i, j.x, j.y, j.z, out); }
   headPos(out = V()) { const h = this.h.head; return this.pt(HEAD, h.x, h.y, h.z, out); }
   chestPos(out = V()) { return this.pt(CHEST, 0, 1.3, 0, out); }
