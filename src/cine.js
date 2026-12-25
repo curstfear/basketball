@@ -32,7 +32,7 @@ export const face = (p, foe) => { p.ch.yaw = Math.atan2(foe.x - p.pos.x, foe.z -
 const rimYaw = p => { p.ch.yaw = Math.atan2(-p.pos.x, -p.pos.z); };
 export const hitText = (t, p, o = {}) => word(t, { font: 'dela', size: .95, y: .38, rot: -.07, col: '#fff', stroke: p.spec.c1, dur: 1, anim: 'slam', ...o });
 
-export function ultimate(p, foe, X) { ball.visible = true; X.B.st = 'cine'; p.cine = foe.cine = null; p.state = foe.state = 'move'; p.v.set(0, 0, 0); foe.v.set(0, 0, 0); p.y = foe.y = 0; Cine.play(script(p, foe, X)); }
+export function ultimate(p, foe, X) { ball.visible = true; X.B.st = 'cine'; p.cine = foe.cine = null; p.state = foe.state = 'move'; p.v.set(0, 0, 0); foe.v.set(0, 0, 0); p.y = foe.y = 0; for (const q of [p, foe]) { q.vault = null; q.ch.pitch = q.ch.roll = q.ch.spin = 0; } /* a flip or a dunk may have been under way */ Cine.play(script(p, foe, X)); }
 
 // eyes, name, whip-cut: opens every special
 function* intro(p, foe, X) {
@@ -61,7 +61,7 @@ export function* denied(p, h, X) { // hero swats a special out of the sky
   Cine.ts = .35; const v = V(-3, 5, 7); p.act(PO.C.fall); Cine.tween(1, (u, dt) => { ball.pos.addScaledVector(v, dt); v.y -= 9 * dt; p.pos.z += 2.4 * dt; p.y = p.pos.y = Math.max(0, p.pos.y - 1.7 * dt); h.y = h.pos.y = Math.max(0, h.pos.y - 1.2 * dt); }, E.lin); orbit(V(at.x, 1.9, at.z), 3.4, 1.1, .9, -.5, 56, .1); yield .5; Cine.ts = 1; yield .7;
 }
 export function slamHit(p, foe, X, o = {}) {
-  const s = p.spec; X.B.st = 'free'; X.B.dead = true; X.B.who = p; ball.pos.set(0, RIM.y - .1, 0); X.B.v.set(rand(-1, 1), -18, 1); X.trail(s.auraB, s.aura, .22, true); hoop.swish(1); hoop.clang(1.6); if (o.shatter) { hoop.shatter(); A.sfx('shatter'); } A.duck(1, .05); A.sfx('slam'); A.sfx('impact'); A.sfx('drop', { v: .8 }); focusPost(HOOP); ink([.06, '#0a0508', '#ffffff', .4], [.05, '#ffffff', '#0a0508', .45], [.06, '#0a0508', s.c2, .42], [.05, s.c2, '#0a0508', .5], [.05, '#ffffff', s.c1, .45]); hitstop(.16); kick(1.5, .07, .25, 1); flash(s.auraB, .0);
+  const s = p.spec; X.B.st = 'free'; X.B.dead = true; X.B.who = p; ball.pos.set(0, RIM.y - .1, 0); X.B.v.set(rand(-1, 1), -18, 1); X.trail(s.auraB, s.aura, .22, true); hoop.swish(1); hoop.clang(1.6); if (o.shatter) { hoop.shatter(); A.sfx('shatter'); } A.duck(1, .05); A.sfx('slam'); A.sfx('impact'); A.sfx('drop', { v: .8 }); A.sfx('rimBoom', { delay: .11 }); focusPost(HOOP); ink([.06, '#0a0508', '#ffffff', .4], [.05, '#ffffff', '#0a0508', .45], [.06, '#0a0508', s.c2, .42], [.05, s.c2, '#0a0508', .5], [.05, '#ffffff', s.c1, .45]); hitstop(.16); kick(1.5, .07, .25, 1); flash(s.auraB, .0);
   ring(HOOP, { col: s.auraB, r: 4, life: .6, axis: 'y', width: .3 }); ring(a1.set(0, .05, .2), { col: s.aura, r: 6, life: .8, axis: 'y', width: .25 }); crack(a1.set(0, .01, .3), { r: 3.2, col: s.aura }); pillar(a1.set(0, 0, 0), { col: s.aura, r: .9, h: 12, life: .7 }); X.elem(p, HOOP, 60); burst('rock', a1.set(0, .1, .3), { n: 22, spd: 7, size: .22, life: 1 }); burst('dust', a1.set(0, .1, .3), { n: 20, spd: 5, size: .7, life: .8 }); court.hype(1); Rec.mark('ult', p, 10, 0, 3); p.ch.face(2);
 }
 export function hangOn(p) { p.ch.pitch = 0; p.act(PO.hang, { fade: .08, hold: true }); p.hold('one'); Cine.tween(1.2, u => { p.ch.pitch = -Math.sin(u * 9) * .26 * (1 - u); }, E.lin); }

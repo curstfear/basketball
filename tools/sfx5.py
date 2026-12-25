@@ -83,6 +83,17 @@ def make5(S, H):
     two('sBeast', ((smp('slam3', .8), 0, -3), (kick(58, 220, .5, .17), 0, -2)), ((smp('can4', .75), 0, -3), (kick(52, 210, .5, .18), 0, -2)))
     two('sVoid', ((subd(180, 36, 1.3, .45), .33, 0), (smp('far', .8, d=1.6), .33, -3)), ((subd(230, 41, 1.2, .42), .33, 0), (smp('gong2', .5), .33, -4)))
     two('sPop', ((smp('bang9', 1.1), 0, -2), (kick(64, 300, .4, .13), 0, -2)), ((smp('fw6'), 0, -2), (kick(56, 280, .45, .15), 0, -2)))
+    # --- the ball goes in: net crack over a punch, every made shot. six bodies
+    crack = lambda r, d=.16: mix((bp(noise(d), 700 * r, 5200 * r) * env(d, .0005, .03), 0, -5), (bp(noise(.3), 260 * r, 1100 * r) * env(.3, .004, .07), .012, -4))
+    N['bucket'] = [pw(crack(r), -4, *p, wet=.16, dur=.8, k=1.8) for r, p in (
+        (1., ((kick(56, 300, .5, .16), 0, 0), (smp('wslam3', 1.1), 0, -6))), (1.15, ((kick(62, 340, .45, .14), 0, 0), (smp('slam4', .95), 0, -5))), (.88, ((subd(170, 42, .8, .26), 0, 0), (smp('shot2', .9), 0, -7))),
+        (1.05, ((kick(50, 280, .55, .18), 0, 0), (smp('knock', .8), 0, -4))), (.95, ((kick(66, 320, .4, .12), 0, -1), (smp('sheet3', 1.1), 0, -8), (smp('thud', .9), 0, -3))), (1.1, ((kick(53, 360, .5, .17), 0, 0), (smp('door4', 1.), 0, -5))))]
+    # --- what the hoop does right after a dunk: the rim and the pole take the second blow and shake. five bodies
+    rattle = lambda f, d=.7, hz=17: modal(d, [(f, 1, .22, 0), (f * 2.32, .7, .15, 1), (f * 3.87, .45, .1, 2), (f * 5.1, .3, .07, 0)]) * (.55 + .45 * np.sign(np.sin(2 * np.pi * hz * T(d))))[:n_(d)]
+    N['rimBoom'] = [pw(smp(b, r), g, (rattle(f, hz=hz), .03, -9), *p, wet=.24, dur=1.3, k=2.) for b, r, g, f, hz, p in (
+        ('can1', .7, -2, 176, 17, ((kick(43, 260, .9, .3), 0, 0), (smp('blast', .75), 0, -4))), ('mslam', .65, -1, 148, 14, ((subd(190, 36, 1.2, .42), 0, 0), (smp('rockA', .8), .02, -5))),
+        ('slam3', .7, -1, 196, 20, ((kick(47, 300, .8, .28), 0, 0), (smp('far', 1.05, d=1.5), 0, -4))), ('gong2', .62, -4, 131, 12, ((kick(41, 240, 1., .32), 0, 0), (smp('can4', .7), 0, -3))),
+        ('sheet6', .65, -2, 165, 23, ((kick(50, 320, .8, .26), 0, 0), (smp('bang3', .75), 0, -2))))]
     return N
-LEVEL5 = dict(slam=-8.6, impact=-8.8, drop=-9.6, swat=-12, hype=-14.5, stamp=-14, taskFull=-17.5, go=-14.5, buy=-14.5, cardIn=-21, chestLand=-13.5, chestRock=-19, chestCoins=-11.8, chestItem=-10.8, reveal=-9.3, levelup=-11.8, flowIn=-9.4, flowUp=-14, flowOut=-12, dash=-16.5, whooshBig=-14, launch=-18, land=-18, slip=-14.5, snatch=-15, pure=-14,
+LEVEL5 = dict(bucket=-11.8, rimBoom=-9, slam=-7.6, impact=-8.8, drop=-9.6, swat=-12, hype=-14.5, stamp=-14, taskFull=-17.5, go=-14.5, buy=-14.5, cardIn=-21, chestLand=-13.5, chestRock=-19, chestCoins=-11.8, chestItem=-10.8, reveal=-9.3, levelup=-11.8, flowIn=-9.4, flowUp=-14, flowOut=-12, dash=-16.5, whooshBig=-14, launch=-18, land=-18, slip=-14.5, snatch=-15, pure=-14,
     mvCross=-19, mvLegs=-20, mvBehind=-19, mvSpin=-18.5, mvStep=-18.5, mvHesi=-20.5, sFire=-12.5, sIce=-13, sVolt=-13, sShade=-13.5, sStone=-12, sWind=-14, sPetal=-15, sChain=-13.5, sBlade=-13.5, sGlass=-13.5, sClock=-13.5, sBeast=-12.5, sVoid=-12.5, sPop=-12.5)

@@ -163,7 +163,7 @@ def louden(x, lv):
         if d < .3 or g > 2.6: break
         g *= db(d * .9)
     return y
-PHONE_GAP = dict(don=8, drop=6, heartbeat=13, bounce=6, fall=7, board=6, block=5, roar=4.5, slam=3.8, impact=4, reveal=4, levelup=2.5, swat=4)
+PHONE_GAP = dict(bucket=3.5, rimBoom=2.2, don=8, drop=6, heartbeat=13, bounce=6, fall=7, board=6, block=5, roar=4.5, slam=2, impact=4, reveal=4, levelup=2.5, swat=4)
 def presence(x, lv, gap):  # distortion harmonics so that sub heavy hits still read on a phone speaker
     want = lv - gap; have = klevel(hp(x, 350, 4))
     if have >= want: return x
