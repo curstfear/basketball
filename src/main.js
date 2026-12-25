@@ -23,7 +23,7 @@ async function showHero(id, dir = 1, locked = false) {
 }
 function toMenu() { Edit.stop(); endMatch(); paused = false; S.mode = 'menu'; S.cam = null; hoop.visible = false; ball.visible = true; ball.setGlow(null, 0); skinBall(); fx.barsTo = 0; fx.linesHold = 0; stage = 'menu'; if (menu) menu.id = null; showHero(prog.hero, 1); ui.screen('menu'); A.music('menu', { fade: .6 }); }
 function skinBall() { ball.skin?.(prog.cos().ball); }
-let stage = 'menu'; const mc = V(1.35, 1, 4.2), ml = V(1.15, .98, 0), STG = { menu: [[1.35, 1.0, 4.2], [1.15, .98, 0], 36], fighter: [[-.95, 1.05, 4.0], [-1.0, .98, 0], 35], reveal: [[.0, .75, 3.5], [0, 1.08, 0], 40], none: [[1.35, 1.0, 4.6], [1.6, .98, 0], 36] };
+let stage = 'menu'; const mc = V(1.35, 1, 4.2), ml = V(1.15, .98, 0), STG = { menu: [[1.35, 1.0, 4.2], [1.15, .98, 0], 36], fighter: [[.98, 1.0, 4.3], [.95, .94, 0], 35], reveal: [[.0, .75, 3.5], [0, 1.08, 0], 40], none: [[1.35, 1.0, 4.6], [1.6, .98, 0], 36] };
 const MOVES3 = { ren: ['menuA', 'flexUp', 'point'], yuki: ['menuA', 'cross', 'skyHold'], kai: ['menuA', 'crouchPow', 'point'], kage: ['menuA', 'cross', 'palmFwd'], ryuga: ['menuA', 'cross', 'roar'] };
 const buf = PO.idle.slice(), tv = V();
 function menuStep(dt) {
@@ -51,7 +51,7 @@ async function saveEdit() {
 const cb = {
   hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n) { A.sfx(n); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, mute(b) { A.setMuted(b); },
   pause() { if (S.mode === 'play' || S.mode === 'cine') { paused = true; ui.screen('pause'); A.lowpass(380, .1); } }, resume() { paused = false; ui.screen(S.mode === 'cine' ? 'cine' : 'match'); A.lowpass(20000, .1); }, quit() { A.lowpass(20000, .1); toMenu(); },
-  rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else if (S.mode === 'cine') Cine.tap(); },
+  rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else game.skip(); }, touch() { if (M?.after) game.skip(); },
 };
 
 // ---------------------------------------------------------------- frame loop

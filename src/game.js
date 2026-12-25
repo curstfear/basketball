@@ -15,6 +15,8 @@ import { think, auto, assignMarks, newBrain } from './ai.js';
 import { marks, contact } from './marks.js';
 import { prog } from './prog.js';
 import { byId } from './roster.js';
+import { skill, wants } from './skills.js';
+import { SKILLS } from './skilldata.js';
 
 const HOOP = V(0, RIM.y, 0), G = 12.5, tv = V(), tw = V(), tx = V();
 export const B = { st: 'held', v: V(), who: null, make: false, t: 0, hit: false, through: false, pts: 2, to: null, tx: 0, tz: 0, T: 1 };
@@ -27,12 +29,12 @@ function kits(cfg) { // two team uniforms that cannot be mixed up
 }
 const MATE_BOOST = { shot: .5, dunk: .5, spd: .6, def: .5 };
 export function startMatch(cfg) {
-  endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const spec = byId(id), dup = (team ? cfg.me : cfg.opp).includes(id) && team === 1; const p = new Player(spec, dup && n === 1, { kit: K[team], lod: n > 2 ? 1 : 0 }); p.team = team; p.idx = i; p.slot = i; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; p.kitCol = (K[team] || spec).c1; p.tune(); p.ai = newBrain(); return p; };
+  endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const spec = byId(id), dup = (team ? cfg.me : cfg.opp).includes(id) && team === 1; const p = new Player(spec, dup && n === 1, { kit: K[team], lod: n > 2 ? 1 : 0 }); p.team = team; p.idx = i; p.slot = i; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; p.kitCol = (K[team] || spec).c1; p.tune(); if (team) p.spd += (cfg.diff ?? .3) * .32; p.skT = p.skM = team ? rand(4, 9) : id === cfg.me[0] ? 2 : rand(6, 12); p.ai = newBrain(); return p; };
   const T = [cfg.me.slice(0, n).map((id, i) => mk(id, 0, i)), cfg.opp.slice(0, n).map((id, i) => mk(id, 1, i))]; T[0].forEach(p => { p.mates = T[0].filter(q => q !== p); p.opps = T[1]; }); T[1].forEach(p => { p.mates = T[1].filter(q => q !== p); p.opps = T[0]; });
-  M = { cfg, size: n, teams: T, all: [...T[0], ...T[1]], hero: T[0][0], rival: T[1][0], holder: null, side: 0, flip: 0, diff: clamp(cfg.diff ?? .3), target: cfg.target || 11, score: [0, 0], zone: [0, 0], clock: 20, live: false, wait: 0, over: false, t: 0, seq: [], poss: 0, hints: new Set(), lastDunk: '', press: null, aim: null, style: 0, mult: 1, styleT: 0, styleSum: 0, blk: null, later };
+  M = { cfg, size: n, teams: T, all: [...T[0], ...T[1]], hero: T[0][0], rival: T[1][0], holder: null, side: 0, flip: 0, diff: clamp(cfg.diff ?? .3), target: cfg.mode === 'time' ? 1e9 : cfg.target || 11, rd: cfg.mode === 'time' ? { n: 1, of: 3, len: cfg.len || 60, t: cfg.len || 60, wins: [0, 0], gold: false } : null, score: [0, 0], zone: [0, 0], clock: 20, live: false, wait: 0, over: false, t: 0, seq: [], poss: 0, hints: new Set(), dunks: [], press: null, aim: null, style: 0, mult: 1, styleT: 0, styleSum: 0, blk: null, later };
   M.all.forEach((p, i) => { p.n = i; p.foe = p.opps[Math.min(p.idx, n - 1)]; p.mark = p.foe; Object.defineProperty(p, 'zone', { configurable: true, get: () => M ? M.zone[p.team] : 0, set: v => { if (M) M.zone[p.team] = v; } }); }); S.hero = M.hero; S.rival = M.rival; M.lead = [T[0][0], T[1][0]];
   btrail ||= new Trail({ color: '#ffffff', color2: '#ffffff', width: .16, n: 26, add: false }); eyeT ||= [new Trail({ color: '#fff', color2: '#fff', width: .035, n: 22, add: true }), new Trail({ color: '#fff', color2: '#fff', width: .035, n: 22, add: true })];
-  ui.hud.size?.(n); ui.hud.fighters(T[0].map(p => p.spec), T[1].map(p => p.spec), M.target); ui.hud.score(0, 0); ui.hud.zone(0, 0); Rec.reset(); ball.visible = true; hoop.reset(); S.mode = 'play'; intro();
+  ui.hud.size?.(n); ui.hud.fighters(T[0].map(p => p.spec), T[1].map(p => p.spec), M.rd ? 0 : M.target); hudRound(); ui.hud.score(0, 0); ui.hud.zone(0, 0); Rec.reset(); ball.visible = true; hoop.reset(); S.mode = 'play'; intro();
 }
 export function endMatch() { if (!M) return; Cine.stop(); M.all.forEach(p => p.ch.dispose()); M = null; S.hero = S.rival = null; S.cam = null; clearFx(); setVoid(null); clearTime(); marks.hide(); contact([]); ui.hud.target?.(null); ui.hud.marks?.([]); btrail?.clear(); eyeT?.forEach(t => t.clear()); ball.setGlow(null, 0); }
 // who faces whom right now: the ball first, then the man you guard
@@ -42,23 +44,23 @@ export function control(p) { if (!p || M.hero === p) return; const o = M.hero; i
 const later = (d, f) => M.seq.push({ d, f });
 
 function intro() {
-  const { hero: h, rival: r } = M; court.flip?.(0); M.side = 0; const place = (T, z, s, yaw) => T.forEach((p, i) => p.place(i ? (i % 2 ? 1 : -1) * (1.3 + (i >> 1) * 1.2) : 0, z + s * (i ? .7 + (i >> 1) * .35 : 0), yaw)); place(M.teams[0], 11.2, 1, Math.PI); place(M.teams[1], 8.8, -1, 0); give(h); M.live = false; M.all.forEach(p => p.act(p === h ? PO.point : p === r ? (r.spec.id === 'ryuga' ? PO.cross : PO.roar) : pick([PO.cross, PO.idle, PO.ready]))); r.ch.face(1); if (M.size > 2) { h.ch.setLod?.(0); r.ch.setLod?.(0); } marks.hide();
+  const { hero: h, rival: r } = M; court.flip?.(0); M.side = 0; const place = (T, z, s, yaw) => T.forEach((p, i) => p.place(i ? (i % 2 ? 1 : -1) * (1.3 + (i >> 1) * 1.2) : 0, z + s * (i ? .7 + (i >> 1) * .35 : 0), yaw)); place(M.teams[0], 11.2, 1, Math.PI); place(M.teams[1], 8.8, -1, 0); give(h); M.live = false; M.intro = true; M.all.forEach(p => p.act(p === h ? PO.point : p === r ? (r.spec.id === 'ryuga' ? PO.cross : PO.roar) : pick([PO.cross, PO.idle, PO.ready]))); r.ch.face(1); if (M.size > 2) { h.ch.setLod?.(0); r.ch.setLod?.(0); } marks.hide();
   A.sfx('whistle', { v: .5, delay: 1.9 }); const w = M.size > 1 ? .9 : 0, n = M.size;
   shot(t => { if (t < .95) { r.ch.headPos(tv); camSet(tw.set(tv.x + .55 - t * .22, tv.y - .28, tv.z + (1.55 + w) * fit()), tx.set(tv.x, tv.y - .12, tv.z), 40, -.07); } else { h.ch.headPos(tv); const k = t - .95; camSet(tw.set(tv.x - .75 + k * .3, tv.y - .2, tv.z - (1.6 + w) * fit()), tx.set(tv.x, tv.y - .14, tv.z), 40, .07); } }, 1.95);
   const nm = p => word(p.spec.name, { font: 'dela', size: .62, x: 0, y: -.52, rot: -.09, col: '#fff', stroke: p.spec.c1, dur: .85, anim: 'slam' }); nm(r); A.sfx('impact', { v: .7 }); kick(.4, .02); later(.95, () => { flash('#fff', .8); kick(.4, .02); A.sfx('don'); nm(h); });
-  later(1.95, () => { M.all.forEach(p => { p.cine = null; }); if (n > 2) { h.ch.setLod?.(1); r.ch.setLod?.(1); } r.ch.face(0); S.cam = null; flash('#fff', .5); word('ДО ' + M.target, { font: 'dela', size: .5, y: .1, col: '#fff', stroke: '#14110f', dur: .7, anim: 'slam' }); A.sfx('drop', { v: .7 }); setup(h, true); });
+  later(1.95, () => { M.intro = false; M.all.forEach(p => { p.cine = null; }); if (n > 2) { h.ch.setLod?.(1); r.ch.setLod?.(1); } r.ch.face(0); S.cam = null; flash('#fff', .5); word(M.rd ? 'РАУНД 1' : 'ДО ' + M.target, { font: 'dela', size: .5, y: .1, col: '#fff', stroke: '#14110f', dur: .7, anim: 'slam' }); A.sfx('drop', { v: .7 }); setup(h, true); });
 }
 export function give(p) { B.st = 'held'; B.who = p; B.to = null; for (const q of M.all) q.has = q === p; M.holder = p; B.hit = B.through = B.make = B.dead = false; S.loose = false; p.hand = -1; p.ai.plan = null; p.ai.hold = 0; p.ai.cutting = 0; if (p.team === 0) control(p); focus(); }
 // The attacked hoop is always the origin, so a change of possession turns the whole world by 180 degrees around midcourt. Camera turns with it: on screen nothing jumps.
 function flipWorld() {
   M.flip ^= 1; const L = COURT.L, m = v => { v.x = -v.x; v.z = L - v.z; }, n = v => { v.x = -v.x; v.z = -v.z; };
   for (const p of M.all) { m(p.pos); n(p.v); p.ch.yaw += Math.PI; p.y0 += Math.PI; p.fx = -(p.fx || 0); p.fz = -(p.fz || 0); if (p.ch.sway) { n(p.ch.sway); n(p.ch.swv); } p.ch.last.copy(p.pos); p.ch.clearGhosts(); }
-  m(ball.pos); n(B.v); m(cp); m(cl); m(camBase.pos); m(camBase.look); btrail.clear(); eyeT.forEach(t => t.clear()); S.cam = null; court.flip?.(M.flip); M.side ^= 1; if (B.st === 'pass') { B.tx = -B.tx; B.tz = L - B.tz; }
+  m(ball.pos); n(B.v); if (B.from) m(B.from); for (const p of M.all) if (p.decoy) m(p.decoy); m(cp); m(cl); m(camBase.pos); m(camBase.look); btrail.clear(); eyeT.forEach(t => t.clear()); S.cam = null; court.flip?.(M.flip); M.side ^= 1; if (B.st === 'pass') { B.tx = -B.tx; B.tz = L - B.tz; }
 }
 export const side = () => (M && M.side === 1 ? -1 : 1); // which sideline the camera is on
 const START = [[0, 14.6], [-4.2, 12.6], [4.2, 12.6], [-2.6, 9.4], [2.6, 9.4]];
 export function setup(att, first) {
-  const T = M.teams[att.team], D = M.teams[1 - att.team]; if (M.side !== att.team) flipWorld(); clearTime(); S.cam = null; Rec.cut(); M.blk = M.aim = null; const ord = [att, ...att.mates]; ord.forEach((p, i) => { p.slot = i; const q = START[i]; p.place(i ? q[0] : rand(-1.2, 1.2), q[1], Math.PI); }); D.forEach((p, i) => { p.slot = i; const q = START[i], z = i ? Math.max(1.5, q[1] - 4.6) : 9.6; p.place(i ? q[0] * .85 : 0, z, 0); }); S.camJump = true; M.all.forEach(p => { p.ch.clearGhosts(); p.ch.sil(0); p.ch.face(0); p.ch.visible = true; p.ch.auraTo = 0; p.cine = null; p.ai = Object.assign(p.ai, newBrain(), { t: rand(.4, .8), pz: 14 }); if (M.size > 2) p.ch.setLod?.(1); }); hoop.reset(); give(att); btrail.clear(); ball.setGlow(null, 0);
+  const T = M.teams[att.team], D = M.teams[1 - att.team]; if (M.side !== att.team) flipWorld(); clearTime(); S.cam = null; Rec.cut(); M.blk = M.aim = null; M.after = false; for (const p of M.all) p.calm(); const ord = [att, ...att.mates]; ord.forEach((p, i) => { p.slot = i; const q = START[i]; p.place(i ? q[0] : rand(-1.2, 1.2), q[1], Math.PI); }); D.forEach((p, i) => { p.slot = i; const q = START[i], z = i ? Math.max(1.5, q[1] - 4.6) : 9.6; p.place(i ? q[0] * .85 : 0, z, 0); }); S.camJump = true; M.all.forEach(p => { p.ch.clearGhosts(); p.ch.sil(0); p.ch.face(0); p.ch.visible = true; p.ch.auraTo = 0; p.cine = null; p.ai = Object.assign(p.ai, newBrain(), { t: rand(.4, .8), pz: 14 }); if (M.size > 2) p.ch.setLod?.(1); }); hoop.reset(); give(att); btrail.clear(); ball.setGlow(null, 0);
   if (att.team === 1) control(nearest(att, M.teams[0])); assignMarks(1 - att.team); if (att.team === 1 && M.hero.mark !== att) { const o = att.mark, m = M.hero.mark; M.hero.mark = att; att.mark = M.hero; o.mark = m; if (m) m.mark = o; } focus();
   M.clock = M.size > 2 ? 24 : 20; M.live = false; M.wait = first ? .75 : .45; ui.hud.mode(att.team === 0 ? 'off' : 'def'); M.press = null; ui.hud.ring(null); ui.hud.warn(null); ui.hud.target?.(null); S.mode = 'play'; ui.screen('match');
   if (att.team === 0) { tip('move', 'Стик до упора: спринт. «Дрибл» со свайпом: финты'); if (M.size > 1) tip('pass', '«Пас» отдаёт туда, куда смотрит стик'); } else tip('def', 'Когда он бросает, бей пальцем точно в точку на мяче');
@@ -68,9 +70,9 @@ function wipe(cb) { flash('#ffffff', 1); fx.tear = .12; A.sfx('whoosh', { v: .5 
 
 // ---------------------------------------------------------------- input
 export function press(n) {
-  const h = M?.hero; if (!h || M.over) return; if (S.mode === 'cine') { Cine.tap(); return; } if (S.mode !== 'play' || !M.live) return;
+  const h = M?.hero; if (!h || M.over) return; if (S.mode === 'cine') { skip(); return; } if (S.mode !== 'play' || !M.live) return;
   if (n === 'ult') { if (h.zone >= 1 && !h.busy() && h.has) startUlt(h); else if (h.zone >= 1 && !h.has && M.holder?.team === 1 && h.state !== 'fall') ultSteal(h); return; }
-  if (n === 'dash') return dash(h);
+  if (n === 'dash') return dash(h); if (n === 'skill') { if (!skill(h)) A.sfx('tick', { v: .4 }); return; }
   if (n === 'pass') { if (h.has) return passTo(h); if (M.side === 0 && M.holder?.team === 0) return; return cycle(); }
   if (h.has) { if (n === 'main' && (!h.busy() || h.state === 'feint' || h.state === 'dash')) { if (h.busy()) { h.boost = 0; h.set('move', .05); } shoot(h); M.press = 'main'; } else if (n === 'alt') flick(0, 0); }
   else if (n === 'main') block(h); else if (n === 'alt') steal(h);
@@ -87,21 +89,22 @@ export function flick(dx, dy) {
 export function release(n) { if (!M || n !== 'main') return; const h = M.hero; if (M.press === 'main') { M.press = null; letGo(h); } }
 
 // ---------------------------------------------------------------- offence
-export const inDunk = p => { const d = Math.hypot(p.pos.x, p.pos.z), far = 3.3 + p.sk.dunk * 1.5 + (p.runK > .5 ? .9 : 0); const toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1); return d < 2 || (d < far && toward > 1.2); };
+export const inDunk = p => { const d = Math.hypot(p.pos.x, p.pos.z), far = 3.3 + p.sk.dunk * 1.5 + (p.runK > .5 ? .9 : 0); const toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1); return d < 1.7 || (d < far && toward > 1.2); };
+const SIGN = { ren: 'eastbay360', yuki: 'cradle', kai: 'spin360', kage: 'reverse', ryuga: 'scorpion', mika: 'doubleclutch', bruno: 'elbow', amara: 'cradle', jin: 'windmill', goro: 'hammer2' };
 export function shoot(p, q) {
-  if (inDunk(p)) return dunk(p, q); const d = Math.hypot(p.pos.x, p.pos.z), toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1), lat = Math.hypot(p.v.x, p.v.z);
+  const soft = p !== M.hero && !S.auto && Math.random() < (p.sk.dunk < .6 ? .5 : .16); if (inDunk(p) && !soft) return dunk(p, q); const d = Math.hypot(p.pos.x, p.pos.z), toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1), lat = Math.hypot(p.v.x, p.v.z);
   let k = 'shoot'; if (toward < -1.4) k = Math.random() < .5 ? 'fade' : 'flamingo'; else if (lat > 3) k = 'formless'; else if (d > COURT.arc) k = p.spec.id === 'yuki' || Math.random() < .3 ? 'cannon' : 'shoot'; else if (Math.random() < .25) k = 'flamingo';
-  if (p.sep > 0 && d > 3) k = 'fade'; p.clip = PO.C[k]; p.kindS = k; p.contested = 0; p.rel = false; p.want = null; p.q = q; p.set('shoot', .06); p.d0 = d; p.pts = d > COURT.arc ? 3 : 2; A.sfx('squeak', { v: .4 }); A.sfx('charge', { v: .35 });
+  if (p.sep > 0 && d > 3) k = 'fade'; if (d < 3 && (lat > 1.6 || soft)) k = 'layupR'; else if (d < 4.4 && toward > 1.4) k = 'floater'; p.drive = k === 'layupR' ? 3.4 : k === 'floater' ? 1.6 : 0; p.clip = PO.C[k]; p.kindS = k; p.contested = 0; p.rel = false; p.want = null; p.q = q; p.set('shoot', .06); p.d0 = d; p.pts = d > COURT.arc ? 3 : 2; A.sfx('squeak', { v: .4 }); A.sfx('charge', { v: .35 });
   if (p === M.hero) tip('ring', 'Отпусти, когда кольцо сожмётся');
   else if (p.team === 1) openAim(p);
 }
-function letGo(p) { if (p.state === 'shoot' && !p.rel && p.want === null) p.want = p.st; else if (p.state === 'dunk' && !p.dk.rel) { p.dk.rel = true; const e = Math.abs(p.dk.u - .57); p.dk.q = e < lerp(.046, .028, M.diff) + p.sk.dunk * .014 ? 2 : e < .12 ? 1 : 0; if (p.dk.q === 2) perfectFx(p); } }
+function letGo(p) { if (p.state === 'shoot' && !p.rel && p.want === null) p.want = p.st; else if (p.state === 'dunk' && !p.dk.rel) { p.dk.rel = true; const e = Math.abs(p.dk.u - .57); p.dk.q = e < lerp(.05, .026, M.diff) + p.sk.dunk * .014 ? 2 : e < .12 ? 1 : 0; if (p.dk.q === 2) perfectFx(p); } }
 function perfectFx(p) { A.sfx('perfect', { v: 1 }); p.ch.auraK = 1.3; p.ch.headPos(tv); burst('glint', p.ch.palm(-1, tw), { n: 5, col: '#fff', size: .9, life: .4, spd: .2 }); kick(.25, .02, 0, .5); }
 function dunk(p, q) {
-  const far = Math.hypot(p.pos.x, p.pos.z), run = Math.hypot(p.v.x, p.v.z), a0 = Math.atan2(p.pos.x, Math.max(.35, p.pos.z)), a = clamp(a0, -1.25, 1.25), D = .47; let list = far > 3.4 ? ['spin360', 'flip', 'legs', 'windmill'] : far > 2.2 ? ['windmill', 'spin360', 'tomahawk', 'hammer2'] : ['tomahawk', 'hammer2']; list = list.filter(x => x !== M.lastDunk); const name = pick(list); M.lastDunk = name;
-  p.dk = { u: 0, dur: 1.02, name, clip: PO.C[name], x0: p.pos.x, z0: p.pos.z, x1: Math.sin(a) * D, z1: Math.cos(a) * D, d: far, peak: 1.35 + p.sk.dunk * .28, rel: false, q: q ?? -1, slam: false, cut: 0 }; p.set('dunk', .05); p.pts = 2; p.d0 = far; A.sfx('whooshBig', { v: .7 }); A.sfx('squeak', { v: .6 }); burst('dust', p.pos, { n: 10, spd: 3, size: .4 }); ring(tv.set(p.pos.x, .03, p.pos.z), { col: '#fff', r: 1.4, life: .35, axis: 'y', width: .12 }); kick(.25, .01, .06, .7);
+  const far = Math.hypot(p.pos.x, p.pos.z), run = Math.hypot(p.v.x, p.v.z), a0 = Math.atan2(p.pos.x, Math.max(.35, p.pos.z)), a = clamp(a0, -1.25, 1.25), D = .47; const cap = .3 + p.sk.dunk * .72 + (p.runK > .5 ? .1 : 0), sg = SIGN[p.spec.id]; let list = PO.DUNKS.filter(k => far >= k.min && far <= k.max && k.power <= cap && !M.dunks.includes(k.name)); if (!list.length) list = PO.DUNKS.slice(0, 2); if (list.length > 3) list = list.filter(k => k.power >= .3); const df = list.find(k => k.name === sg && Math.random() < .4) || pick(list), name = df.name; M.dunks.push(name); if (M.dunks.length > 3) M.dunks.shift(); const fancy = (M.calm = (M.calm || 0) + 1) > 1 && Math.random() < (p.team === 0 ? .22 + df.power * .25 : .14); if (fancy) M.calm = 0;
+  p.dk = { df, fancy, u: 0, dur: 1.02, name, clip: PO.C[name], x0: p.pos.x, z0: p.pos.z, x1: Math.sin(a) * D, z1: Math.cos(a) * D, d: far, peak: 1.35 + p.sk.dunk * .28, rel: false, q: q ?? -1, slam: false, cut: 0 }; p.set('dunk', .05); p.pts = 2; p.d0 = far; A.sfx('whooshBig', { v: .7 }); A.sfx('squeak', { v: .6 }); burst('dust', p.pos, { n: 10, spd: 3, size: .4 }); ring(tv.set(p.pos.x, .03, p.pos.z), { col: '#fff', r: 1.4, life: .35, axis: 'y', width: .12 }); kick(.25, .01, .06, .7);
   if (p === M.hero) { tip('dunk', 'Отпусти в кольце — будет постер'); } else if (p.team === 1) openAim(p);
-  if (M.size < 3 || p === M.hero || Math.random() < .5) dunkCam(p);
+  if (fancy || p === M.hero && Math.random() < .3) dunkCam(p);
 }
 // low, side, from-behind-the-glass and overhead angles
 function dunkCam(p) {
@@ -113,22 +116,22 @@ function dunkCam(p) {
     else if (v === 2) camSet(tw.set(sd * 1.55, 3.5 + t * .25, -1.0), tx, 66, sd * .12);
     else camSet(tw.set(c.x + sd * 1.3 * f, c.y + 1.9, c.z + 1.7 * f), tx, 56, sd * .14); }, 4);
 }
-const NAMES = { cross: 'КРОССОВЕР', legs: 'МЕЖДУ НОГ', behind: 'ЗА СПИНОЙ', spin: 'РАЗВОРОТ', step: 'СТЕПБЭК', hesi: 'ХЕЗИ' };
+const NAMES = { snatch: 'СНЭТЧ', doublecross: 'ДВОЙНОЙ КРОСС', shamgod: 'ШЕМГОД', cross: 'КРОССОВЕР', legs: 'МЕЖДУ НОГ', behind: 'ЗА СПИНОЙ', spin: 'РАЗВОРОТ', step: 'СТЕПБЭК', hesi: 'ХЕЗИ' };
 export function feint(p, kind, x, z) {
   if (p.cdF > 0 || !p.has || (p.state !== 'move' && !(p.state === 'feint' && p.st > MOVES[p.kind].d * .7))) return; const f = p.foe, d = Math.hypot(p.pos.x, p.pos.z) || 1, ax = -p.pos.x / d, az = -p.pos.z / d;
   if (x === undefined) { x = p.mx; z = p.mz; if (Math.hypot(x, z) < .3) { const q = p.hand < 0 ? 1 : -1; x = -az * q + ax * .3; z = ax * q + az * .3; } } const l = Math.hypot(x, z) || 1; x /= l; z /= l; kind ||= pick(['cross', 'behind', 'spin', 'cross', 'step']); if (kind === 'step' && x * ax + z * az > -.3) { x = -ax; z = -az; } p.fx = x; p.fz = z;
   const rhythm = p.lastF !== undefined && M.t - p.lastF > .3 && M.t - p.lastF < .72, same = p.lastKind === kind && p.comboT > 0; p.lastF = M.t; p.combo = p.comboT > 0 ? p.combo + (same ? .4 : rhythm ? 1.25 : 1) : 1; p.comboT = 1.25; p.cdF = MOVES[kind].d * .75; p.lastKind = kind;
-  p.kind = kind; p.from0 = p.hand; p.fs = x * az - z * ax > 0 ? 1 : -1; p.y0 = p.ch.yaw; p.set('feint', .05); if (kind !== 'hesi' && kind !== 'step') p.hand *= -1; if (kind === 'step') p.sep = 1.1; A.sfx('whoosh', { v: .7 }); A.sfx('squeak', { v: .55 }); A.sfx('dash', { v: .35 }); if (kind !== 'legs') for (let i = 0; i < 4; i++) M.seq.push({ d: i * .055, f: () => p.ch.ghost(.32, .7) }); kick(.12, .012, 0, .25); burst('dust', p.pos, { n: 5, spd: 2, size: .25 });
-  if (p === M.hero) { const n = Math.floor(p.combo); ui.hud.toast(NAMES[kind] + (n > 1 ? ' x' + n : ''), { col: rhythm ? p.spec.c2 : '#ffffff', dur: 700 }); if (rhythm) gain(p, .025); style(kind === p.prevKind ? 20 : 45 * (rhythm ? 1.6 : 1)); p.prevKind = kind; }
+  const mv = kind === 'cross' && p.combo >= 2 && Math.random() < .5 ? 'doublecross' : kind === 'behind' && p.combo >= 2 && Math.random() < .55 ? 'shamgod' : kind === 'step' && Math.random() < .4 ? 'snatch' : kind; p.kind = mv; p.cdF = MOVES[mv].d * .75; p.from0 = p.hand; p.fs = x * az - z * ax > 0 ? 1 : -1; p.y0 = p.ch.yaw; p.set('feint', .05); if (mv !== 'hesi' && mv !== 'step' && mv !== 'doublecross') p.hand *= -1; if (kind === 'step') p.sep = 1.1; A.sfx('whoosh', { v: .7 }); A.sfx('squeak', { v: .55 }); A.sfx('dash', { v: .35 }); if (kind !== 'legs') for (let i = 0; i < 4; i++) M.seq.push({ d: i * .055, f: () => p.ch.ghost(.32, .7) }); kick(.12, .012, 0, .25); burst('dust', p.pos, { n: 5, spd: 2, size: .25 });
+  if (p === M.hero) { const n = Math.floor(p.combo); ui.hud.toast(NAMES[mv] + (n > 1 ? ' x' + n : ''), { col: rhythm ? p.spec.c2 : '#ffffff', dur: 700 }); if (rhythm) gain(p, .025); style(kind === p.prevKind ? 20 : 45 * (rhythm ? 1.6 : 1)); p.prevKind = kind; }
   const D = d2(p.pos, f.pos); if (D < 2.6 && f.state !== 'fall') {
-    if (f.state === 'steal') f.cdS = Math.max(f.cdS, 1.1); const punished = f.state === 'wind' || (f.state === 'steal' && f.st < .3) || f.state === 'block', odds = [0, .07, .26, .46, .62][Math.min(4, Math.floor(p.combo))] * (kind === 'step' || kind === 'hesi' ? 1.2 : 1) * (f.team === 1 ? 1.15 - M.diff * .5 : .28);
+    if (f.state === 'steal') f.cdS = Math.max(f.cdS, 1.1); const punished = f.state === 'wind' || (f.state === 'steal' && f.st < .3) || f.state === 'block', odds = [0, .07, .26, .46, .62][Math.min(4, Math.floor(p.combo))] * (kind === 'step' || kind === 'hesi' ? 1.2 : 1) * (f.team === 1 ? 1 - M.diff * .5 : lerp(.12, .34, M.diff));
     if (punished || Math.random() < odds) ankles(p, f, punished); else { f.lag = f.team === 1 ? lerp(.42, .2, M.diff) : 0; gain(p, .07); }
   }
 }
-function ankles(p, f, clean) {
+export function ankles(p, f, clean, quiet) {
   f.set('fall', .06); f.v.set(-p.fx * 2.4, 0, -p.fz * 1.2 - .4); p.stat.ankle++; gain(p, .3); p.ch.auraK = 1; const mine = p.team === 0; ui.hud.warn(null); f.ch.face(3); later(1.4, () => f.ch.face(0));
-  A.sfx('fall'); A.sfx('impact', { v: .85 }); inkHit(p.spec.c2); hitstop(.07); slow(.22, mine ? .85 : .45); kick(.7, .035, .1, .9); sfxText('ズザァ', { col: p.spec.c2, side: p.fx > 0 ? -1 : 1 }); word(mine ? 'ЩИКОЛОТКИ' : 'ПОЙМАЛ', { font: 'dela', size: .9, y: .34, rot: -.06, col: '#fff', stroke: p.spec.c1, dur: .8, anim: 'slam' }); Rec.mark('ankle', p, 3, .1);
-  if (mine) shot(t => { const c = f.ch.chestPos(tv), s = p.pos.x > f.pos.x ? -1 : 1; camSet(tw.set(c.x + s * 2.3 * fit(), .55, c.z + 1.9 * fit() - t * .5), tx.set(lerp(c.x, p.pos.x, .35), .95, lerp(c.z, p.pos.z, .35)), 52, s * .09); }, .8);
+  A.sfx('fall'); A.sfx('impact', { v: .85 }); inkHit(p.spec.c2); hitstop(.07); slow(.22, mine ? .85 : .45); kick(.7, .035, .1, .9); sfxText('ズザァ', { col: p.spec.c2, side: p.fx > 0 ? -1 : 1 }); if (!quiet) word(mine ? 'ЩИКОЛОТКИ' : 'ПОЙМАЛ', { font: 'dela', size: .9, y: .34, rot: -.06, col: '#fff', stroke: p.spec.c1, dur: .8, anim: 'slam' }); Rec.mark('ankle', p, 3, .1);
+  if (mine && !quiet && Math.random() < .5) shot(t => { const c = f.ch.chestPos(tv), s = p.pos.x > f.pos.x ? -1 : 1; camSet(tw.set(c.x + s * 2.3 * fit(), .55, c.z + 1.9 * fit() - t * .5), tx.set(lerp(c.x, p.pos.x, .35), .95, lerp(c.z, p.pos.z, .35)), 52, s * .09); }, .8);
 }
 
 // ---------------------------------------------------------------- defence
@@ -138,6 +141,7 @@ export function block(p, far) {
 // ---- precise targets: the finger has to land on the point while the ring closes
 const REACH = 3.7;
 function openAim(p) { // an opponent goes up: offer the point if the hero can get there
+  if (p.focus > 0) return;
   let h = M.hero, D = d2(h.pos, p.pos), by = h; if (D >= REACH || h.state === 'fall') { const m = nearest(p, M.teams[0]), dm = d2(m.pos, p.pos); if (m !== h && dm < 2.6 && m.state === 'move') { by = m; D = dm; } } h = by; if (S.auto) { if (D < REACH && !h.busy()) M.aim = { kind: 'block', by, who: p, D, auto: rand(-.3, .3) }; return; }
   if (D < REACH && h.state !== 'fall') { M.aim = { kind: 'block', by, who: p, D }; slow(p.state === 'dunk' ? .62 : lerp(.5, .66, M.diff), .5, false); A.sfx('targetOn', { v: .7 }); tip('block', 'Бей точно в точку, когда кольцо сойдётся'); } else if (D < 7) tip('close', 'Далеко. Сокращай дистанцию «Рывком»');
 }
@@ -164,7 +168,7 @@ export function dash(p) {
 }
 export function steal(p) {
   const f = M.holder; if (p.cdS > 0 || p.busy()) return; if (!f || f.team === p.team) { p.cdS = .5; p.set('steal', .04); p.fx = Math.sin(p.ch.yaw); p.fz = Math.cos(p.ch.yaw); return; } dir2(p.pos, f.pos, tv); p.fx = tv.x; p.fz = tv.z; p.cdS = .95; p.set('steal', .04); A.sfx('whoosh', { v: .5, rate: 1.2 });
-  later(.12, () => { if (!f.has || d2(p.pos, f.pos) > 1.75 || (f.state !== 'move' && f.state !== 'pump')) { if (f.state === 'feint' && d2(p.pos, f.pos) < 2.2 && p.team === 0 && Math.random() < .35 + M.diff * .4) ankles(f, p, true); return; } const ch = p === M.hero ? (f.exposed > 0 ? 1 : .6 + p.sk.def * .15 - M.diff * .25) : p.team === 0 ? .35 : lerp(.35, .8, M.diff); if (Math.random() < ch) stolen(p, f); else p.lag = .5; });
+  later(.12, () => { if (f.safe > 0 && d2(p.pos, f.pos) < 2) { p.lag = .5; return; } if (!f.has || d2(p.pos, f.pos) > 1.75 || (f.state !== 'move' && f.state !== 'pump')) { if (f.state === 'feint' && d2(p.pos, f.pos) < 2.2 && p.team === 0 && Math.random() < .35 + M.diff * .4) ankles(f, p, true); return; } const ch = p === M.hero ? (f.exposed > 0 ? .9 : .5 + p.sk.def * .15 - M.diff * .28) : p.team === 0 ? .35 : lerp(.35, .8, M.diff); if (Math.random() < ch) stolen(p, f); else p.lag = .5; });
 }
 export function stolen(p, f) { p.stat.steal++; gain(p, .26); give(p); f.lag = .8; f.set('move', .1); A.sfx('steal'); A.sfx('impact', { v: .5 }); turnover(p); inkHit(p.spec.c2); hitstop(.06); slow(.4, .3); kick(.5, .025, .06, .6); word('ОТБОР', { font: 'dela', size: .7, y: .32, rot: .06, col: '#fff', stroke: p.spec.c1, dur: .65, anim: 'slam' }); sfxText('バシッ', { col: p.spec.c2, side: 1 }); burst('spark', ball.pos, { n: 18, col: p.spec.c2, spd: 7, life: .35 }); Rec.mark('steal', p, 2, 0); }
 function turnover(p) { if (M.side !== p.team) { flipWorld(); assignMarks(1 - p.team); } M.clock = M.size > 2 ? 24 : 20; M.poss++; M.aim = M.blk = null; if (p.team === 1) { if (M.hero.state === 'fall') control(nearest(p, M.teams[0])); } focus(); ui.hud.mode(p.team === 0 ? 'off' : 'def'); ui.hud.ring(null); ui.hud.warn(null); M.press = null; }
@@ -172,8 +176,11 @@ function grab(p, high) { const was = M.side; give(p); if (!high) p.set('move', .
 
 // ---------------------------------------------------------------- passing
 export function lane(a, b) { let m = 9; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, L = dx * dx + dz * dz || 1; for (const o of a.opps) { if (o.state === 'fall') continue; const u = clamp(((o.pos.x - a.pos.x) * dx + (o.pos.z - a.pos.z) * dz) / L, .12, 1); m = Math.min(m, Math.hypot(a.pos.x + dx * u - o.pos.x, a.pos.z + dz * u - o.pos.z)); } return m; }
+export function inWay(a, b) { // the man who really stands on the line, not somebody next to it
+  const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, L = dx * dx + dz * dz || 1; let w = null, bd = .55; for (const o of a.opps) { if (o.state === 'fall' || o.slowT > 0 || o.fooled > 0) continue; const u = ((o.pos.x - a.pos.x) * dx + (o.pos.z - a.pos.z) * dz) / L; if (u < .06 || u > .94) continue; const d = Math.hypot(a.pos.x + dx * u - o.pos.x, a.pos.z + dz * u - o.pos.z); if (d < bd) { bd = d; w = o; } } return w;
+}
 export function pickMate(h) { // stick direction first, otherwise the best open man
-  if (!h.mates?.length) return null; const sx = h.mx, sz = h.mz, l = Math.hypot(sx, sz); let b = null, bs = -1e9; for (const m of h.mates) { if (m.state === 'fall') continue; const dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, D = Math.hypot(dx, dz) || 1, dir = l > .35 ? (dx * sx + dz * sz) / (D * l) : 0, open = d2(m.pos, nearest(m, m.opps).pos); const s = dir * 3.2 + clamp(open, 0, 3) * .45 + clamp(lane(h, m), 0, 1.5) * .7 - D * .05 - Math.hypot(m.pos.x, m.pos.z) * .06; if (s > bs) { bs = s; b = m; } } return b;
+  if (!h.mates?.length) return null; const sx = h.mx, sz = h.mz, l = Math.hypot(sx, sz); let b = null, bs = -1e9; for (const m of h.mates) { if (m.state === 'fall') continue; const dx = m.pos.x - h.pos.x, dz = m.pos.z - h.pos.z, D = Math.hypot(dx, dz) || 1, dir = l > .35 ? (dx * sx + dz * sz) / (D * l) : 0, open = d2(m.pos, nearest(m, m.opps).pos); const s = dir * 3.2 + clamp(open, 0, 3) * .45 + clamp(lane(h, m), 0, 1.5) * .7 - (inWay(h, m) ? 1.1 : 0) - D * .05 - Math.hypot(m.pos.x, m.pos.z) * .06; if (s > bs) { bs = s; b = m; } } return b;
 }
 function passTo(h) { const m = pickMate(h); if (m && (!h.busy() || h.state === 'feint' || h.state === 'dash')) { h.set('move', .04); pass(h, m); } }
 export function pass(p, m) {
@@ -181,17 +188,22 @@ export function pass(p, m) {
   p.set('pass', .05); p.pk = Math.abs(p.pos.x) + D > 9 ? 'passOver' : pick(['passChest', 'passNoLook', 'passChest']); p.pdir = Math.atan2(m.pos.x - p.pos.x, m.pos.z - p.pos.z); p.passTo = m; p.alley = alley; A.sfx('whoosh', { v: .4 });
 }
 function throwBall(p) {
-  const m = p.passTo; if (!p.has || !m) return; p.has = false; M.holder = null; p.ch.palm(-1, ball.pos); const al = p.alley, D = d2(p.pos, m.pos), T = Math.max(al ? .55 : .2, D / (al ? 11 : 15.5)); B.st = 'pass'; B.who = p; B.to = m; B.t = 0; B.T = T; B.tx = al ? m.pos.x * .3 : m.pos.x + m.v.x * T * .85; B.tz = al ? Math.max(.75, m.pos.z * .3) : m.pos.z + m.v.z * T * .85; const ty = al ? 3.0 : 1.35; B.v.set((B.tx - ball.pos.x) / T, (ty - ball.pos.y) / T + G * T / 2, (B.tz - ball.pos.z) / T); B.tried = new Set(); B.alley = undefined; B.isAlley = al; S.loose = false; btrail.clear(); trailCol('#ffffff', p.spec.c2, .09, false); A.sfx('pass', { v: .8 }); p.stat.pass = (p.stat.pass || 0) + 1; if (p.team === 0) control(m); focus();
+  const m = p.passTo; if (!p.has || !m) return; p.has = false; M.holder = null; p.ch.palm(-1, ball.pos); const al = p.alley, D = d2(p.pos, m.pos), T = Math.max(al ? .55 : .17, D / (al ? 11 : 18)); B.st = 'pass'; B.who = p; B.to = m; B.t = 0; B.T = T; B.tx = al ? m.pos.x * .3 : m.pos.x + m.v.x * T * .85; B.tz = al ? Math.max(.75, m.pos.z * .3) : m.pos.z + m.v.z * T * .85; const ty = al ? 3.0 : 1.35; B.v.set((B.tx - ball.pos.x) / T, (ty - ball.pos.y) / T + G * T / 2, (B.tz - ball.pos.z) / T); B.from = (B.from || V()).copy(ball.pos); B.wall = al ? null : inWay(p, m); B.tried = new Set(); B.alley = undefined; B.isAlley = al; S.loose = false; btrail.clear(); trailCol('#ffffff', p.spec.c2, .09, false); A.sfx('pass', { v: .8 }); p.stat.pass = (p.stat.pass || 0) + 1; if (p.team === 0) control(m); focus();
   if (al) { m.ai.cutting = 0; m.set('move', .05); m.alleyGo = 1; dunk(m, p.team === 0 ? undefined : 1); m.dk.alley = true; m.dk.dur = Math.max(.92, T / .42); if (p.team === 0) { M.aim = { kind: 'alley', who: m, t: 0, T, auto: S.auto ? rand(-.2, .2) : undefined }; slow(.5, .5); A.sfx('alley'); word('АЛЛЕЙ', { font: 'dela', size: .6, y: .36, col: '#fff', stroke: p.spec.c1, dur: .5, anim: 'slam' }); } }
 }
-function stepPass(dt) {
-  const b = ball.pos, m = B.to; B.t += dt; B.v.y -= G * dt; b.addScaledVector(B.v, dt); if (b.y < BALL_R) { b.y = BALL_R; B.v.y = Math.abs(B.v.y) * .6; }
-  if (B.t > .07) for (const o of B.who.opps) { if (B.tried.has(o) || o.busy() && o.state !== 'steal' && o.state !== 'dash') continue; const r = o.state === 'steal' || o.state === 'dash' ? 1.25 : .72; if (Math.hypot(o.pos.x - b.x, o.pos.z - b.z) < r && b.y < 2.35) { B.tried.add(o); if (Math.random() < (o === M.hero ? .95 : o.team === 1 ? lerp(.12, .5, M.diff) : .25)) { o.stat.steal++; give(o); o.set('move', .1); A.sfx('steal'); inkHit(o.spec.c2); hitstop(.05); kick(.4, .02, .05, .5); word('ПЕРЕХВАТ', { font: 'dela', size: .7, y: .32, col: '#fff', stroke: o.spec.c1, dur: .65, anim: 'slam' }); gain(o, .2); Rec.mark('steal', o, 2, 0); turnover(o); return; } } }
-  if (B.isAlley) { if (B.t >= B.T) { const q = m.team === 0 ? B.alley ?? 0 : Math.random() < .8 ? 1 : 0; if (m.state !== 'dunk') { B.st = 'free'; S.loose = true; B.hit = true; return; } if (q || (m.team === 0 && S.auto && Math.random() < .7)) { B.st = 'held'; B.who = m; m.has = true; M.holder = m; m.dk.q = q === 2 ? 2 : 1; m.dk.rel = true; m.stat.alley = (m.stat.alley || 0) + 1; B.isAlley = false; focus(); } else { B.st = 'free'; S.loose = true; B.hit = true; B.t = 0; m.set('hang', .1); m.hangD = 0; } } return; }
-  const D = Math.hypot(m.pos.x - b.x, m.pos.z - b.z); if (B.t > B.T * .75 && D < .85 && b.y < 2.5) { const f = m.hand; give(m); m.hand = f; m.catchT = .22; m.ai.t = rand(.15, .5); A.sfx('catch', { v: .7 }); if (m.state !== 'move') m.set('move', .12); return; }
-  if (B.t > B.T + .5) { B.st = 'free'; B.hit = true; B.t = 0; S.loose = true; }
+function cut(o) { o.stat.steal++; give(o); if (o.state !== 'dash') o.set('move', .1); A.sfx('steal'); inkHit(o.spec.c2); hitstop(.05); kick(.4, .02, .05, .5); word('ПЕРЕХВАТ', { font: 'dela', size: .7, y: .32, col: '#fff', stroke: o.spec.c1, dur: .65, anim: 'slam' }); gain(o, .2); Rec.mark('steal', o, 2, 0); turnover(o); }
+function stepPass(dt) { // the ball homes in on the hands: only a man in the way, or a dash / lunge into the line, can take it
+  const b = ball.pos, m = B.to; B.t += dt; const u = clamp(B.t / B.T), al = B.isAlley; tw.copy(b);
+  if (al) tx.set(B.tx, 3.0, B.tz); else { m.ch.chestPos(tx); tx.x += Math.sin(m.ch.yaw) * .3; tx.z += Math.cos(m.ch.yaw) * .3; }
+  b.lerpVectors(B.from, tx, u); b.y += Math.sin(u * Math.PI) * (al ? .7 : clamp(d2(B.from, tx) * .05, .08, .5)); if (dt > 0) B.v.subVectors(b, tw).divideScalar(dt); ball.spin.set(-7, 0, 0);
+  const w = B.wall; if (w && !B.tried.has(w) && w.state !== 'fall' && Math.hypot(w.pos.x - b.x, w.pos.z - b.z) < .7) { B.tried.add(w); if (Math.random() < (w === M.hero ? .95 : w.team === 1 ? lerp(.5, .9, M.diff) : .5)) return cut(w); }
+  if (B.t > .05 && u < .92) for (const o of B.who.opps) { if (o === w || B.tried.has(o) || o.state !== 'steal' && o.state !== 'dash' && o.state !== 'grab') continue; if (Math.hypot(o.pos.x - b.x, o.pos.z - b.z) < 1) { B.tried.add(o); return cut(o); } }
+  if (u < 1) return;
+  if (al && m.state === 'dunk') { const q = m.team === 0 ? B.alley ?? 1 : 1; B.st = 'held'; B.who = m; m.has = true; M.holder = m; m.dk.q = q === 2 ? 2 : 1; m.dk.rel = true; m.stat.alley = (m.stat.alley || 0) + 1; B.isAlley = false; focus(); return; }
+  const f = m.hand; give(m); m.hand = f; m.catchT = .22; m.ai.t = rand(.15, .5); A.sfx('catch', { v: .7 }); if (m.state !== 'move') m.set('move', .12);
 }
 function blocked(d, o, big) {
+  if (d.state !== 'block') { d.set('block', .05); d.st = .24; d.fx = d.fz = 0; }
   d.swat = d.st; d.stat.block++; gain(d, .36); o.has = false; B.st = 'free'; B.who = null; S.loose = true; B.hit = true; B.t = 0; B.block = .25; const s = Math.random() < .5 ? -1 : 1; B.v.set(s * rand(2.5, 4.5), 3, rand(3, 5.5)); if (o.state === 'dunk') { o.set('fall', .08); o.y = Math.max(0, o.y); o.v.set(-s, 0, 2); } else { o.set('move', .2); o.lag = .7; } o.ch.face(3); later(.9, () => o.ch.face(0));
   A.sfx('block'); A.sfx('impact'); inkHit(d.spec.c2); hitstop(.11); slow(.2, .55); kick(1, .05, .14, 1); focusPost(ball.pos); word('БЛОК', { font: 'dela', size: .85, y: .28, rot: -.08, col: '#fff', stroke: d.spec.c1, dur: .8, anim: 'slam' }); sfxText('ドガッ', { col: d.spec.c2, side: s }); burst('spark', ball.pos, { n: 34, col: d.spec.c2, spd: 11, life: .5 }); ring(ball.pos, { col: d.spec.c2, r: 2, life: .35, axis: B.v, width: .2 }); Rec.mark('block', d, 4, 0); ui.hud.ring(null); ui.hud.warn(null); M.press = null; court.hype(1);
   shot(t => { camSet(tw.set(d.pos.x + s * 2.6 * fit(), 1.1, d.pos.z + 2.6 * fit()), tx.set(d.pos.x, 2.1, d.pos.z), 56, s * .12); }, .5);
@@ -203,13 +215,13 @@ function contest(p) { const f = nearest(p, p.opps), D = d2(p.pos, f.pos); if (f.
 function launch(p) {
   const f = p.foe, d = p.d0, st = p.sk; p.ch.palm(-1, ball.pos); if (p.kindS === 'cannon') { p.ch.palm(1, tv); ball.pos.lerp(tv, .5); }
   if (resolveBlk(p)) return; // block check
-  const g = p.opps.find(o => o !== M.hero && o.airborne() && d2(p.pos, o.pos) < 1.65); if (g && Math.random() < (p.q === 2 ? .25 : .85)) return blocked(g, p);
-  let q = p.q, make; const c = clamp(contest(p), -.4, 1.2); p.freeLook = 0; M.holder = null; if (q === 2) make = true; else if (q === 1) make = Math.random() < clamp(.86 + st.shot * .08 - c * .4 - Math.max(0, d - 6.2) * .09); else make = Math.random() < clamp(.32 + st.shot * .1 - c * .3 - Math.max(0, d - 5) * .06);
+  const sure = p.focus > 0; p.focus = 0; const wl = !sure && p.opps.find(o => o.wall > 0 && d2(p.pos, o.pos) < 2.7 && o.state !== 'fall'); if (wl && Math.random() < .85) return blocked(wl, p); const g = !sure && p.opps.find(o => o !== M.hero && o.airborne() && d2(p.pos, o.pos) < 1.75); if (g && Math.random() < (p.q === 2 ? .3 : .9)) return blocked(g, p);
+  let q = p.q, make; const c = sure ? -.3 : clamp(contest(p), -.4, 1.2); p.freeLook = 0; M.holder = null; if (q === 2) make = true; else if (q === 1) make = Math.random() < clamp((p.team === 0 ? lerp(.84, .64, M.diff) : .84) + st.shot * .08 - c * .42 - Math.max(0, d - 6.2) * .09); else make = Math.random() < clamp((p.team === 0 ? lerp(.3, .12, M.diff) : .3) + st.shot * .1 - c * .3 - Math.max(0, d - 5) * .06);
   p.has = false; B.who = p; B.st = 'shot'; B.make = make; B.hit = false; B.through = false; B.t = 0; B.pts = p.pts; B.q = q; S.loose = false; const apex = Math.max(ball.pos.y + .5, RIM.y + .9 + d * .2 + (p.kindS === 'cannon' ? 2.4 : 0) + (q === 2 ? .5 : 0));
   tx.copy(HOOP); if (!make) { const a = Math.atan2(ball.pos.x, ball.pos.z) + (Math.random() < .5 ? 0 : Math.PI) + rand(-.5, .5), r = rand(.21, .33); tx.x += Math.sin(a) * r; tx.z += Math.cos(a) * r; }
   const vy = Math.sqrt(2 * G * (apex - ball.pos.y)), T = vy / G + Math.sqrt(2 * (apex - RIM.y) / G); B.v.set((tx.x - ball.pos.x) / T, vy, (tx.z - ball.pos.z) / T); B.T = T; ball.spin.set(-9, 0, 0);
   A.sfx('whoosh', { v: .6, rate: .9 }); ring(ball.pos, { col: q === 2 ? p.spec.auraB : '#fff', r: q === 2 ? 1.1 : .5, life: .3, axis: B.v, width: .1 });
-  if (q === 2) { perfectFx(p); ball.setGlow(p.spec.aura, 1); trailCol(p.spec.auraB, p.spec.aura, .2, true); if (p === M.hero || d > COURT.arc) { slow(.42, .28); ballCam(p, T); } } else { ball.setGlow(null, 0); trailCol('#ffffff', p.spec.c2, .1, false); }
+  if (q === 2) { perfectFx(p); ball.setGlow(p.spec.aura, 1); trailCol(p.spec.auraB, p.spec.aura, .2, true); if ((p === M.hero || d > COURT.arc) && Math.random() < (d > COURT.arc ? .5 : .25)) { slow(.42, .28); ballCam(p, T); } } else { ball.setGlow(null, 0); trailCol('#ffffff', p.spec.c2, .1, false); }
   btrail.clear(); if (p === M.hero && q !== 2) ui.hud.toast(q === 1 ? 'Хорошо' : p.relT < .52 ? 'Рано' : 'Поздно', { col: q === 1 ? '#ffd400' : '#ffffff' });
 }
 function trailCol(a, b, w, add) { const ct = M && B.who?.team === 0 && prog.cos().trail; if (ct?.a) { a = ct.a; b = ct.b; w *= 1.15; add = ct.id !== 'ink'; } btrail.color = a; btrail.color2 = b; btrail.width = w; btrail.on = true; if (btrail.set) btrail.set({ color: a, color2: b, width: w }); }
@@ -223,7 +235,7 @@ function ballCam(p, T) {
 }
 function ballStep(dt) {
   const b = ball.pos, v = B.v; B.t += dt; if (B.block > 0) B.block -= dt; if (dt <= 0) return;
-  if (B.st === 'held') { const p = B.who; if (p.cine) { p.ch.palm(-1, b); } else if (p.state === 'move' || p.state === 'feint') { p.dribPos(tv); const k = 1 - Math.exp(-40 * dt); b.lerp(tv, p.state === 'feint' ? .55 : Math.max(k, .5)); b.y = tv.y; if (p.state === 'feint') b.y = Math.min(b.y, .5); ball.spin.set(-4, 0, 2); } else { p.ch.palm(-1, tv); if (p.state === 'shoot' || p.state === 'pump' || (p.state === 'dunk' && (p.dk.name === 'hammer2' || p.dk.u < .16))) { p.ch.palm(1, tw); tv.lerp(tw, p.state === 'dunk' || p.kindS === 'cannon' || p.st < .2 ? .5 : .12); } b.lerp(tv, clamp(p.st * 9)); } return; }
+  if (B.st === 'held') { const p = B.who; if (p.cine) { p.ch.palm(-1, b); } else if (p.state === 'move' || p.state === 'feint') { p.dribPos(tv); const k = 1 - Math.exp(-40 * dt); b.lerp(tv, p.state === 'feint' ? .55 : Math.max(k, .5)); b.y = tv.y; if (p.state === 'feint') b.y = Math.min(b.y, .5); ball.spin.set(-4, 0, 2); } else { p.ch.palm(-1, tv); if (p.state === 'shoot' || p.state === 'pump' || (p.state === 'dunk' && (p.dk.df.two || p.dk.u < .16))) { p.ch.palm(1, tw); tv.lerp(tw, p.state === 'dunk' || p.kindS === 'cannon' || p.st < .2 ? .5 : .12); } b.lerp(tv, clamp(p.st * 9)); } return; }
   if (B.st === 'cine') return; if (B.st === 'pass') return stepPass(dt);
   if (B.st === 'net') { // dropping through the net
     v.y -= G * .8 * dt; v.x *= Math.exp(-9 * dt); v.z *= Math.exp(-9 * dt); b.addScaledVector(v, dt); if (b.y < 2.5) { B.st = 'free'; B.dead = true; v.set(rand(-.6, .6), v.y, rand(.3, 1)); } btrail.on = b.y > 2.7; return; }
@@ -253,54 +265,74 @@ export function elem(p, at, n = 20) { const s = p.spec, ek = s.ultKind || s.id, 
 function slamDown(p) {
   const f = nearest(p, p.opps), dk = p.dk; dk.slam = true; M.aim = null; ui.hud.target?.(null); M.holder = null; if (p.team === 0) style(dk.alley ? 320 : dk.q === 2 ? 240 : 130, dk.alley ? 'АЛЛЕЙ-УП' : 'ДАНК'); const q = dk.q, near = d2(f.pos, p.pos) < 2.2 && f.state !== 'fall', poster = q === 2 && near, big = true;
   p.has = false; B.who = p; B.pts = 2; B.q = q; B.st = 'free'; B.dead = true; B.through = true; S.loose = false; ball.pos.set(0, RIM.y - .1, 0); B.v.set(rand(-1, 1), -15, rand(.5, 1.5)); btrail.clear(); trailCol('#fff', p.spec.aura, .16, true);
-  hoop.swish(1); hoop.clang(1.4); A.sfx('slam'); A.sfx('rim', { v: .6, rate: .7 }); A.sfx('impact', { v: q === 2 ? 1 : .7 }); focusPost(HOOP); inkHit(p.spec.c2); hitstop(q === 2 ? .13 : .08); if (q === 2) slow(.25, .6); kick(q === 2 ? 1.15 : .8, .05, .16, 1); ring(HOOP, { col: '#fff', r: 2.4, life: .4, axis: 'y', width: .25 }); ring(tv.set(0, .04, .2), { col: p.spec.aura, r: 3.4, life: .6, axis: 'y', width: .2 }); elem(p, HOOP, q === 2 ? 40 : 18); burst('dust', tv.set(0, .05, .2), { n: 14, spd: 4, size: .45 }); if (q === 2) { crack(tv.set(0, .01, .3), { r: 2.2, col: p.spec.aura }); pillar(tv.set(0, 0, 0), { col: p.spec.aura, r: .5, h: 6, life: .4 }); }
+  hoop.swish(1); hoop.clang(1.4); A.sfx('slam'); A.sfx('rim', { v: .6, rate: .7 }); A.sfx('impact', { v: q === 2 ? 1 : .7 }); focusPost(HOOP); inkHit(p.spec.c2); hitstop(q === 2 ? .13 : .08); if (q === 2) slow(.3, dk.fancy ? .6 : .25); kick(q === 2 ? 1.15 : .8, .05, .16, 1); ring(HOOP, { col: '#fff', r: 2.4, life: .4, axis: 'y', width: .25 }); ring(tv.set(0, .04, .2), { col: p.spec.aura, r: 3.4, life: .6, axis: 'y', width: .2 }); elem(p, HOOP, q === 2 ? 40 : 18); burst('dust', tv.set(0, .05, .2), { n: 14, spd: 4, size: .45 }); if (q === 2) { crack(tv.set(0, .01, .3), { r: 2.2, col: p.spec.aura }); pillar(tv.set(0, 0, 0), { col: p.spec.aura, r: .5, h: 6, life: .4 }); }
   if (near && (q === 2 || Math.random() < .5)) { f.set('fall', .06); f.v.set((f.pos.x - p.pos.x) * 3, 0, 3.4); f.ch.face(3); later(1.3, () => f.ch.face(0)); }
   word(dk.alley ? 'АЛЛЕЙ-УП' : poster ? 'ПОСТЕР' : q === 2 ? pick(['ВКОЛОТИЛ', 'РАЗНЁС']) : 'ДАНК', { font: 'dela', size: poster || q === 2 ? .95 : .7, y: .36, rot: -.07, col: '#fff', stroke: p.spec.c1, dur: 1, anim: 'slam' }); sfxText(pick(['ドォン', 'ドガァン', 'バァン']), { col: p.spec.c2, side: pick([-1, 1]) });
-  p.ch.face(2); later(.9, () => p.ch.face(0)); p.stat.dunk++; if (q === 2) p.stat.perfect++; const s = p.ch.scale; p.hangD = q === 2 ? .62 : .38; p.set('hang', .08); p.y = RIM.y - 2.2 * s + .07; scored(p, 2, poster ? 'poster' : 'dunk');
+  p.ch.face(2); later(.9, () => p.ch.face(0)); p.stat.dunk++; if (q === 2) p.stat.perfect++; const s = p.ch.scale; p.hangP = PO[dk.df.hang] || PO.hang; p.hangD = dk.df.spin % 1 ? .06 : q === 2 ? .62 : .38; p.set('hang', .08); p.y = RIM.y - 2.2 * s + .07 + (dk.df.lift || 0); scored(p, 2, poster ? 'poster' : 'dunk');
 }
 
 // ---------------------------------------------------------------- scoring
 const RANK = { ult: 9, poster: 7, dunk: 5, three: 5, perfect: 4, shot: 1 };
 export function scored(p, pts, kind) {
   if (M.over) return; M.live = false; const i = p.team; M.score[i] += pts; M.lead[i] = p; if (i === 0) bank(); M.aim = M.blk = null; p.stat.pts += pts; ui.hud.score(M.score[0], M.score[1], i); ui.hud.ring(null); ui.hud.warn(null); ui.hud.hint(null); M.press = null; court.hype(kind === 'shot' ? .5 : 1); A.sfx('cheer', { v: kind === 'shot' ? .4 : .8, delay: .15 }); if (kind !== 'ult') gain(p, { poster: .4, dunk: .28, three: .28, perfect: .22, shot: .12 }[kind]);
-  if (kind !== 'ult') Rec.mark(kind, p, RANK[kind] + (p.team === 0 ? 2 : 0), 0, pts); const win = M.score[i] >= M.target;
+  if (kind !== 'ult') Rec.mark(kind, p, RANK[kind] + (p.team === 0 ? 2 : 0), 0, pts); const win = M.score[i] >= M.target; M.after = true; M.afterT = M.t;
+  if (M.rd && (M.rd.gold || M.rd.t <= 0)) { later(1.2, endRound); return; }
   if (win) { M.over = true; later(1.15, () => finish(p)); return; }
   later(kind === 'shot' ? 1.0 : 1.35, () => { if (S.mode !== 'cine') celebrate(p); });
 }
 function celebrate(p) {
-  const f = M.teams[1 - p.team][M.size > 1 ? (M.poss % M.size) : 0]; if (p.team === 0 && Math.random() < .6 && !p.busy()) { p.emote = pick([PO.flexUp, PO.point, PO.cross, PO.roar]); p.emD = .9; p.set('emote', .12); p.ch.yaw = 0; p.ch.face(p.emote === PO.roar ? 2 : 0); shot(t => { const c = p.ch.chestPos(tv); camSet(tw.set(c.x + .9 - t * .5, c.y - .25, c.z + 2.5 * fit()), tx.set(c.x, c.y + .12, c.z), 46, -.05); }, .8); A.sfx('whoosh', { v: .5 }); flash('#fff', .5); later(.8, () => { wipe(() => setup(f)); }); } else wipe(() => setup(f));
+  const f = M.teams[1 - p.team][M.size > 1 ? (M.poss % M.size) : 0]; if (p.team === 0 && Math.random() < .35 && !p.busy()) { p.emote = PO.C['celebrate' + (1 + (Math.random() * 6 | 0))]; p.emD = 1.2; p.set('emote', .12); p.ch.yaw = 0; p.ch.face(2); for (const q of M.all) if (q !== p && !q.busy()) { q.emote = q.team ? PO.C[pick(['sad1', 'sad2'])] : PO.C['celebrate' + (1 + (Math.random() * 6 | 0))]; q.emD = 1.2; q.set('emote', .15); } shot(t => { const c = p.ch.chestPos(tv); camSet(tw.set(c.x + .9 - t * .5, c.y - .25, c.z + 2.5 * fit()), tx.set(c.x, c.y + .12, c.z), 46, -.05); }, 1.05); A.sfx('whoosh', { v: .5 }); flash('#fff', .5); later(1.05, () => { if (M.after) wipe(() => setup(f)); }); } else wipe(() => setup(f));
 }
 function finish(p) {
-  const win = p.team === 0; if (win) p = M.teams[0].reduce((a, b) => b.stat.pts > a.stat.pts ? b : a, M.hero); const f = M.teams[1 - p.team][0]; Cine.stop(); marks.hide(); ui.hud.marks?.([]); M.aim = null; M.mvp = p; M.all.forEach((q, i) => { if (q === p || q === f) return; const s = q.team === p.team ? 1 : -1, k = q.idx + 1; q.place(s > 0 ? (k % 2 ? -1 : 1) * (1 + k * .5) : 2.6 + k * .7, s > 0 ? 2 - k * .35 : .8 - k * .2, .2); q.ch.visible = M.size < 5 || s > 0; q.act(s > 0 ? pick([PO.flexUp, PO.roar, PO.point]) : PO.sad); }); p.ch.setLod?.(0); f.ch.setLod?.(0); S.mode = 'play'; setVoid(null); hoop.visible = p.ch.visible = f.ch.visible = true; p.ch.sil(0); f.ch.sil(0); fx.linesHold = 0; fx.barsTo = 0; M.live = false; clearTime(); let sh = 0; ball.visible = false; btrail.clear(); p.place(0, 3.2, 0); f.place(1.5, 1.6, .3); p.act(win ? PO.flexUp : PO.cross); f.act(PO.sad); p.ch.face(win ? 2 : 1); p.ch.auraTo = 1; flash('#fff', 1); inkHit(p.spec.c2); kick(.8, .04, .1, 1); A.sfx('buzzer', { v: .6 }); A.sfx('drop'); A.sfx('cheer', { v: win ? 1 : .4 }); word(win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ', { font: 'dela', size: .95, y: .42, rot: -.05, col: '#fff', stroke: p.spec.c1, dur: 1.9, anim: 'slam' });
+  const win = p.team === 0; if (win) p = M.teams[0].reduce((a, b) => b.stat.pts > a.stat.pts ? b : a, M.hero); const f = M.teams[1 - p.team][0]; Cine.stop(); marks.hide(); ui.hud.marks?.([]); M.aim = null; M.mvp = p; M.all.forEach((q, i) => { if (q === p || q === f) return; const s = q.team === p.team ? 1 : -1, k = q.idx + 1; q.place(s > 0 ? (k % 2 ? -1 : 1) * (1 + k * .5) : 2.6 + k * .7, s > 0 ? 2 - k * .35 : .8 - k * .2, .2); q.ch.visible = M.size < 5 || s > 0; q.act(s > 0 ? PO.C['celebrate' + (1 + (k * 2 + q.n) % 6)] : PO.C[k % 2 ? 'sad1' : 'sad2']); }); p.ch.setLod?.(0); f.ch.setLod?.(0); S.mode = 'play'; setVoid(null); hoop.visible = p.ch.visible = f.ch.visible = true; p.ch.sil(0); f.ch.sil(0); fx.linesHold = 0; fx.barsTo = 0; M.live = false; clearTime(); let sh = 0; ball.visible = false; btrail.clear(); p.place(0, 3.2, 0); f.place(1.5, 1.6, .3); p.act(win ? PO.flexUp : PO.cross); f.act(PO.sad); p.ch.face(win ? 2 : 1); p.ch.auraTo = 1; flash('#fff', 1); inkHit(p.spec.c2); kick(.8, .04, .1, 1); A.sfx('buzzer', { v: .6 }); A.sfx('drop'); A.sfx('cheer', { v: win ? 1 : .4 }); word(win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ', { font: 'dela', size: .95, y: .42, rot: -.05, col: '#fff', stroke: p.spec.c1, dur: 1.9, anim: 'slam' });
   shot(t => { const c = p.ch.chestPos(tv); const a = t * .12 - .3; sh = portrait() ? 0 : damp(sh, S.mode === 'result' ? 1.35 : 0, 5, .016); const rx = Math.cos(a) * sh, rz = -Math.sin(a) * sh; camSet(tw.set(Math.sin(a) * 3.1 * fit() + rx, .75, 3.2 + Math.cos(a) * 3.1 * fit() + rz), tx.set(rx, 1.4, 3.2 + rz), 48, -.05); });
   later(2.1, () => { p.ch.auraTo = .5; S.mode = 'result'; M.onEnd?.(win); });
 }
 
 // ---------------------------------------------------------------- ultimates
+function hudRound() { const r = M.rd; ui.hud.round?.(r ? { n: r.n, wins: r.wins, gold: r.gold } : null); }
+function endRound() {
+  const r = M.rd; if (!r || M.over) return; if (S.mode !== 'play') return later(.3, endRound); if (r.ending) return; const [a, b] = M.score; M.live = false; M.aim = M.blk = null; ui.hud.target?.(null); M.press = null;
+  if (a === b) { r.gold = true; r.t = 0; hudRound(); A.sfx('buzzer', { v: .8 }); word('ЗОЛОТОЙ МЯЧ', { font: 'dela', size: .7, y: .25, col: '#ffd400', stroke: '#14110f', dur: 1.1, anim: 'slam' }); const s = M.teams[1 - (M.holder?.team ?? M.side)][0]; later(1.1, () => { if (!M.over) wipe(() => setup(s)); }); return; }
+  r.ending = true; const w = a > b ? 0 : 1; r.wins[w]++; hudRound(); A.sfx('buzzer', { v: .8 }); A.sfx('cheer', { v: w ? .3 : .9 }); const done = r.wins[w] > r.of / 2;
+  if (done) { M.over = true; later(.8, () => { M.score = [...r.wins]; finish(M.teams[w][0]); }); return; }
+  word(w ? 'РАУНД ЕГО' : 'РАУНД ТВОЙ', { font: 'dela', size: .75, y: .25, rot: -.05, col: '#fff', stroke: M.teams[w][0].spec.c1, dur: 1.4, anim: 'slam' });
+  later(1.6, () => { r.ending = r.gold = false; r.n++; r.t = r.len; M.score = [0, 0]; ui.hud.score(0, 0); hudRound(); wipe(() => setup(M.teams[1 - w][0])); word('РАУНД ' + r.n, { font: 'dela', size: .6, y: .1, col: '#fff', stroke: '#14110f', dur: .8, anim: 'slam' }); });
+}
+function roundClock(dt) { const r = M.rd; if (!r || r.gold || r.ending) return; r.t = Math.max(0, r.t - dt); if (r.t <= 10 && Math.ceil(r.t) !== r.tick && r.t > 0) { r.tick = Math.ceil(r.t); A.sfx('tick', { v: .7 }); } if (r.t > 0 || ['shot', 'net', 'pass'].includes(B.st) || M.holder && ['shoot', 'dunk'].includes(M.holder.state)) return; endRound(); }
+// ---- a tap runs the scene to its end, silently
+export function skip() {
+  if (!M || M.over || Cine.wantTap) return; const cine = S.mode === 'cine' && Cine.g, on = () => M && !Cine.wantTap && (cine ? S.mode === 'cine' && Cine.g : M.intro || M.after && !M.over); if (!on()) return; if (!cine && M.after && M.t - M.afterT < .5) return;
+  A.hush = true; Cine.fast = true; let n = 0; try { while (on() && n++ < 500) { S.stopT = 0; S.slowT = 0; updateMatch(1 / 30, 1 / 30); } } finally { A.hush = false; Cine.fast = false; } clearTime(); A.lowpass(20000, .05); A.duck(1, .05); if (Cine.wantTap) return; clearFx(); fx.linesHold = 0; flash('#fff', .6); A.sfx('whoosh', { v: .6 });
+}
+
 export function startUlt(p) { p.zone = 0; ui.hud.zone(M.zone[0], M.zone[1]); p.stat.ult++; M.live = false; ui.hud.ring(null); ui.hud.warn(null); M.press = null; clearTime(); S.mode = 'cine'; ui.screen('cine'); btrail.clear(); Rec.cut();
   const foe = p.team === 1 ? M.hero : p.foe; M.all.forEach(q => { if (q !== p && q !== foe) q.ch.visible = false; }); marks.hide(); M.aim = null; ui.hud.target?.(null); ui.hud.marks?.([]); p.ch.setLod?.(0); foe.ch.setLod?.(0);
   ultimate(p, foe, { B, trail: trailCol, btrail, elem, eyeT, done(ok) { S.cam = null; setVoid(null); M.all.forEach(q => { q.ch.visible = true; }); [p, foe].forEach(q => { q.cine = null; q.ch.sil(0); q.ch.visible = true; q.ch.pitch = q.ch.roll = 0; q.y = 0; q.pos.y = 0; q.ch.auraTo = 0; q.ch.face(0); q.ch.meshes.shadow.visible = true; }); hoop.visible = true; ball.visible = true; ball.setGlow(null, 0); eyeT.forEach(t => t.clear()); if (ok) { S.mode = 'play'; ui.screen('match'); if (M.score[p.team] < M.target) wipe(() => setup(foe)); } else { wipe(() => { setup(foe); }); } }, score() { scored(p, 3, 'ult'); } }); }
 function ultSteal(h) { const f = M.holder; if (!f) return; h.zone = .4; h.ch.ghost(.5, 1); A.sfx('teleport'); A.sfx('thunder', { v: .5 }); inkHit(h.spec.c2); hitstop(.1); dir2(f.pos, V(0, 0, 0), tv); h.pos.set(f.pos.x + tv.x * .8, 0, f.pos.z + tv.z * .8); h.ch.last.copy(h.pos); elem(h, f.ch.chestPos(tw), 30); stolen(h, f); f.set('fall', .06); h.ch.auraK = 1.4; }
 
 // ---------------------------------------------------------------- style meter: varied moves build a multiplier, a basket banks it
-function style(n, label, p) { if (!M || (p && p.team)) return; M.style += n * M.mult; M.mult = Math.min(5, M.mult + (label ? .5 : .12)); M.styleT = 5; if (label && M.mult >= 2) ui.hud.toast(label, { col: M.hero.spec.c2, dur: 700 }); }
+export function style(n, label, p) { if (!M || (p && p.team)) return; M.style += n * M.mult; M.mult = Math.min(5, M.mult + (label ? .5 : .12)); M.styleT = 5; if (label && M.mult >= 2) ui.hud.toast(label, { col: M.hero.spec.c2, dur: 700 }); }
 function bank() { M.styleSum += M.style; M.style = 0; M.mult = Math.max(1, M.mult - 1); }
 
 // ---------------------------------------------------------------- frame
-const holderClock = dt => { const p = M.holder; if (!p && B.st !== 'pass') return; M.clock -= dt; if (M.clock <= 0 && p && !p.busy()) { A.sfx('buzzer', { v: .7 }); ui.hud.toast('Время вышло', { col: '#ffd400' }); M.live = false; later(.6, () => wipe(() => setup(M.teams[1 - p.team][0]))); } };
+const holderClock = dt => { const p = M.holder; if (!p && B.st !== 'pass') return; M.clock -= dt; if (M.clock <= 0 && p && !p.busy()) { A.sfx('buzzer', { v: .7 }); ui.hud.toast('Долго держишь мяч', { col: '#ffd400' }); M.live = false; later(.6, () => wipe(() => setup(M.teams[1 - p.team][0]))); } };
 function stepShot(p) { // release timing
   const auto = p !== M.hero || S.auto; if (!p.rel) {
     if (p.want === null && (auto ? p.st >= .52 : p.st > .86)) p.want = p.st;
-    if (p.want !== null && p.st >= .46) { p.rel = true; p.relSt = p.st; p.relClip = .5; p.relT = p.want; if (p.q === undefined) { const e = Math.abs(p.want - .56), w = (.038 + p.sk.shot * .026) * (p.sep > 0 ? 1.5 : 1) * (p.runK > .5 ? .7 : 1); p.q = e < w ? 2 : e < .13 ? 1 : 0; } p.launch = .035; }
+    if (p.want !== null && p.st >= .46) { p.rel = true; p.relSt = p.st; p.relClip = .5; p.relT = p.want; if (p.q === undefined) { const e = Math.abs(p.want - .56), w = (.038 + p.sk.shot * .026) * lerp(1.1, .72, M.diff) * (p.focus > 0 ? 2.4 : 1 - clamp(contest(p)) * .4) * (p.sep > 0 ? 1.5 : 1) * (p.runK > .5 ? .7 : 1); p.q = e < w ? 2 : e < .13 ? 1 : 0; } p.launch = .035; }
   } else if (p.launch > 0) { p.launch -= M.dt; if (p.launch <= 0 && p.has) { launch(p); if (p.team) ui.hud.warn(null); } }
 }
 function stepDunk(p) {
   const d = p.dk, h = M.hero, mine = p.team === 0; if (d.q >= 0 && !d.rel && d.u > .57) { d.rel = true; if (d.q === 2) perfectFx(p); } if (d.q < 0 && !d.alley && !d.rel && d.u > .72) { d.rel = true; d.q = 0; M.press = null; }
-  if (d.cut === 0 && d.u > .36) { d.cut = 1; if (mine || !M.aim) slow(mine ? .3 : .42, mine ? .62 : .34); for (let i = 0; i < 3; i++) later(i * .1, () => p.ch.ghost(.3, .6)); fx.linesHold = .5; p.ch.auraTo = .9; if (mine && !d.alley && Math.random() < .5) { const s = p.spec; later(.14, () => { if (p.state !== 'dunk') return; setVoid(pick([0, 1]), s.voidA, s.voidB, s.voidC, rand(-.6, .6)); hoop.visible = false; M.all.forEach(q => { q.ch.visible = q === p; }); A.sfx('reverse', { v: .5 }); }); } }
+  if (d.cut === 0 && d.u > .36) { d.cut = 1; if (d.fancy) { if (mine || !M.aim) slow(mine ? .3 : .42, mine ? .62 : .34); } else if (mine) slow(.62, .3, false); for (let i = 0; i < 3; i++) later(i * .1, () => p.ch.ghost(.3, .6)); fx.linesHold = .5; p.ch.auraTo = .9; if (mine && !d.alley && d.fancy) { const s = p.spec; later(.14, () => { if (p.state !== 'dunk') return; setVoid(pick([0, 1]), s.voidA, s.voidB, s.voidC, rand(-.6, .6)); hoop.visible = false; M.all.forEach(q => { q.ch.visible = q === p; }); A.sfx('reverse', { v: .5 }); }); } }
   if (d.cut === 1 && d.u > .6) { d.cut = 2; endVoid(); fx.linesHold = 0; p.ch.auraTo = 0; }
-  if (!d.slam && p.has && d.u >= PO.SLAM - .015) { if (resolveBlk(p)) return; const g = p.opps.find(o => o !== h && o.airborne() && d2(o.pos, p.pos) < 1.9); if (g && d.q !== 2 && Math.random() < .8) blocked(g, p); else slamDown(p); ui.hud.warn(null); }
+  if (!d.slam && p.has && d.u >= PO.SLAM - .015) { if (resolveBlk(p)) return; const g = p.opps.find(o => o !== h && o.airborne() && d2(o.pos, p.pos) < 1.9) || p.opps.find(o => o.wall > 0 && o.state !== 'fall' && d2(o.pos, p.pos) < 2.4); if (g && Math.random() < (d.q === 2 ? lerp(.12, .32, M.diff) : .85)) blocked(g, p); else slamDown(p); ui.hud.warn(null); }
 }
 const endVoid = () => { if (inVoid()) { setVoid(null); flash('#fff', .5); } hoop.visible = true; M.all.forEach(q => { q.ch.visible = true; }); };
+function rams() { // Ren goes through people
+  for (const p of M.all) if (p.ram > 0) for (const f of p.opps) if (f.state !== 'fall' && f.y < .3 && d2(f.pos, p.pos) < 1.15) { p.ram = 0; p.fx = Math.sign(f.pos.x - p.pos.x) * -.8 || .8; ankles(p, f, true, true); p.boost = .6; break; }
+}
 function bodies() { // nobody walks through anybody; the ball handler is slowed by contact
   const L = M.all; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.y > .3 || b.y > .3 || a.state === 'fall' || b.state === 'fall' || a.state === 'dash' || b.state === 'dash') continue; const x = a.pos.x - b.pos.x, z = a.pos.z - b.pos.z, D = Math.hypot(x, z), R = a.team === b.team ? .85 : .72; if (D >= R || D < .001) continue; const k = (R - D) / D, w = a.has ? (a.state === 'feint' ? .3 : .72) : b.has ? 1 - (b.state === 'feint' ? .3 : .72) : .5; a.pos.x += x * k * w; a.pos.z += z * k * w; b.pos.x -= x * k * (1 - w); b.pos.z -= z * k * (1 - w); const at = a.has ? a : b.has ? b : null; if (at && a.team !== b.team && at.state === 'move') at.v.multiplyScalar(.86); }
 }
@@ -308,7 +340,7 @@ function pickup() { let b = null, bd = .9; for (const p of M.all) { if (p.busy()
 const ringList = [], arrows = [];
 function markers(dt) {
   const h = M.hero; ringList.length = arrows.length = 0; if (S.mode !== 'play' || M.over || S.cam && !M.aim) { marks.hide(); ui.hud.marks?.([]); return; } ringList.push({ p: h, col: '#ffffff', big: true }); const mate = h.has && M.size > 1 ? pickMate(h) : null;
-  if (M.size > 1) { for (const m of h.mates) { ringList.push({ p: m, col: h.kitCol, a: m === mate ? 1 : .6 }); if (m === mate) { m.ch.headPos(tv); tv.y += .42; } else tv.set(m.pos.x, 1.1, m.pos.z); const [x, y] = toScr(tv), W = innerWidth, H = innerHeight, off = x < 24 || x > W - 24 || y < 0 || y > H; if (m === mate && !off) arrows.push({ x, y, kind: 'open', col: h.spec.c2 }); else if (off && h.has) { const a = Math.atan2(y - H / 2, x - W / 2); arrows.push({ x: clamp(x, 34, W - 34), y: clamp(y, 84, H - 120), kind: 'off', col: m === mate ? h.spec.c2 : '#ffffff', rot: a }); } } if (M.holder?.team === 1) ringList.push({ p: M.holder, col: '#ff2a3d' }); }
+  if (M.size > 1) { for (const m of h.mates) { ringList.push({ p: m, col: h.kitCol, a: m === mate ? 1 : .6 }); if (m === mate) { m.ch.headPos(tv); tv.y += .42; } else tv.set(m.pos.x, 1.1, m.pos.z); const [x, y] = toScr(tv), W = innerWidth, H = innerHeight, off = x < 24 || x > W - 24 || y < 0 || y > H; if (m === mate && !off) arrows.push({ x, y, kind: inWay(h, m) ? 'shut' : 'open', col: h.spec.c2 }); else if (off && h.has) { const a = Math.atan2(y - H / 2, x - W / 2); arrows.push({ x: clamp(x, 34, W - 34), y: clamp(y, 84, H - 120), kind: 'off', col: m === mate ? h.spec.c2 : '#ffffff', rot: a }); } } if (M.holder?.team === 1) ringList.push({ p: M.holder, col: '#ff2a3d' }); }
   marks.update(ringList, dt); ui.hud.marks?.(arrows);
 }
 const near2 = []; let hid = []; function clearView() { // on close shots nobody else may stand in front of the lens
@@ -325,14 +357,14 @@ export function updateMatch(dt, rdt) {
     if (!M.live) { for (const p of M.all) { if (p !== h) p.mx = p.mz = 0; } if (M.wait > 0) { h.mx = h.mz = 0; M.wait -= dt; if (M.wait <= 0) M.live = true; } else { h.mx *= .3; h.mz *= .3; h.sprint = false; } }
     else {
       if (S.auto) auto(h, dt); else if (B.st === 'pass' && B.to === h && Math.hypot(ix, iy) < .35 && !B.isAlley) { h.mx = clamp((B.tx - h.pos.x) * 2, -1, 1); h.mz = clamp((B.tz - h.pos.z) * 2, -1, 1); }
-      for (const p of M.all) { if (p !== M.hero && M.live) think(p, dt); if (S.mode !== 'play') return; } holderClock(dt); stepAim(dt);
+      for (const p of M.all) { if (p !== M.hero && M.live) think(p, dt); if (S.mode !== 'play') return; } holderClock(dt); stepAim(dt); roundClock(dt); rams();
     }
-    ui.hud.clock(Math.max(0, M.clock));
+    ui.hud.clock(M.rd ? M.rd.t : Math.max(0, M.clock));
     for (const p of M.all) { if (p.state === 'shoot') stepShot(p); else if (p.state === 'dunk') stepDunk(p); else if (p.state === 'pass' && p.has && p.st > .13) throwBall(p); } if (S.loose && M.live) pickup(); bodies();
   }
   for (const p of M.all) p.update(dt, rdt, p.foe, ball); ballStep(dt); lods(); for (const p of M.all) p.ch.update(dt, rdt); ball.update(dt); const h = M.hero, r = M.rival;
   if (btrail.on && B.st !== 'held') btrail.push(ball.pos); btrail.update(dt); for (const [i, t] of eyeT.entries()) { const z = S.eye || (M.zone[0] >= 1 ? h : M.zone[1] >= 1 ? r : null); if (z !== t.who) { t.clear(); t.who = z; } if (z && z.ch.visible) { t.on = true; t.set({ color: z.spec.auraB, color2: z.spec.aura }); t.push(z.ch.eyePos(i ? 1 : -1, tv)); } else t.on = false; t.update(dt); }
-  if (S.mode === 'play') { ui.hud.zone(M.zone[0], M.zone[1]); ui.hud.dunk(h.has && inDunk(h)); ui.hud.energy?.(h.en, h.tired); ui.hud.dash?.(Math.floor(h.dashN), h.dashM, h.dashN % 1); if (M.hero.idx !== M._act) { M._act = h.idx; ui.hud.active?.(h.idx, 0); } if (r.idx !== M._ract) { M._ract = r.idx; ui.hud.active?.(r.idx, 1); }
+  if (S.mode === 'play') { ui.hud.zone(M.zone[0], M.zone[1]); ui.hud.dunk(h.has && inDunk(h)); ui.hud.energy?.(h.en, h.tired); ui.hud.skill?.(1 - clamp(h.skT / (h.skM || 1)), h.spec.id); ui.hud.dash?.(Math.floor(h.dashN), h.dashM, h.dashN % 1); if (M.hero.idx !== M._act) { M._act = h.idx; ui.hud.active?.(h.idx, 0); } if (r.idx !== M._ract) { M._ract = r.idx; ui.hud.active?.(r.idx, 1); }
     for (const p of M.all) { const z = p.zone >= 1 && (p === h || p === r); if (p.state === 'move') { p.ch.auraTo = z ? .35 : 0; if (z) p.ch.face(1); } } hudRing(h, r); }
   clearView(); contact(inVoid() ? [] : M.all); markers(rdt); Rec.push(M.all, ball, dt);
 }

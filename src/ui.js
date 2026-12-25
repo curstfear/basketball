@@ -51,6 +51,7 @@ const HTML = `
   <div class="btn alt" data-b="alt"><i></i><i></i><i></i><i></i><span>Дрибл</span></div>
   <div class="btn pass" data-b="pass"><span>Пас</span></div>
   <div class="btn dash" data-b="dash"><svg viewBox="0 0 100 100"><path/><path/><path/><path/></svg><span>Рывок</span></div>
+  <div class="btn skill" data-b="skill"><svg viewBox="0 0 100 100"><path/></svg><span></span></div>
   <div class="btn main" data-b="main"><span>Бросок</span></div>
 </section>
 
@@ -88,9 +89,9 @@ export function installHint(home) {
 const held = new Map(); // pointerId / key -> button name
 const down = (src, n) => { if (held.has(src)) return; if (n === 'ult' && !ultReady) return; const dup = [...held.values()].includes(n); held.set(src, n); if (!dup) { D.b[n].classList.add('on'); call('press', n); } };
 const up = src => { const n = held.get(src); if (!n) return; held.delete(src); if (![...held.values()].includes(n)) { D.b[n].classList.remove('on'); call('release', n); } };
-const BTN = ['main', 'alt', 'pass', 'dash', 'ult'];
+const BTN = ['main', 'alt', 'pass', 'dash', 'skill', 'ult'];
 let sid = null, sx = 0, sy = 0, pad = null; const keys = new Set();
-const STICK = 54;
+const STICK = 46;
 function stick(e) { let x = e.clientX - sx, y = e.clientY - sy; const d = Math.hypot(x, y); input.run = d > STICK * 1.3; D.stick.classList.toggle('run', input.run); if (d > STICK * 1.75) { const k = 1 - STICK * 1.75 / d; sx += x * k; sy += y * k; x = e.clientX - sx; y = e.clientY - sy; place(); } // base trails the thumb
   const l = Math.hypot(x, y) || 1, m = cl(l / STICK, 0, 1.3), v = m < .14 ? 0 : Math.min(1, (m - .14) / .7); input.x = x / l * v; input.y = -y / l * v; D.knob.style.transform = `translate(${x / l * m * STICK}px,${y / l * m * STICK}px)`; }
 const place = () => { D.stick.style.transform = `translate(${sx}px,${sy}px)`; };
@@ -100,6 +101,7 @@ function bindInput() {
   const z = $('.stickz', R), bz = $('.btnz', R);
   // the target wins over the stick and the buttons: capture phase, any finger. A near miss is reported as a miss, anything farther is an ordinary press
   R.addEventListener('pointerdown', e => { if (!tg || (cur !== 'match' && cur !== 'cine')) return; const d = Math.hypot(e.clientX - tg.x, e.clientY - tg.y) / tg.r; if (d > 1.75) return; e.preventDefault(); e.stopPropagation(); const hit = d <= 1.12, o = { hit, d, t: tg.t, kind: tg.kind }; tgFx(hit, tg); setTarget(null); call('tap', o); }, true);
+  R.addEventListener('pointerdown', () => { if (cur === 'match') call('touch'); });
   z.addEventListener('pointerdown', e => { e.preventDefault(); if (sid !== null) return; sid = e.pointerId; cap(z, e); sx = e.clientX; sy = e.clientY; D.stick.classList.add('live'); place(); stick(e); });
   z.addEventListener('pointermove', e => { if (e.pointerId === sid) stick(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(t, e => { if (e.pointerId === sid) endStick(); });
@@ -110,7 +112,7 @@ function bindInput() {
   const padUp = e => { if (!pad || e.pointerId !== pad.id) return; if (!pad.n && e.type === 'pointerup') call('flick', 0, 0); pad = null; D.b.alt.classList.remove('on'); delete D.b.alt.dataset.d; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) bz.addEventListener(t, padUp);
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) bz.addEventListener(t, e => up(e.pointerId));
-  const K = { KeyJ: 'main', Space: 'main', KeyK: 'alt', KeyL: 'ult', KeyI: 'pass', KeyU: 'dash' }, A = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  const K = { KeyJ: 'main', Space: 'main', KeyK: 'alt', KeyL: 'ult', KeyI: 'pass', KeyU: 'dash', KeyO: 'skill' }, A = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   const axis = () => { let x = 0, y = 0; for (const k of keys) { x += A[k][0]; y += A[k][1]; } const l = Math.hypot(x, y) || 1; input.x = cl(x, -1, 1) / Math.max(1, l); input.y = cl(y, -1, 1) / Math.max(1, l); };
   const shift = e => { if (e.key === 'Shift') input.run = e.type === 'keydown'; }; addEventListener('keydown', shift); addEventListener('keyup', shift);
   addEventListener('keydown', e => {
@@ -130,7 +132,7 @@ function sw() {
   if (!('serviceWorker' in navigator) || !/^https:|^http:\/\/(localhost|127\.)/.test(location.href)) return;
   const had = !!navigator.serviceWorker.controller; let done = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; const go = () => { if (cur === 'menu' || cur === 'load') { done = true; location.reload(); } else setTimeout(go, 1500); }; go(); });
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {}));
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { navigator.serviceWorker.ready.then(q => q.active?.postMessage('music')); return r; }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {}));
 }
 
 // ---------- hud ----------
@@ -153,14 +155,18 @@ const arc = (a, b, q = 46) => { const p = t => [50 + Math.sin(t * Math.PI * 2) *
 let dN = -1, dM = -1, dK = -1, sP = -1, sM = -1, sOn = false;
 function setDash(n, max, k = 0) { n |= 0; max = cl(max | 0, 1, 4); k = Math.round(cl(k, 0, 1) * 24) / 24; if (n === dN && max === dM && k === dK) return; dN = n; dK = k; const g = max > 1 ? .035 : 0; dM = max; D.dash.forEach((p, i) => { const f = i < n ? 1 : i === n ? k : 0, a = i / max + g, b = (i + 1) / max - g; p.style.display = i < max && f > .02 ? '' : 'none'; if (i < max && f > .02) { p.setAttribute('d', arc(a, a + (b - a) * Math.min(f, .999))); p.classList.toggle('full', f === 1); } }); D.b.dash.classList.toggle('empty', n < 1); }
 function setStyle(points, mult = 1, k = 0) { const on = points > 0 && k > 0; if (on !== sOn) { sOn = on; D.sty.classList.toggle('on', on); if (!on) { sP = sM = -1; } } if (!on) return; const p = Math.round(points); if (p !== sP) { sP = p; D.stS.textContent = p; } if (mult !== sM) { if (mult > sM) pop(D.sty); sM = mult; D.stB.textContent = 'x' + (Math.round(mult * 10) / 10 + '').replace('.', ','); D.sty.dataset.l = mult >= 5 ? 3 : mult >= 3 ? 2 : 1; } D.stI.style.transform = `scaleX(${cl(k, 0, 1).toFixed(3)})`; }
+let kK = -1, kI = ''; const SHORT = { ren: 'Таран', yuki: 'Лёд', kai: 'Скачок', kage: 'Тень', ryuga: 'Гнёт', mika: 'Ветер', bruno: 'Удар', amara: 'Хватка', jin: 'Фокус', goro: 'Стена' };
+function setSkill(k, id) { if (id !== kI) { kI = id; put(D.skS, SHORT[id] || ''); } k = Math.round(cl(k, 0, 1) * 50) / 50; if (k === kK) return; const was = kK; kK = k; D.skP.setAttribute('d', arc(0, Math.max(.001, k * .999))); D.b.skill.classList.toggle('rdy', k === 1); if (k === 1 && was >= 0) pop(D.b.skill, 'got'); }
 const label = () => { put($('span', D.b.main), mode !== 'off' ? 'Прыжок' : isDunk ? 'Данк' : 'Бросок'); put($('span', D.b.alt), mode !== 'off' ? 'Отбор' : 'Дрибл'); put($('span', D.b.pass), mode !== 'off' ? 'Смена' : 'Пас'); D.b.main.classList.toggle('dk', isDunk && mode === 'off'); D.match.classList.toggle('def', mode !== 'off'); };
 const hud = {
   // arrays of specs, the first one is the player's; single specs work too
-  fighters(a, b, target = 11) { a = [].concat(a); b = [].concat(b); [[D.me, a], [D.op, b]].forEach(([n, t]) => { colours(n, t[0]); n.classList.toggle('team', t.length > 1); $('.tm', n).replaceChildren(...t.map((s, i) => { const q = el('<span><i></i><u></u></span>'); q.firstChild.textContent = s.kanji; q.lastChild.textContent = s.name; colours(q, s); if (!i) q.className = 'on'; return q; })); }); colours(D.match, a[0]); put(D.goal, 'до ' + target); put($('span', D.b.ult), a[0].kanji); hud.score(0, 0); hud.zone(0, 0); hud.mode('off'); hud.dunk(false); hud.size(a.length); hud.dash(2, 2, 0); hud.style(0); hud.marks([]); hud.target(null); },
+  fighters(a, b, target = 11) { a = [].concat(a); b = [].concat(b); [[D.me, a], [D.op, b]].forEach(([n, t]) => { colours(n, t[0]); n.classList.toggle('team', t.length > 1); $('.tm', n).replaceChildren(...t.map((s, i) => { const q = el('<span><i></i><u></u></span>'); q.firstChild.textContent = s.kanji; q.lastChild.textContent = s.name; colours(q, s); if (!i) q.className = 'on'; return q; })); }); colours(D.match, a[0]); put(D.goal, target ? 'до ' + target : 'Раунд 1'); D.ck.classList.toggle('rd', !target); put($('span', D.b.ult), a[0].kanji); hud.score(0, 0); hud.zone(0, 0); hud.mode('off'); hud.dunk(false); hud.size(a.length); hud.dash(2, 2, 0); hud.style(0); hud.marks([]); hud.target(null); },
   // who the player controls now (index in team A), or who has the ball on side 1
   active(i, side = 0) { const n = side ? D.op : D.me; [...$('.tm', n).children].forEach((q, k) => q.classList.toggle('on', k === i)); if (!side) { const q = $('.tm', n).children[i]; if (q) { D.match.style.setProperty('--ac', q.style.getPropertyValue('--ac')); D.match.style.setProperty('--on', q.style.getPropertyValue('--on')); put($('span', D.b.ult), q.firstChild.textContent); } } },
   size(n) { size = n; D.match.dataset.size = n; }, target: setTarget, dash: setDash, style: setStyle, marks: setMarks,
   score(a, b, who) { put(D.sa, '' + a); put(D.sb, '' + b); const w = who === 'hero' || who === 0 || who === 'a' ? D.me : who === 'rival' || who === 1 || who === 'b' ? D.op : null; if (w) pop(w); },
+  skill: setSkill,
+  round(r) { D.me.dataset.w = r ? '●'.repeat(r.wins[0]) : ''; D.op.dataset.w = r ? '●'.repeat(r.wins[1]) : ''; if (r) put(D.goal, r.gold ? 'Золотой' : 'Раунд ' + r.n); },
   clock(s) { const n = Math.max(0, Math.ceil(s)); if (n === D.ckn) return; D.ckn = n; put(D.ckb, '' + n); D.ck.classList.toggle('low', n <= 5); },
   zone(a, b) { D.za.style.transform = `scaleX(${cl(a, 0, 1)})`; D.zb.style.transform = `scaleX(${cl(b, 0, 1)})`; D.me.classList.toggle('full', a >= 1); D.op.classList.toggle('full', b >= 1); const r = a >= 1; if (r !== ultReady) { ultReady = r; D.b.ult.classList.toggle('rdy', r); } },
   mode(m) { if (m !== mode) { mode = m; label(); } }, dunk(d) { if (!!d !== isDunk) { isDunk = !!d; label(); } },
@@ -177,13 +183,13 @@ export const ui = {
   get hero() { return pages.hero; }, get rival() { return null; }, tracks: (l, id) => pages.tracks(l, id), get page() { return pages.page; }, get muted() { return muted; }, get screenName() { return cur; },
   init(callbacks = {}) {
     cb = callbacks; R = $('#ui') || document.body.appendChild(el('<div id="ui"></div>')); R.innerHTML = HTML;
-    Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R) }, marks: $('.marks', R), tgt: $('.tgt', R), tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
+    Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R), skill: $('.btn.skill', R) }, skP: $('.btn.skill path', R), skS: $('.btn.skill span', R), marks: $('.marks', R), tgt: $('.tgt', R), tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
     $('.btn.ult em', R).style.clipPath = burst(14, 37); $('.warn', R).style.setProperty('--bs', burst(9, 30));
     pages.init(R); const say = cb._toast; cb._toast = t => { hud.toast(t); say?.(t); };
     $('.a2hs button', R).onclick = () => { LS.set('a2hs', true); $('.a2hs', R).hidden = true; };
     $('.pz', R).addEventListener('click', () => { releaseAll(); call('pause'); });
     R.addEventListener('click', e => { const a = e.target.closest?.('[data-a]')?.dataset.a; if (!a) return; if (a === 'mute') setMute(!muted); else if (a === 'next') pages.next(); else call(a); });
-    $('.cine', R).addEventListener('pointerdown', e => { e.preventDefault(); tapCine(); });
+    $('.cine', R).addEventListener('pointerdown', e => { e.preventDefault(); if (!tg) tapCine(); });
     $('.edit', R).addEventListener('pointerdown', e => { if (e.target === e.currentTarget && editSt === 'play') D.edit?.classList.toggle('peek'); }); D.edit = $('.edit', R);
     for (const t of ['gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(t, e => e.preventDefault());
     document.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });

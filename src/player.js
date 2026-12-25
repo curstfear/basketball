@@ -9,18 +9,20 @@ import { burst } from './fx.js';
 import { Anim, KEY, AIR, dribBall } from './anim.js';
 
 // d: seconds, v: dash speed, b: seconds of speed boost afterwards
-export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 } };
-const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4 };
+export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 }, snatch: { d: .4, v: 7.8, b: .1 }, doublecross: { d: .44, v: 6.6, b: .45 }, shamgod: { d: .44, v: 7.4, b: .5 } };
+const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
+const FXT = ['skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), db = {};
 export class Player {
   constructor(spec, alt, o) {
     this.ch = new Char(spec, alt, o); this.an = new Anim(this); this.sk = spec.st; this.team = 0; this.mates = []; this.opps = []; this.dashN = this.dashM = 2; this.catchT = 0; this.spec = this.ch.spec; this.v = V(); this.mx = 0; this.mz = 0; this.state = 'move'; this.st = 0; this.has = false; this.hand = -1; this.dph = 0; this.ph = 0;
-    this.cdF = 0; this.cdS = 0; this.cdJ = 0; this.combo = 0; this.comboT = 0; this.y = 0; this.lag = 0; this.exposed = 0;
+    this.calm(); this.skT = this.skM = 1; this.cdF = 0; this.cdS = 0; this.cdJ = 0; this.combo = 0; this.comboT = 0; this.y = 0; this.lag = 0; this.exposed = 0;
     this.en = 1; this.sprint = false; this.boost = 0; this.sep = 0; this.kind = 'cross'; this.runK = 0; this.ai = null; this.cine = null; this.stat = { pts: 0, dunk: 0, three: 0, ankle: 0, block: 0, steal: 0, perfect: 0, ult: 0, best: 0 };
   }
   get pos() { return this.ch.pos; }
   set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); this.state = state; this.st = 0; }
   tune() { const s = this.sk; this.spd = 4.3 + s.spd; this.dashM = this.dashN = (s.dash || 0) > .75 ? 3 : 2; this.dashR = 1 / lerp(3.2, 1.9, clamp(s.dash || 0)); }
+  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = 0; } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
   airborne() { return this.state === 'block' && this.st > .13 && this.st < .62; }
   place(x, z, yaw) { this.pos.set(x, 0, z); this.v.set(0, 0, 0); this.ch.yaw = yaw; this.ch.pitch = this.ch.roll = 0; this.ch.sq = 1; this.y = 0; this.state = 'move'; this.st = 0; this.catchT = 0; this.lag = 0; this.exposed = 0; this.combo = 0; this.boost = this.sep = 0; this.en = 1; this.runK = 0; this.ch.last.copy(this.pos); }
@@ -31,18 +33,19 @@ export class Player {
     const hy = dribBall(this.dph, s, BALL_R, db); out.y = hy.y; return out;
   }
   update(dt, rdt, foe, ball) {
-    const c = this.ch; this.st += dt; this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
+    const c = this.ch; this.st += dt; this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
     let sq = 1; c.ik.L.w = c.ik.R.w = 0;
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
     else {
-      const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.28 : 1), ax = 0, az = 0;
+      const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.28 : 1) * (this.haste > 0 ? 1.2 : 1) * (this.slowT > 0 ? .2 : 1), ax = 0, az = 0;
       const st = this.state;
       if (st === 'move') { const l = Math.hypot(this.mx, this.mz), k = l > 1 ? 1 / l : 1; if (this.lag > 0) max *= .35; ax = this.mx * k * max; az = this.mz * k * max; const acc = run ? 7 : 12; this.v.x = damp(this.v.x, ax, acc, dt); this.v.z = damp(this.v.z, az, acc, dt); }
       else if (st === 'feint') { const m = MOVES[this.kind], k = this.kind === 'hesi' ? smooth(.2, .3, this.st) : 1 - smooth(m.d * .55, m.d, this.st), c0 = this.kind === 'hesi' ? .15 * (1 - k) : 1 - k; this.v.x = this.fx * m.v * k + this.mx * this.spd * c0; this.v.z = this.fz * m.v * k + this.mz * this.spd * c0; if (this.st > m.d) { this.boost = m.b; this.set('move', .1); } }
-      else if (st === 'dash') { const D = .26, k = 1 - smooth(D * .55, D, this.st), v = 10.5 + (this.sk.dash || 0) * 2; this.v.x = this.fx * v * k + this.mx * this.spd * 1.3 * (1 - k); this.v.z = this.fz * v * k + this.mz * this.spd * 1.3 * (1 - k); if (this.st > D) { this.boost = .45; this.set('move', .1); } }
+      else if (st === 'dash') { const D = this.ram > 0 ? .42 : .26, k = 1 - smooth(D * .55, D, this.st), v = (this.ram > 0 ? 12 : 10.5) + (this.sk.dash || 0) * 2; this.v.x = this.fx * v * k + this.mx * this.spd * 1.3 * (1 - k); this.v.z = this.fz * v * k + this.mz * this.spd * 1.3 * (1 - k); if (this.st > D) { this.boost = .45; this.set('move', .1); } }
       else if (st === 'pass') { this.v.multiplyScalar(Math.exp(-4 * dt)); if (this.st > .42) this.set('move', .14); }
       else if (st === 'steal') { const k = this.st < .16 ? 1 : 0; this.v.x = damp(this.v.x, this.fx * 9 * k, 30, dt); this.v.z = damp(this.v.z, this.fz * 9 * k, 30, dt); if (this.st > .5) this.set('move', .15); }
-      else if (st === 'dunk' || st === 'hang' || st === 'shoot') { if (st === 'shoot') { this.v.multiplyScalar(Math.exp(-5 * dt)); } else this.v.set(0, 0, 0); }
+      else if (st === 'dunk' || st === 'hang' || st === 'shoot') { if (st === 'shoot') { if (this.drive > 0 && this.st < .62) { const d = Math.hypot(this.pos.x, this.pos.z) || 1, w = d > 1 ? this.drive : 0; this.v.x = damp(this.v.x, -this.pos.x / d * w, 9, dt); this.v.z = damp(this.v.z, -this.pos.z / d * w, 9, dt); } else this.v.multiplyScalar(Math.exp(-5 * dt)); } else this.v.set(0, 0, 0); }
+      else if (st === 'grab') { const k = this.st < .24 ? 1 : 0; this.v.x = this.fx * this.reach * k; this.v.z = this.fz * this.reach * k; }
       else if (st === 'block') { if (this.st < .3) { this.v.x = damp(this.v.x, this.fx || 0, 14, dt); this.v.z = damp(this.v.z, this.fz || 0, 14, dt); } else this.v.multiplyScalar(Math.exp(-3 * dt)); if (this.st > .95) this.set('move', .15); }
       else this.v.multiplyScalar(Math.exp(-7 * dt));
       if (st !== 'dunk' && st !== 'hang') { this.pos.x = clamp(this.pos.x + this.v.x * dt, -COURT.hw + .3, COURT.hw - .3); this.pos.z = clamp(this.pos.z + this.v.z * dt, COURT.z0 + .5, COURT.z1 - .4); }
@@ -61,23 +64,24 @@ export class Player {
       else if (st === 'pass') { this.an.clip(this.pk || 'passChest', this.st, buf); if (this.pk !== 'passNoLook') c.yaw += angDiff(c.yaw, this.pdir) * (1 - Math.exp(-22 * dt)); }
       else if (st === 'pump') { PO.sample(PO.C.shoot, this.st < .26 ? this.st : Math.max(0, .52 - this.st), buf); if (this.st > .5) this.set('move', .1); }
       else if (st === 'dunk') this.dunkPose(dt, toHoop);
-      else if (st === 'hang') { buf.set(PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.6); c.pitch = -.28 * sw; if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
+      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.6); c.pitch = -.28 * sw; if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
       else if (st === 'land') { buf.set(PO.land); c.pitch = 0; if (this.st > .28) this.set('move', .2); }
       else if (st === 'block') { PO.sample(this.swat ? PO.C.swat : PO.C.block, this.swat ? this.st - this.swat : this.st, buf); const u = clamp((this.st - .1) / .56); this.y = 4 * u * (1 - u) * 1.05; }
       else if (st === 'steal') PO.sample(PO.C.steal, this.st, buf);
       else if (st === 'wind') { PO.sample(PO.C.wind, this.st, buf); }
       else if (st === 'fall') { PO.sample(PO.C.fall, this.st, buf); if (this.st > 1.72) this.set('move', .15); }
-      else if (st === 'emote') { buf.set(this.emote); if (this.st > this.emD) this.set('move', .2); }
+      else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; PO.sample(PO.C[n], this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
+      else if (st === 'emote') { if (this.emote instanceof Float32Array) buf.set(this.emote); else PO.sample(this.emote, this.st, buf); if (this.st > this.emD) this.set('move', .2); }
       this.pos.y = this.y; if (st === 'move' || st === 'fall' || st === 'feint' || st === 'steal') { this.y = Math.max(0, this.y - 6 * dt); }
     }
     this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve();
   }
   dunkPose(dt, toHoop) {
     const c = this.ch, d = this.dk; d.u += dt / d.dur; const u = d.u; PO.sample(d.clip, Math.min(u, .999), buf);
-    const k = smooth(.08, PO.SLAM - .03, u), s = c.scale, slamY = (3.2 - 2.18 * s); this.pos.x = lerp(d.x0, d.x1, k); this.pos.z = lerp(d.z0, d.z1, k);
+    const k = smooth(.08, PO.SLAM - .03, u), s = c.scale, slamY = 3.2 - 2.18 * s + (d.df.lift || 0); this.pos.x = lerp(d.x0, d.x1, k); this.pos.z = lerp(d.z0, d.z1, k);
     const a = clamp((u - .1) / (.5 - .1)); this.y = u < .5 ? (d.peak) * (1 - (1 - a) ** 2) : lerp(d.peak, slamY, smooth(.5, PO.SLAM, u)); if (u < .1) this.y = 0;
     let yw = Math.atan2(d.x1 - d.x0, d.z1 - d.z0); if (d.d < .5) yw = toHoop; c.yaw += angDiff(c.yaw, yw) * .3; c.spin = 0; c.pitch = 0;
-    if (d.name === 'spin360') c.yaw = yw - PO.E.io(clamp((u - .14) / .46)) * Math.PI * 2; if (d.name === 'flip') c.pitch = PO.E.io(clamp((u - .15) / .4)) * Math.PI * 2;
+    if (d.df.spin) c.yaw = yw - PO.E.io(clamp((u - .14) / .46)) * Math.PI * 2 * d.df.spin; if (d.df.flip) c.pitch = PO.E.io(clamp((u - .15) / .4)) * Math.PI * 2 * d.df.flip;
   }
 }
 const look = V();

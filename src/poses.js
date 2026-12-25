@@ -4,7 +4,7 @@ import { clamp, lerp, smooth } from './gfx.js';
 const PI = Math.PI;
 export const E = {
   lin: t => t, in: t => t * t, in3: t => t * t * t, out: t => 1 - (1 - t) ** 2, out3: t => 1 - (1 - t) ** 3, out5: t => 1 - (1 - t) ** 5, io: t => t * t * (3 - 2 * t),
-  back: t => { const c = 1.9; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; }, hold: t => (t < .999 ? 0 : 1), snap: t => (t < .25 ? .72 * (t / .25) : .72 + .28 * (1 - (1 - (t - .25) / .75) ** 2)),
+  back: t => { const c = 1.9; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; }, hold: t => (t < .999 ? 0 : 1), whip: t => { t = t ** .62; return t * t * (3 - 2 * t); }, snap: t => (t < .25 ? .72 * (t / .25) : .72 + .28 * (1 - (1 - (t - .25) / .75) ** 2)),
 };
 // ---- poses
 export const idle = P({ hy: -.09, sp: [.12, 0, 0], ch: [.06, 0, 0], hd: [-.14, 0, 0], lh: [.24, -.84, .26], rh: [.24, -.84, .26], lt: .85, rt: .85, lf: [.18, 0, .06], rf: [.18, 0, -.08] });
@@ -270,16 +270,16 @@ const foOpen = P({ hy: -.32, hz: .1, hr: [0, .1, 0], sp: [.15, .3, -.05], ch: [-
 const waIn = P({ hy: -.4, sp: [.42, 0, 0], ch: [.15, 0, 0], hd: [-.4, 0, 0], rh: [-.05, -.5, .5], re: [1, -.2, -.2], rt: 2, rb: -.6, lh: [-.05, -.5, .5], le: [1, -.2, -.2], lt: 2, lb: -.6, lf: [.26, 0, .06], rf: [.26, 0, -.06], lk: [.6, 0, 1], rk: [.6, 0, 1] });
 const waUp = P({ hy: -.2, hz: .04, sp: [.0, 0, 0], ch: [-.12, 0, 0], hd: [-.12, 0, 0], rh: [.62, .74, .3], re: [.8, -.4, .1], rt: PI, rb: -.7, lh: [.62, .74, .3], le: [.8, -.4, .1], lt: PI, lb: -.7, lf: [.42, 0, .06], rf: [.42, 0, -.06], lk: [.75, 0, 1], rk: [.75, 0, 1] });
 Object.assign(C, {
-  skillTaunt: [[0, idle], [.09, taPull, E.out], [.17, taHit, E.snap], [.27, taPull, E.io], [.35, taHit, E.snap], [.43, taHit, E.lin], [.56, taGo, E.snap], [.7, taGo, E.lin]],
-  skillFreeze: [[0, ready], [.15, frWind, E.out], [.21, frWind, E.lin], [.34, frSweep, E.snap], [.46, frEnd, E.out], [.62, ready, E.io]],
-  skillBlink: [[0, ready], [.12, blLow, E.out], [.24, blLow, E.lin], [.32, blOut, E.snap], [.42, blOut, E.lin], [.55, ready, E.io]],
-  skillClone: [[0, idle], [.11, clSeal, E.out], [.2, clSeal, E.lin], [.34, clSpin, E.io], [.46, clOut, E.snap], [.6, clOut, E.lin]],
-  skillRoar: [[0, idle], [.14, roIn, E.out], [.22, roIn, E.lin], [.32, roOut, E.snap], [.58, roOut, E.lin], [.7, ready, E.io]],
-  skillWhirl: [[0, ready], [.12, whWind, E.out], [.24, whOpen, E.snap], [.48, whOpen, E.lin], [.6, clOut, E.io]],
-  skillStomp: [[0, idle], [.08, blockCrouch, E.out], [.2, smUp, E.snap], [.3, smHit, E.in], [.5, smHit, E.lin], [.7, idle, E.io]],
-  skillGrab: [[0, ready], [.12, grWind, E.out], [.22, grOut, E.snap], [.32, grOut, E.lin], [.46, grPull, E.snap], [.6, ready, E.io]],
-  skillFocus: [[0, idle], [.14, foDraw, E.out], [.36, foDraw, E.lin], [.44, foOpen, E.snap], [.6, foOpen, E.lin], [.7, ready, E.io]],
-  skillWall: [[0, ready], [.13, waIn, E.out], [.24, waUp, E.snap], [.56, waUp, E.lin], [.7, ready, E.io]],
+  skillTaunt: [[0, idle], [.09, taPull, E.out], [.17, taHit, E.whip], [.27, taPull, E.io], [.35, taHit, E.whip], [.43, taHit, E.lin], [.56, taGo, E.whip], [.7, taGo, E.lin]],
+  skillFreeze: [[0, ready], [.15, frWind, E.out], [.21, frWind, E.lin], [.34, frSweep, E.whip], [.46, frEnd, E.out], [.62, ready, E.io]],
+  skillBlink: [[0, ready], [.12, blLow, E.out], [.24, blLow, E.lin], [.32, blOut, E.whip], [.42, blOut, E.lin], [.55, ready, E.io]],
+  skillClone: [[0, idle], [.11, clSeal, E.out], [.2, clSeal, E.lin], [.34, clSpin, E.io], [.46, clOut, E.whip], [.6, clOut, E.lin]],
+  skillRoar: [[0, idle], [.14, roIn, E.out], [.22, roIn, E.lin], [.32, roOut, E.whip], [.58, roOut, E.lin], [.7, ready, E.io]],
+  skillWhirl: [[0, ready], [.12, whWind, E.out], [.24, whOpen, E.whip], [.48, whOpen, E.lin], [.6, clOut, E.io]],
+  skillStomp: [[0, idle], [.09, blockCrouch, E.out], [.21, smUp, E.out], [.3, smHit, E.in], [.5, smHit, E.lin], [.7, idle, E.io]],
+  skillGrab: [[0, ready], [.12, grWind, E.out], [.22, grOut, E.whip], [.32, grOut, E.lin], [.46, grPull, E.whip], [.6, ready, E.io]],
+  skillFocus: [[0, idle], [.14, foDraw, E.out], [.36, foDraw, E.lin], [.44, foOpen, E.whip], [.6, foOpen, E.lin], [.7, ready, E.io]],
+  skillWall: [[0, ready], [.13, waIn, E.out], [.24, waUp, E.whip], [.56, waUp, E.lin], [.7, ready, E.io]],
 });
 
 // ---- more dribble moves. snatch: hard pull back through the legs; doublecross: right-left-right; shamgod: pushed far out with the right, raked back by the left
@@ -289,7 +289,7 @@ const snSet = P({ hy: -.24, hz: -.06, sp: [.22, .1, -.06], ch: [0, .1, 0], hd: [
 const shPush = P({ hy: -.44, hx: -.1, hz: .1, hr: [.1, -.2, 0], sp: [.62, -.25, .3], ch: [.15, -.2, .12], hd: [-.6, .3, -.2], rh: [.62, -.5, .75], re: [.7, -.2, -.6], rt: 2.6, lh: [.35, -.4, .5], lt: 1.6, lf: [.3, 0, -.12], lp: .7, rf: [.5, 0, .36], lk: [.3, 0, 1], rk: [.7, 0, 1] });
 const shRake = P({ hy: -.44, hx: -.04, sp: [.68, -.45, .15], ch: [.2, -.4, .05], hd: [-.65, .6, -.1], rh: [.85, -.3, .1], rt: 1.6, lh: [-.5, -.62, .72], le: [.8, -.2, -.5], lt: 1.2, lb: .3, lf: [.32, .1, .16], lp: .3 }, shPush);
 Object.assign(DR, {
-  snatch: [[0, snPlant], [.1, snPlant, E.lin], [.24, snPull, E.snap], [.36, snSet, E.io], [.44, snSet, E.lin]],
+  snatch: [[0, snPlant], [.1, snPlant, E.lin], [.24, snPull, E.whip], [.36, snSet, E.io], [.44, snSet, E.lin]],
   doublecross: [[0, crWind], [.06, crWind, E.lin], [.16, crDrop, E.out], [.24, mirror(crWind), E.io], [.34, mirror(crDrop), E.out], [.48, mirror(crOut), E.io]],
   shamgod: [[0, crWind], [.13, shPush, E.out], [.2, shPush, E.lin], [.31, shRake, E.out], [.48, crOut, E.io]],
 });

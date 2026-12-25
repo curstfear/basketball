@@ -4,4 +4,5 @@ const o = { entryPoints: ['src/main.js'], bundle: true, minify: !serve, format: 
 await build(o);
 const ls = (d, re) => fs.readdirSync(d).filter(f => re.test(f)).map(f => d + '/' + f), extra = [...ls('fonts', /woff2$/), ...ls('icons', /png$/), ...ls('assets', /\.(bin|jpg|png|webp)$/), ...ls('assets/world', /webp$/), 'assets/audio/sfx.mp3', 'assets/audio/edit.mp3'];
 const v = Date.now().toString(36);
-fs.writeFileSync('sw.js', fs.readFileSync('src/sw.js', 'utf8').replace('__V__', v).replace("['__EXTRA__']", JSON.stringify(extra)));
+const music = ls('assets/audio', /mp3$/).filter(f => !extra.includes(f)), vm = music.reduce((q, f) => (q * 31 + fs.statSync(f).size) >>> 0, 7).toString(36);
+fs.writeFileSync('sw.js', fs.readFileSync('src/sw.js', 'utf8').replace('__V__', v).replace('__VM__', vm).replace("['__MUSIC__']", JSON.stringify(music)).replace("['__EXTRA__']", JSON.stringify(extra)));

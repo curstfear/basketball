@@ -8,17 +8,18 @@ import { RIM, BEAT } from './const.js';
 import { A } from './audio.js';
 import { ui } from './ui.js';
 import { Rec } from './edit.js';
+import { M } from './game.js';
 
 const E = PO.E, HOOP = V(0, RIM.y, 0), a1 = V(), a2 = V(), a3 = V();
 export const Cine = {
   g: null, w: 0, tw: [], dt: 0, ts: 1, tapped: 0, wantTap: false,
   play(gen) { this.stop(); this.g = gen; this.w = 0; this.ts = 1; this.age = 0; this.step(0); },
   stop() { this.g = null; this.tw.length = 0; this.dt = 0; this.wantTap = false; S.eye = null; if (dragon) dragon.visible = false; moon.visible = false; },
-  tap() { }, hit(ok) { if (this.wantTap) { this.tapped = performance.now(); this.good = ok; } },
+  hit(ok) { if (this.wantTap) { this.tapped = performance.now(); this.good = ok; } },
   tween(d, fn, ease = E.io) { this.tw.push({ d, t: 0, fn, ease }); fn(ease(0), 0); },
   step() { const r = this.g.next(); if (r.done) { this.g = null; return; } this.w += r.value ?? 0; },
   update(rdt) {
-    if (S.stopT > 0) { S.stopT -= rdt; this.dt = 0; return; } const dt = this.dt = rdt * this.ts; if (!this.g) return;
+    if (S.stopT > 0) { S.stopT -= rdt; this.dt = 0; return; } const dt = this.dt = rdt * (this.fast ? Math.max(this.ts, 1) : this.ts); if (!this.g) return;
     for (let i = 0; i < this.tw.length; i++) { const w = this.tw[i]; w.t += dt; const u = clamp(w.t / w.d); w.fn(w.ease(u), dt); if (u >= 1) this.tw.splice(i--, 1); }
     this.w -= dt; let n = 0; while (this.g && this.w <= 0 && n++ < 8) this.step(); if (dragon?.visible) dragon.update(dt, dHead, dDir); if (moon.visible && moon.update) moon.update(dt);
   },
@@ -50,8 +51,8 @@ function leap(p, clip, o) {
 const hold = (p, X) => { X.B.st = 'held'; X.B.who = p; };
 // rival specials can be answered: tap as the ring closes
 function* counter(p, foe, X) {
-  if (!p.team || S.auto) return false; Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('targetOn'); const T0 = performance.now(), D = 800; let ok = false; fx.linesHold = .4; ui.hud.toast('Бей точно в точку!', { col: '#ffd400' });
-  const x = innerWidth * rand(.36, .64), y = innerHeight * rand(.36, .6); while (performance.now() - T0 < D * 1.3) { const t = (performance.now() - T0) / D; if (Cine.tapped) { ok = Cine.good && Math.abs((Cine.tapped - T0) / D - 1) < .2; A.sfx(ok ? 'targetPerfect' : 'targetMiss'); break; } ui.hud.target?.({ x, y, t: clamp(t), r: 50, kind: 'block' }); yield 0.0001; }
+  if (!p.team || S.auto) return Math.random() < (p.team ? .4 : clamp(lerp(.12, .3, M.diff) + ((foe.sk?.def ?? .5) - .5) * .16 + (foe.wall > 0 ? .3 : 0))); Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('targetOn'); const T0 = performance.now(), D = rand(470, 760); let ok = false; fx.linesHold = .4; ui.hud.toast('Бей точно в точку!', { col: '#ffd400' });
+  const x = clamp(innerWidth * rand(.1, .9), 74, innerWidth - 74), y = clamp(innerHeight * rand(.2, .84), 66, innerHeight - 58); while (performance.now() - T0 < D * 1.25) { const t = (performance.now() - T0) / D; if (Cine.tapped) { ok = Cine.good && Math.abs((Cine.tapped - T0) / D - 1) < .27; A.sfx(ok ? 'targetPerfect' : 'targetMiss'); break; } ui.hud.target?.({ x, y, t: clamp(t), r: 40, kind: 'block' }); yield 0.0001; }
   ui.hud.target?.(null); Cine.wantTap = false; Cine.ts = was; fx.linesHold = 0; A.lowpass(20000, .05); return ok;
 }
 function* denied(p, h, X) { // hero swats a special out of the sky

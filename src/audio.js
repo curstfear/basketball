@@ -53,6 +53,7 @@ function play(id, fade) {
 }
 
 export const A = {
+  hush: false, // scenes that are skipped stay silent
   // playlist: [{ id, name, author, credit, use }]
   tracks: LIST, get track() { return byId(cur.name) || null; }, get picked() { return pin; },
   next() { if (!cur.cat || !has(cur.cat)) return; if (pin) A.pickTrack(null, true); play(take(cur.cat), .25); },
@@ -65,6 +66,7 @@ export const A = {
   // fetch bytes ahead of the first touch (no context needed)
   preload() { grab('sfx').catch(() => { }); grab(cur.name || pin || peek('menu')).catch(() => { }); },
   sfx(name, { v = 1, rate = 1, pan = 0, delay = 0, vary = true } = {}) {
+    if (A.hush) return;
     try {
       if (!ctx || !sfxBuf || ctx.state !== 'running') return null; const list = MAP.sfx[name]; if (!list || voices > 26) return null; const t = ctx.currentTime + Math.max(0, delay); if (last[name] !== undefined && Math.abs(t - last[name]) < .028) return null; last[name] = t;
       let q = bag[name]; if (!q || !q.length) { const prev = bag[name + '#']; q = bag[name] = list.map((_, i) => i).sort(() => Math.random() - .5); if (q.length > 1 && q[q.length - 1] === prev) q.unshift(q.pop()); } const i = bag[name + '#'] = q.pop(), [at, dur] = list[i];
