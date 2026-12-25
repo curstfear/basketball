@@ -81,7 +81,7 @@ export class Player {
     }
     if (this.grabK && (this.cine || (this.state === 'hang' && this.st <= this.hangD))) this.grabRim(dt); else { this.grabK = null; c.ik.L.d = c.ik.R.d = null; }
     if (!this.cine && this.state === 'dunk') this.reachRim(this.dk);
-    if (!this.grabK && this.state !== 'hang') c.grip[0] = c.grip[1] = GRIP; this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve();
+    if (!this.grabK && this.state !== 'hang') c.grip[0] = c.grip[1] = GRIP; this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve(); if (this.has && S.mode !== 'cine' && (this.cine || this.state === 'skill')) c.carry(dt); else if (c._c) c._c.t = 0;
   }
   // hanging on the rim: hands hold the iron (it bends under the weight), the body hangs from the hands
   hold(kind) { this.grabK = kind; this.grabT = 0; this.gUp = 0; this.gA = clamp(Math.atan2(this.pos.x, this.pos.z), -1.3, 1.3); }

@@ -266,6 +266,12 @@ export class Char {
   }
   pt(i, x, y, z, out = V()) { return out.set(x, y, z).applyMatrix4(m1.fromArray(this.skel.boneMatrices, i * 16)); }
   palm(sg, out = V(), r = .15) { const R = sg > 0 ? this.h.dir.L : this.h.dir.R; return this.pt(sg > 0 ? HAL : HAR, R.pc.x + R.palm.x * r, R.pc.y + R.palm.y * r, R.pc.z + R.palm.z * r, out); }
+  carry(dt = 0) { // showing off with the ball: it lies on the open right palm whatever the pose does. A hanging arm bends to the waist, a hand at the chest moves the ball in front of the body
+    if (this.playback) return; const I = this.ik.R, K = this._c || (this._c = { p: V(), d: V(0, 0, 1), n: V(0, 1, 0), t: 0 }), bp = this.bp; I.w = 0; I.d = null; this.solve(); const s = bp[UAR], P = v1.copy(bp[HAR]), c = bp[CHEST], hl = this.h.dir.R.hl;
+    const low = 1 - smooth(s.y - .3, s.y - .06, P.y), high = smooth(s.y + .15, s.y + .4, P.y); P.lerp(v2.set(s.x - .13, s.y - .27, s.z + .27), low); const d = v2.set(P.x - s.x - .1, 0, P.z - s.z + .06); d.normalize().addScaledVector(v3.set(-.75, 0, -.35), high * 1.4).normalize();
+    const bx = P.x + d.x * hl - c.x, bz = P.z + d.z * hl - c.z, r = Math.hypot(bx, bz), need = .36 * (1 - smooth(s.y + .35, s.y + .5, P.y)); if (r < need) { const a = Math.max(bz, .1), l = Math.hypot(bx, a); P.x += bx / l * (need - r); P.z += a / l * (need - r) + Math.max(0, -bz); }
+    const k = dt > 0 && K.t > 0 ? 1 - Math.exp(-16 * dt) : 1; K.t = 1; K.p.lerp(P, k); K.d.lerp(d, k).normalize(); K.n.set(-K.d.x * .16, 1, -K.d.z * .16).normalize(); I.p.copy(K.p); I.d = K.d; I.n = K.n; I.w = 1; const g = this.grip[1]; this.grip[1] = .3; this.solve(); this.grip[1] = g; I.w = 0;
+  }
   shoulder(sg, out = V()) { const i = sg > 0 ? UAL : UAR, j = this.h.J[i]; return this.pt(i, j.x, j.y, j.z, out); }
   headPos(out = V()) { const h = this.h.head; return this.pt(HEAD, h.x, h.y, h.z, out); }
   chestPos(out = V()) { return this.pt(CHEST, 0, 1.3, 0, out); }

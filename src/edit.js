@@ -72,7 +72,7 @@ export const Edit = {
   outro(b, rdt) {
     const { h, r } = E, s = h.spec; if (E.seg !== 9999) { E.seg = 9999; for (const q of E.all) { q.ch.playback = false; q.ch.visible = q === h; } h.ch.setLod?.(0); hoop.visible = false; tr.clear(); ball.visible = true; h.ch.sil(0); h.pos.set(0, 0, 4); h.y = 0; h.ch.pitch = h.ch.roll = 0; h.ch.yaw = .15; h.act(pick([PO.point, PO.flexUp, PO.menuA]), { fade: .001, hold: true }); h.ch.face(0); h.ch.auraTo = 1; setVoid(2, '#ffffff', s.voidB, s.voidA, .25); inkHit(s.c2); kick(1.2, .06, .2, 1); A.sfx('impact', { v: .6 }); shot(t => camSet(c1.set(.5 - t * .12, .75, 4 + (3.1 - t * .22) * fit()), c2.set(0, 1.12, 4), 46, -.06)); }
     if (b > 1 && !E.o1) { E.o1 = 1; word(s.name, { font: 'dela', size: .85, y: .5, rot: -.06, col: '#fff', stroke: s.c1, dur: 1.8, anim: 'slam' }); kick(.5, .03); } if (b > 2 && !E.o2) { E.o2 = 1; word('ДАНК', { font: 'dela', size: .3, y: -.72, rot: -.06, col: s.c2, stroke: s.ink, dur: 1.4, anim: 'slam' }); kick(.4, .03); ink([.05, '#0a0508', '#fff'], [.05, '#fff', '#0a0508']); }
-    h.update(rdt, rdt, r, ball); h.ch.palm(-1, ball.pos); h.ch.update(rdt, rdt); if (b > 5) { const d = E.done; this.stop(); d(); }
+    h.update(rdt, rdt, r, ball); h.ch.carry(rdt); h.ch.palm(-1, ball.pos); h.ch.update(rdt, rdt); if (b > 5) { const d = E.done; this.stop(); d(); }
   },
 };
 const h_s = (p, k) => p.ch.sil(k);

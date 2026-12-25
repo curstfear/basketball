@@ -37,7 +37,7 @@ const MENU_ACT = { ren: ['skillTaunt', 'celebrate2'], yuki: ['celebrate4', 'cele
 const buf = PO.idle.slice(), tv = V();
 function menuStep(dt) {
   const m = menu, c = m?.ch; if (!c || !m.pose) return; m.t += dt; m.next -= dt; m.tw += dt; if (m.next < 0) { m.from = c.pose.slice(); m.clip = null; if ((m.k || 0) % 2 === 0) { const L = MENU_ACT[byId(m.id)?.kin || m.id] || MENU_ACT.ren; m.clip = PO.C[L[(m.ka = (m.ka || 0) + 1) % L.length]]; } m.pose = PO[(MOVES3[m.id] || MOVES3[byId(m.id)?.ultKind] || MOVES3.ren)[(m.k = (m.k || 0) + 1) % 3]]; m.tw = 0; m.next = m.clip ? Math.min(3, PO.len(m.clip) + .5) : 2.8; }
-  const b = Math.sin(m.t * 2.2) * .012; if (m.clip) PO.sample(m.clip, m.tw, buf); else buf.set(m.pose); buf[0] += b; buf[1] += Math.sin(m.t * 1.1) * .018; buf[8] -= Math.sin(m.t * 1.1) * .03; buf[13] += Math.sin(m.t * .7) * .07; buf[9] -= b * 2; buf[16] += b; buf[24] += b; const u = clamp(m.tw / .35); PO.mixPose(c.pose, m.from, buf, PO.E.back(u) > 1 ? 1 : PO.E.back(u)); m.spin = damp(m.spin, 0, 5, dt); c.yaw = damp(c.yaw, .12 + m.spin, 10, dt); const inn = PO.E.out3(clamp(m.t / .4)); c.pos.set((1 - inn) * m.dir * 2.2, 0, 0); c.solve(); c.update(dt, dt); c.palm(-1, ball.pos); ball.spin.set(0, 7, 0); ball.visible = true; ball.update(dt);
+  const b = Math.sin(m.t * 2.2) * .012; if (m.clip) PO.sample(m.clip, m.tw, buf); else buf.set(m.pose); buf[0] += b; buf[1] += Math.sin(m.t * 1.1) * .018; buf[8] -= Math.sin(m.t * 1.1) * .03; buf[13] += Math.sin(m.t * .7) * .07; buf[9] -= b * 2; buf[16] += b; buf[24] += b; const u = clamp(m.tw / .35); PO.mixPose(c.pose, m.from, buf, PO.E.back(u) > 1 ? 1 : PO.E.back(u)); m.spin = damp(m.spin, 0, 5, dt); c.yaw = damp(c.yaw, .12 + m.spin, 10, dt); const inn = PO.E.out3(clamp(m.t / .4)); c.pos.set((1 - inn) * m.dir * 2.2, 0, 0); c.carry(dt); c.update(dt, dt); c.palm(-1, ball.pos); ball.spin.set(0, 7, 0); ball.visible = true; ball.update(dt);
   const p = innerWidth < innerHeight; if (p) camSet(V(.0, 1.02, 5.2), V(0, .72, 0), 40, -.035); else { const g = STG[stage] || STG.menu; if (stage === 'fighter') { const f = ui.gap?.() ?? .34, x = (.5 - f) * 2 * 4.3 * Math.tan(17.5 * Math.PI / 180) * innerWidth / innerHeight; g[0][0] = x + .03; g[1][0] = x; } mc.lerp(tv.set(...g[0]), 1 - Math.exp(-7 * dt)); ml.lerp(tv.set(...g[1]), 1 - Math.exp(-7 * dt)); camSet(mc, ml, g[2], -.035); }
 }
 
@@ -69,7 +69,7 @@ function step(rdt, draw = true) {
   const dt = S.mode === 'edit' ? rdt : timeStep(rdt); LIGHT.time.value = (LIGHT.time.value + rdt) % 1000; sunDir.copy(LIGHT.dir.value);
   if (!paused) {
     if (S.mode === 'menu') menuStep(rdt);
-    else if (S.mode === 'edit' && M) { if (Edit.on) Edit.update(rdt); else { const h = star(); h.update(rdt, rdt, null, ball); h.ch.palm(-1, ball.pos); h.ch.update(rdt, rdt); ball.update(rdt); } runCam(rdt, dt); }
+    else if (S.mode === 'edit' && M) { if (Edit.on) Edit.update(rdt); else { const h = star(); h.update(rdt, rdt, null, ball); h.ch.carry(rdt); h.ch.palm(-1, ball.pos); h.ch.update(rdt, rdt); ball.update(rdt); } runCam(rdt, dt); }
     else if (M && S.mode !== 'load') { updateMatch(dt, rdt); if (M && !runCam(rdt, dt)) playCam(rdt); }
     if (S.mode !== 'menu') { court.update(S.mode === 'edit' ? rdt : dt); hoop.update(S.mode === 'cine' ? Cine.dt : dt); } updateFx3d(S.mode === 'cine' ? Cine.dt : dt, rdt); updateFx(rdt);
   }
