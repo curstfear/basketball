@@ -344,6 +344,10 @@ function stepShot(p) { // release timing
   } else if (p.launch > 0) { p.launch -= M.dt; if (p.launch <= 0 && p.has) { launch(p); if (p.team) ui.hud.warn(null); } }
 }
 function stepDunk(p) {
+  if (!p.has && !p.dk.slam && !(B.st === 'pass' && B.to === p)) { // the ball is gone (stolen, or the lob was cut off): come down instead of staying in the air
+    if (p.dk.cut === 1) { endVoid(); fx.linesHold = 0; } p.ch.auraTo = 0; if (M.aim?.who === p) { M.aim = null; ui.hud.target?.(null); } if (S.cam && p === M.hero) S.cam = null; if (p === M.hero) { M.press = null; ui.hud.ring(null); }
+    p.hangP = PO.land; p.hangD = 0; p.hard = false; p.grabK = null; p.set('hang', .16); p.ch.spin = 0; return;
+  }
   const d = p.dk, h = M.hero, mine = p.team === 0; if (d.q >= 0 && !d.rel && d.u > .57) { d.rel = true; if (d.q === 2) perfectFx(p); } if (d.q < 0 && !d.alley && !d.rel && d.u > .72) { d.rel = true; d.q = 0; M.press = null; }
   if (d.cut === 0 && d.u > .36) { d.cut = 1; if (d.fancy) { if (mine || !M.aim) slow(mine ? .3 : .42, mine ? .62 : .34); } else if (mine) slow(.62, .3, false); for (let i = 0; i < 3; i++) later(i * .1, () => p.ch.ghost(.3, .6)); fx.linesHold = .5; p.ch.auraTo = .9; if (mine && !d.alley && d.fancy) { const s = p.spec; later(.14, () => { if (p.state !== 'dunk') return; setVoid(pick([0, 1]), s.voidA, s.voidB, s.voidC, rand(-.6, .6)); hoop.visible = false; M.all.forEach(q => { q.ch.visible = q === p; }); A.sfx('reverse', { v: .5 }); }); } }
   if (d.cut === 1 && d.u > .6) { d.cut = 2; endVoid(); fx.linesHold = 0; p.ch.auraTo = 0; }
