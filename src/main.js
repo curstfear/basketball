@@ -1,5 +1,5 @@
 import { S, V, timeStep, runCam, shot, camSet, fit, fx, clamp, lerp, damp, camBase } from './core.js';
-import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, post, resize } from './gfx.js';
+import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, post, resize, sunDir } from './gfx.js';
 import { Char, LIGHT, loadHuman, loadShared } from './char.js';
 import * as PO from './poses.js';
 import { ROSTER, byId } from './roster.js';
@@ -57,7 +57,7 @@ const cb = {
 // ---------------------------------------------------------------- frame loop
 let last = performance.now();
 function step(rdt, draw = true) {
-  const dt = S.mode === 'edit' ? rdt : timeStep(rdt); LIGHT.time.value = (LIGHT.time.value + rdt) % 1000;
+  const dt = S.mode === 'edit' ? rdt : timeStep(rdt); LIGHT.time.value = (LIGHT.time.value + rdt) % 1000; sunDir.copy(LIGHT.dir.value);
   if (!paused) {
     if (S.mode === 'menu') menuStep(rdt);
     else if (S.mode === 'edit' && M) { if (Edit.on) Edit.update(rdt); else { const h = star(); h.update(rdt, rdt, null, ball); h.ch.palm(-1, ball.pos); h.ch.update(rdt, rdt); ball.update(rdt); } runCam(rdt, dt); }

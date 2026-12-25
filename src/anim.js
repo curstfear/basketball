@@ -22,7 +22,12 @@ function samp(c, f, out) { // f in frames; loops wrap, the last frame of a loop 
 }
 
 // ---------- clips. KEY: seconds of the moment that matters (release, contact, slam, the ball leaving or touching the hand)
-export const KEY = { cross: .17, legs: .18, behind: .2, spin: .2, step: .3, hesi: .26, dashOff: .1, dashDef: .08, passChest: .16, passOver: .23, passNoLook: .17, catch: .06, layupR: .56, layupL: .56, alley: .68, rebound: .38, contest: .16, screen: .18, steal: .1, blockSwat: .42, shoot: .56, fade: .56, floater: .42, fall: .42, getup: .7, land: .05 };
+export const KEY = { cross: .17, legs: .18, behind: .2, spin: .2, step: .3, hesi: .26, dashOff: .1, dashDef: .08, passChest: .16, passOver: .23, passNoLook: .17, catch: .06, layupR: .56, layupL: .56, alley: .68, rebound: .38, contest: .16, screen: .18, steal: .1, blockSwat: .42, shoot: .56, fade: .56, floater: .42, fall: .42, getup: .7, land: .05,
+  skillTaunt: .35, skillFreeze: .32, skillBlink: .27, skillClone: .4, skillRoar: .3, skillWhirl: .22, skillStomp: .3, skillGrab: .21, skillFocus: .43, skillWall: .23, snatch: .17, doublecross: .14, doublecross2: .32, shamgod: .29 };
+// clips that turn the whole body: [from, to, turns]. Add an.turn(name, t) to the yaw
+export const SPIN = { skillWhirl: [.12, .54, 2], skillClone: [.18, .46, .5] };
+// dribble moves: swap = the ball ends in the other hand; hits = when it meets the floor or the other hand
+export const DRX = { snatch: { swap: true, hits: [.17] }, doublecross: { swap: false, hits: [.14, .32] }, shamgod: { swap: true, hits: [.15, .29] } };
 // take-off and touch-down of the clips that leave the ground, seconds and peak height in metres (MAIN moves player.y)
 export const AIR = { layupR: [.27, .84, .75], layupL: [.27, .84, .75], alley: [.16, .8, .95], rebound: [.14, .7, .75], blockSwat: [.1, .72, 1], shoot: [.15, .97, .62], fade: [.15, .97, .62], floater: [.16, .74, .45] };
 const hand = n => PO.DR[n] || PO.C[n], len = n => (hand(n) ? PO.len(hand(n)) : 0); // DR first: C.legs is a dunk
@@ -50,6 +55,7 @@ export class Anim {
   dur(name) { const c = M[name]; return c ? (c.n - (c.loop ? 0 : 1)) / c.fps : len(name); }
   clip(name, t, buf) { if (name === 'layupL' && M.layupR) { this.clip('layupR', t, buf); buf.set(PO.mirror(buf)); return buf; } const c = M[name]; if (!this.mvd) this.moving = false; if (c) return samp(c, t * c.fps, buf); const h = hand(name); if (h) { // hips and legs lead, the torso follows, hands arrive on time: no pose-to-pose stops
       PO.sample(h, t, buf); PO.sample(h, t + .035, T3); PO.sample(h, t + .018, T4); buf.set(T3.subarray(0, 6), 0); buf.set(T3.subarray(31, 45), 31); buf.set(T4.subarray(6, 12), 6); return buf; } buf.set(PO.idle); return buf; }
+  turn(name, t) { const s = SPIN[name]; return s ? smooth(s[0], s[1], t) * s[2] * TAU : 0; }
   has(name) { return !!(M[name] || hand(name)); }
 
   // full body pose for the current speed. mx (left +), mz (forward +): unit direction in the body frame, sp in m/s

@@ -1,6 +1,6 @@
 // Locations: sky, city, fence, mural wall, crowd, painted asphalt court, hoop with simulated net
 import * as THREE from 'three';
-import { scene, world, renderer, camera, V, clamp, lerp, damp, canvasTex } from './gfx.js';
+import { scene, world, renderer, camera, V, clamp, lerp, damp, canvasTex, post } from './gfx.js';
 import { LIGHT } from './char.js';
 import { RIM, BOARD, COURT } from './const.js';
 
@@ -20,9 +20,13 @@ export const THEMES = {
     floor: { outer: '#2f7d72', court: '#d08a45', key: '#234288', line: '#ffffff', art: '#c9731f' }, kanji: '雷', mural: ['#ffe23a', '#ff7a1a', '#12306e', '#22c0e8'], crowd: '#dcdcea', amb3: ['petal', '#d8f08a'], feat: 'park', wet: .28, ground: '#8f9a90' },
   kage: { sky: 'kage', dir: [.42, .8, .36], sun: '#b9b2ff', shade: '#3a3180', charShade: '#6a5cb4', amb: '#dcd4ff', rim: '#ff9af0', fog: '#3b2270', fogK: .016, night: 1, lampCol: '#ffe6b0',
     floor: { outer: '#1a1c3e', court: '#3a2a70', key: '#c02a8a', line: '#f2e6ff', art: '#53399a' }, kanji: '影', mural: ['#ff4ad0', '#7a2cff', '#0d0b2a', '#2ce0ff'], crowd: '#8a76d0', amb3: ['mote', '#c79aff'], feat: 'neon', wet: 1.5, ground: '#1b1a38' },
-  ryuga: { sky: 'ryuga', dir: [.3, .74, -.5], sun: '#ffb8a0', shade: '#5a2844', charShade: '#7c3a52', amb: '#ffd8d0', rim: '#ff4a4a', fog: '#5a0c1c', fogK: .012, night: .55, lampCol: '#ffb060',
+  ryuga: { sky: 'ryuga', dir: [.3, .74, -.5], sun: '#ffb8a0', shade: '#84405c', charShade: '#9a566e', skyl: '#b0506a', amb: '#ffd8d0', rim: '#ff4a4a', fog: '#5a0c1c', fogK: .012, night: .55, lampCol: '#ffb060',
     floor: { outer: '#231a28', court: '#3c2e3e', key: '#93172a', line: '#ffe6da', art: '#8a1f30' }, kanji: '王', mural: ['#ff4a3a', '#a01024', '#170a1c', '#ffd08a'], crowd: '#a84a52', amb3: ['ember', '#ff7a3a'], feat: 'shrine', wet: .9, ground: '#2a1218' },
 };
+
+// film grade per location: shadow tint, highlight tint, contrast, glow; sun position for the lens haze
+const GRADE = { ren: ['#2a1238', '#ffdca8', .22, .62], yuki: ['#16264a', '#fff6ea', .20, .28], kai: ['#14223c', '#fff3d2', .28, .45], kage: ['#140a34', '#ffd0f4', .26, .85], ryuga: ['#22060e', '#ffcaa8', .10, .75] };
+function gradeU(T) { const id = Object.keys(THEMES).find(k => THEMES[k] === T) || 'ren', g = GRADE[id]; post.uSh.value.set(g[0]); post.uHi.value.set(g[1]); post.uCon.value = g[2]; post.uBloom.value = g[3]; post.uSunC.value.set(T.sun); post.uSunK.value = T.night > .9 ? 0 : 1; }
 
 // ================= shared env material =================
 const U = { uMap: { value: null }, uSun: { value: hx('#fff') }, uShade: { value: hx('#888') }, uL: LIGHT.dir, uFog: { value: hx('#fff') }, uFogK: { value: .01 }, uNight: { value: 0 }, uLamp: { value: hx('#fff') }, uTime: { value: 0 } };
@@ -35,7 +39,7 @@ float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){ vec3 c=vC; float em=vFx.x; vec3 N=normalize(vN); vec3 V=normalize(cameraPosition-vW); if(vFx.y>0.||dot(N,V)>=0.){} else N=-N;
  if(vCell.z>0.){ vec2 f=fract(vUv); vec2 dx=dFdx(vUv)*vCell.zw,dy=dFdy(vUv)*vCell.zw; vec4 t=textureGrad(uMap,vCell.xy+(f*.985+.0075)*vCell.zw,dx,dy); if(t.a<.35) discard; c*=t.rgb/t.a;
    if(t.a<.8&&(vCell.y>.7||(vCell.x<.2&&vCell.y<.3))){ vec2 id=floor(vUv*4.); float q=h2(id+floor(vCell.xy*8.+.5)*7.3); float on=step(1.-.62*uNight,q)*step(.05,uNight); vec3 R=reflect(-V,N); c=mix(c,uFog*1.05,.22+.35*clamp(R.y,0.,1.)); c=mix(c,mix(uLamp,vec3(.75,.9,1.),step(.8,h2(id*3.1)))*(.75+.5*h2(id+9.)),on*.92); if(on>.5) em=1.; } }
- float d=dot(N,uL); float l=smoothstep(-.05,.35,d); float sky=.5+.5*N.y; vec3 s=c*uShade*(.72+.42*sky); if(vFx.y>0.) l=smoothstep(-.35,.5,d); vec3 o=mix(s,c*uSun,l); o=mix(o,c,clamp(em,0.,1.)); o+=c*max(em-1.,0.);
+ float d=dot(N,uL); float l=smoothstep(-.05,.35,d); float sky=.5+.5*N.y; vec3 s=c*mix(uShade*.62,uShade*1.18,sky); s+=c*uSun*.10*(1.-sky)*exp(-max(vW.y,0.)*.35); if(vFx.y>0.) l=smoothstep(-.35,.5,d); vec3 o=mix(s,c*uSun*(.90+.18*clamp(d,0.,1.)),l); o=mix(o,c,clamp(em,0.,1.)); o+=c*max(em-1.,0.);
  float dist=length(cameraPosition-vW); float fg=1.-exp(-max(dist-14.,0.)*uFogK); fg*=exp(-max(vW.y,0.)*.012); if(em>.44&&em<.7) fg*=.42; o=mix(o,uFog,clamp(fg,0.,.93)*(1.-.55*clamp(em,0.,1.)*uNight)); gl_FragColor=vec4(o,1.); }` });
 
 // ================= geometry merger =================
@@ -260,7 +264,7 @@ void main(){ vec2 uv=vUv; vec2 w=vec2(${FX0.toFixed(2)}+uv.x*${FW.toFixed(2)},${
 export let theme = null;
 export function setTheme(id) { // sync build; the painted sky image streams in, returned promise resolves when it is on
   const T = THEMES[id] || THEMES.kai; if (T === curT) return preloadSky(id); curT = T; theme = T; const fl = flipped; court.flip(0);
-  LIGHT.dir.value.set(...T.dir).normalize(); LIGHT.shade.value.set(T.charShade); LIGHT.amb.value.set(T.amb); LIGHT.rim.value.set(T.rim); U.uSun.value.set(T.sun); U.uShade.value.set(T.shade); U.uFog.value.set(T.fog); U.uFogK.value = T.fogK; U.uNight.value = T.night; U.uLamp.value.set(T.lampCol); floorU.uWet.value = T.wet; crowdU.uTint.value.set(T.crowd);
+  LIGHT.dir.value.set(...T.dir).normalize(); LIGHT.shade.value.set(T.charShade); LIGHT.amb.value.set(T.amb); LIGHT.rim.value.set(T.rim); LIGHT.sky.value.set(T.skyl || T.shade).lerp(hx('#ffffff'), .28); LIGHT.bounce.value.set(T.floor.court).lerp(hx(T.sun), .25); gradeU(T); U.uSun.value.set(T.sun); U.uShade.value.set(T.shade); U.uFog.value.set(T.fog); U.uFogK.value = T.fogK; U.uNight.value = T.night; U.uLamp.value.set(T.lampCol); floorU.uWet.value = T.wet; crowdU.uTint.value.set(T.crowd);
   atlasTex?.dispose(); atlasTex = canvasTex(2048, 2048, g => drawAtlas(g, T), { aniso: 8 }); atlasTex.premultiplyAlpha = true; U.uMap.value = atlasTex; if (!crowdTex) { crowdTex = canvasTex(CN * 160, 512, drawCrowd); crowdU.uMap.value = crowdTex; fenceMat.uniforms.uMap.value = fenceTex(); fenceMesh = new THREE.Mesh(fenceGeo(), fenceMat); fenceMesh.renderOrder = -5; env.add(fenceMesh); crowdMesh = buildCrowd(); env.add(crowdMesh); }
   fenceMat.uniforms.uC.value.set(T.sun).multiplyScalar(T.night > .9 ? .42 : T.feat === 'shrine' ? .5 : .85); if (envMesh) { env.remove(envMesh); envMesh.geometry.dispose(); } envMesh = new THREE.Mesh(buildEnv(T), envMat); envMesh.frustumCulled = false; env.add(envMesh); if (ambMesh) { env.remove(ambMesh); ambMesh.geometry.dispose(); ambMesh.material.dispose(); } ambMesh = buildAmbient(T); env.add(ambMesh);
   if (T.feat === 'shrine') { skyU.uMoonK.value = 1; skyU.uMoonD.value.set(.14, .235, -1).normalize(); skyU.uMoonR.value = .19; if (!T._moon) T._moon = bake(1024, 1024, 'uniform sampler2D uM; void main(){ float l=texture2D(uM,vUv).r; gl_FragColor=vec4(mix(vec3(.28,.0,.03),mix(vec3(.93,.10,.09),vec3(1.,.62,.42),smoothstep(.6,1.,l)),smoothstep(.12,.72,l)),1.); }', { uM: { value: moonTexture() } }).texture; skyU.uMoon.value = T._moon; } else skyU.uMoonK.value = 0;

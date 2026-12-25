@@ -113,7 +113,9 @@ const tmp = new Float32Array(PN);
 export function sample(clip, t, out) {
   if (clip.m) return clip.m(t, out); // captured version, hung on the clip by anim.js once mocap.bin is in
   let i = 0; while (i < clip.length - 1 && clip[i + 1][0] <= t) i++; if (i >= clip.length - 1) { out.set(clip[clip.length - 1][1]); return out; }
-  const a = clip[i], b = clip[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])); return mixPose(out, a[1], b[1], (b[2] || E.io)(u));
+  const a = clip[i], b = clip[i + 1], u = clamp((t - a[0]) / (b[0] - a[0])); mixPose(out, a[1], b[1], (b[2] || E.io)(u));
+  if (a[1] === b[1] && i > 0 && u > 0) { const q = clip[i - 1][1], k = .075 * Math.sin(Math.PI * Math.sqrt(u)); for (let j = 0; j < 31; j++) out[j] += clamp((b[1][j] - q[j]) * k, -.09, .09); } // a held pose keeps drifting the way it came from, then settles
+  return out;
 }
 export const len = c => c[c.length - 1][0];
 
@@ -173,9 +175,11 @@ const gu1 = P({ hy: -.62, hx: .06, hz: -.05, hr: [-.1, -.5, 0], sp: [.4, .1, 0],
 const cbA = P({ hy: -.14, sp: [-.1, .2, 0], ch: [-.16, .15, 0], hd: [-.2, -.1, 0], rh: [.18, .28, .5], re: [.9, -.8, -.2], rt: 2.6, rb: .8, lh: [.4, -.5, .3], lt: 1.6, lb: .7, lf: [.24, 0, .12], rf: [.24, 0, -.1] });
 const cbB = P({ hy: -.24, sp: [.24, -.3, 0], ch: [.1, -.25, 0], hd: [-.1, .2, 0], rh: [.12, -.3, .5], re: [.9, -.2, -.8], rt: 2.4, rb: .8, lh: [.5, -.4, .4], lt: 1.6, lb: .7, lf: [.26, 0, .12], rf: [.26, 0, -.1] });
 const armsUp = P({ hy: -.02, sp: [-.1, 0, 0], ch: [-.16, 0, 0], hd: [-.35, 0, 0], lh: [.5, .84, .1], rh: [.5, .84, .1], lt: 2.4, rt: 2.4, lb: -.2, rb: -.2, lf: [.2, 0, .04], rf: [.2, 0, -.04] });
+const armsJump = P({ hy: .38, lf: [.2, .78, -.12], lp: 1, rf: [.2, .6, -.3], rp: 1, lk: [.5, 0, 1] }, armsUp), armsPump = P({ hy: -.16, sp: [.05, 0, 0], ch: [0, 0, 0], hd: [-.2, 0, 0], lh: [.62, .28, .3], rh: [.62, .28, .3], le: [.8, -.8, 0], re: [.8, -.8, 0], lk: [.4, 0, 1], rk: [.4, 0, 1] }, armsUp);
+const roarIn = P({ hy: -.32, sp: [.5, 0, 0], ch: [.3, 0, 0], hd: [0, 0, 0], lh: [-.3, -.35, .45], rh: [-.3, -.35, .45], le: [1, -.2, 0], re: [1, -.2, 0], lf: [.28, 0, .06], rf: [.28, 0, -.06], lk: [.5, 0, 1], rk: [.5, 0, 1] });
 const ice = P({ hy: -.05, hr: [0, -.2, .03], sp: [.02, .05, 0], ch: [-.05, .05, 0], hd: [-.05, .1, 0], rh: [-.5, -.18, .4], re: [1, -.4, 0], rt: .6, lh: [.3, -.6, .2], lf: [.18, 0, .1], rf: [.16, 0, -.06] });
 const ice2 = P({ rh: [-.35, .0, .44], hd: [-.02, -.12, .06], ch: [-.05, -.06, 0] }, ice);
-const hush = P({ hy: -.05, hr: [0, -.3, 0], sp: [.06, -.06, 0], ch: [0, -.06, 0], hd: [.02, .34, .05], rh: [-.36, .16, .4], re: [.8, -.9, 0], rt: 1.3, lh: [.4, -.58, -.02], le: [1, .1, -.6], lf: [.2, 0, .12], rf: [.18, 0, -.1] });
+const hush = P({ hy: -.05, hr: [0, -.3, 0], sp: [.06, -.06, 0], ch: [0, -.06, 0], hd: [.02, .34, .05], rh: [-.4, .02, .36], re: [.75, -1, .1], rt: .9, rb: .1, lh: [.4, -.58, -.02], le: [1, .1, -.6], lf: [.2, 0, .12], rf: [.18, 0, -.1] });
 const handsHips = P({ hy: -.06, sp: [.16, 0, 0], ch: [.06, 0, 0], hd: [.24, 0, 0], lh: [.3, -.62, -.04], rh: [.3, -.62, -.04], le: [1, 0, -.5], re: [1, 0, -.5], lt: .4, rt: .4, lf: [.2, 0, .04], rf: [.2, 0, -.06] });
 const headGrab = P({ hy: -.1, sp: [-.08, 0, 0], ch: [-.05, 0, 0], hd: [.12, 0, 0], lh: [-.12, .46, .1], rh: [-.12, .46, .1], le: [1, .2, .3], re: [1, .2, .3], lt: 2.4, rt: 2.4, lf: [.2, 0, .04], rf: [.2, 0, -.06] });
 const knees = P({ hy: -.2, hz: -.1, hr: [.2, 0, 0], sp: [.62, 0, 0], ch: [.2, 0, 0], hd: [-.3, 0, 0], lh: [.14, -.86, .3], rh: [.14, -.86, .3], le: [1, 0, -.2], re: [1, 0, -.2], lt: 1.8, rt: 1.8, lf: [.26, 0, .02], rf: [.26, 0, -.04] });
@@ -194,9 +198,9 @@ Object.assign(C, {
   floater: [[0, luStep], [.12, luPlant, E.io], [.3, shSet, E.out], [.42, shRel, E.back], [.66, shRel, E.lin], [.84, land, E.out], [1.05, idle, E.io]],
   getup: [[0, fallC], [.3, fallC, E.lin], [.62, gu1, E.io], [1, ready, E.io]],
   land: [[0, land], [.1, land, E.lin], [.36, idle, E.io]],
-  celebrate1: [[0, idle], [.22, cbB, E.out], [.4, cbA, E.snap], [.62, cbB, E.io], [.8, cbA, E.snap], [1.02, cbB, E.io], [1.2, cbA, E.snap], [2, cbA, E.lin]],
-  celebrate2: [[0, idle], [.3, flexUp, E.back], [1.2, flexUp, E.lin], [1.5, roar, E.snap], [2.2, roar, E.lin]],
-  celebrate3: [[0, idle], [.25, blockCrouch, E.out], [.45, armsUp, E.snap], [2, armsUp, E.lin]],
+  celebrate1: [[0, idle], [.22, cbB, E.out], [.4, cbA, E.snap], [.62, cbB, E.io], [.8, cbA, E.snap], [1.02, cbB, E.io], [1.2, cbA, E.snap], [1.5, cbA, E.lin], [1.72, roar, E.snap], [2.2, roar, E.lin]],
+  celebrate2: [[0, idle], [.18, blockCrouch, E.out], [.4, flexUp, E.back], [.95, flexUp, E.lin], [1.15, roarIn, E.io], [1.32, roar, E.snap], [2.2, roar, E.lin]],
+  celebrate3: [[0, idle], [.2, blockCrouch, E.out], [.36, armsJump, E.snap], [.52, armsJump, E.lin], [.68, land, E.in], [.9, armsUp, E.back], [1.1, armsPump, E.io], [1.3, armsUp, E.back], [1.5, armsPump, E.io], [1.7, armsUp, E.back], [2.1, armsUp, E.lin]],
   celebrate4: [[0, idle], [.35, ice, E.io], [.6, ice2, E.io], [.85, ice, E.io], [1.1, ice2, E.io], [1.35, ice, E.io], [2, ice, E.lin]],
   celebrate5: [[0, idle], [.4, hush, E.io], [2, hush, E.lin]],
   celebrate6: [[0, idle], [.3, point, E.back], [1.2, point, E.lin], [1.6, cross, E.io], [2.4, cross, E.lin]],
@@ -205,4 +209,89 @@ Object.assign(C, {
   bench: [[0, handsHips], [3, handsHips, E.lin]],
 });
 C.layupL = C.layupR.map(k => [k[0], mirror(k[1]), k[2]]); C.blockSwat = [[0, ready], [.09, blockCrouch, E.out], [.24, blockUp, E.snap], [.32, blockUp, E.lin], [.4, swat, E.snap], [.62, swat, E.lin], [.78, land, E.io], [1, ready, E.io]];
+// ---- second set of dunks. The ball sits in the right hand (two: both). Spin and flip are turned by the player, not by the pose
+const ebHigh = P({ sp: [.42, -.15, .1], ch: [.3, -.1, 0], hd: [-.2, .1, 0], rh: [-.25, -.72, .55], lh: [.7, .35, .3], lf: [.1, .98, .55], lp: -.3, rf: [.22, .18, -.52], rp: 1 }, btl);
+const ebTake = P({ sp: [.3, .2, -.1], ch: [.15, .25, 0], hd: [-.3, -.2, 0], rh: [.35, -.78, -.2], lh: [.75, .3, .1], lf: [.2, .8, .4], lp: .2, rf: [.2, .3, -.5], rp: 1 }, ebHigh);
+const rvScoop = P({ hr: [-.1, 0, 0], sp: [.12, .1, 0], ch: [.05, .15, 0], hd: [-.3, .1, 0], rh: [.05, -.35, .8], re: [.7, -.5, -.5], rt: 2.4, lh: [.7, .1, .4], lf: [.16, .55, .3], lp: .4, rf: [.16, .3, -.45], rp: 1 }, cockTom);
+const rvUp = P({ hr: [-.2, 0, 0], sp: [-.36, 0, 0], ch: [-.42, 0, .05], hd: [-.5, .15, 0], rh: [.06, 1, .02], re: [.9, .1, .5], rt: 2.4, rb: -.5, lh: [.85, .2, .1], lf: [.2, .42, -.42], lp: 1, rf: [.18, .25, -.6], rp: 1, lk: [.6, 0, 1], rk: [.5, 0, 1] }, cockTom);
+const rvSlam = P({ hr: [.08, 0, 0], sp: [-.3, 0, 0], ch: [-.38, 0, .05], hd: [-.25, .2, 0], rh: [.06, .74, -.66], re: [.9, .5, .3], rb: 1.1, lh: [.95, -.05, .3], lf: [.3, .6, .25], lp: .3, rf: [.28, .5, .05], rp: .5 }, rvUp);
+const scBow = P({ hr: [.12, 0, 0], sp: [-.45, 0, 0], ch: [-.5, 0, 0], hd: [-.45, 0, 0], rh: [-.1, .66, -.55], lh: [-.1, .66, -.55], lf: [.16, .8, -.62], lp: 1.2, rf: [.16, .74, -.66], rp: 1.2, lk: [.5, -.3, 1], rk: [.5, -.3, 1] }, cock2h);
+const scUp = P({ hr: [0, 0, 0], sp: [-.4, 0, 0], ch: [-.42, 0, 0], hd: [-.55, 0, 0], rh: [.02, 1, -.02], lh: [.02, 1, -.02], rt: 2.6, lt: 2.6, rb: -.6, lb: -.6 }, scBow);
+const scSlam = P({ sp: [-.36, 0, 0], ch: [-.4, 0, 0], hd: [-.3, 0, 0], rh: [-.02, .7, -.7], lh: [-.02, .7, -.7], rb: 1.1, lb: 1.1, lf: [.3, .66, -.2], lp: .8, rf: [.3, .6, -.28], rp: .8 }, scUp);
+const dcShow = P({ hr: [-.08, 0, 0], sp: [-.2, 0, 0], ch: [-.22, 0, 0], hd: [-.25, 0, 0], lh: [0, .92, .35], rh: [0, .92, .35], lf: [.15, .1, -.4], lp: 1, rf: [.15, .16, -.5], rp: 1 }, reach2);
+const dcClutch = P({ hr: [.12, 0, 0], sp: [.34, 0, 0], ch: [.2, 0, 0], hd: [-.5, 0, 0], lh: [-.12, -.3, .6], rh: [-.12, -.3, .6], le: [1, 0, -.6], re: [1, 0, -.6], lt: 1.6, rt: 1.6, lb: -.3, rb: -.3, lf: [.24, .56, -.06], lp: .8, rf: [.24, .48, -.16], rp: .9, lk: [.7, 0, 1], rk: [.7, 0, 1] }, dcShow);
+const crIn = P({ hr: [0, .1, 0], sp: [.22, .35, 0], ch: [.12, .35, 0], hd: [-.3, -.4, 0], rh: [-.42, -.22, .4], re: [1, .15, .2], rt: 1, rb: .9, lh: [.6, .4, .5], lf: [.18, .62, .4], lp: .2, rf: [.18, .3, -.48], rp: 1 }, cockTom);
+const crSwing = P({ hr: [-.05, -.25, 0], sp: [0, -.5, .1], ch: [-.1, -.5, .05], hd: [-.2, .8, 0], rh: [.7, -.45, -.65], re: [.8, .3, -.8], rt: 1.2, rb: .8, lh: [.5, .55, .6], lf: [.2, .6, .4], rf: [.2, .4, -.52], rp: 1 }, cockTom);
+const elUp = P({ hr: [-.1, -.1, 0], sp: [-.14, -.25, .06], ch: [-.14, -.3, .08], hd: [-.35, .3, 0], rh: [.12, 1, -.05], re: [.9, .2, .2], rb: -.2, lh: [.8, .3, .3], lf: [.2, .78, .34], lp: .4, rf: [.18, .3, -.45], rp: 1 }, reach);
+const elSlam = P({ hr: [.05, .1, .05], sp: [.18, .2, .05], ch: [.15, .25, .08], hd: [-.2, -.2, 0], rh: [.12, .12, .55], re: [.35, 1, .5], rt: 2.4, rb: .3, lh: [.9, .35, -.2], lf: [.32, .62, .3], lp: .3, rf: [.28, .45, .05], rp: .6 }, slam);
+export const hangElbow = P({ hr: [-.15, .1, .1], sp: [0, .1, .05], ch: [.05, .1, .1], hd: [.1, .3, 0], rh: [.12, .1, .5], re: [.35, 1, .5], rt: 2.4, rb: .5, lh: [.55, -.6, .35], lf: [.16, .22, .3], lp: .8, rf: [.18, .1, .12], rp: .9 }, elSlam);
+const fin = (a, b, c, h = .62) => [[h, a, E.lin], [.69, b, E.in], [.76, c, E.snap], [1, c, E.lin]];
+Object.assign(C, {
+  eastbay360: [[0, dkGather], [.12, dkRise, E.out], [.27, ebHigh, E.io], [.36, ebTake, E.lin], [.5, cockTom, E.io], ...fin(cockTom, reach, slam)],
+  reverse: [[0, dkGather], [.13, dkRise, E.out], [.34, rvScoop, E.io], [.44, rvScoop, E.lin], [.58, rvUp, E.io], [.66, rvUp, E.lin], [.75, rvSlam, E.snap], [1, rvSlam, E.lin]],
+  doubleclutch: [[0, dkGather], [.12, dkRise, E.out], [.26, dcShow, E.out], [.33, dcShow, E.lin], [.46, dcClutch, E.io], [.55, dcClutch, E.lin], [.68, reach2, E.in], [.76, slam2, E.snap], [1, slam2, E.lin]],
+  cradle: [[0, dkGather], [.12, dkRise, E.out], [.25, crIn, E.io], [.34, crIn, E.lin], [.46, crSwing, E.io], [.57, cockTom, E.io], ...fin(cockTom, reach, slam, .63)],
+  scorpion: [[0, dkGather], [.13, dkRise, E.out], [.36, scBow, E.io], [.6, scBow, E.lin], [.69, scUp, E.in], [.76, scSlam, E.snap], [1, scSlam, E.lin]],
+  elbow: [[0, dkGather], [.13, dkRise, E.out], [.32, cockTom, E.io], [.5, cockTom, E.lin], [.64, elUp, E.io], [.75, elSlam, E.snap], [1, elSlam, E.lin]],
+});
+// min..max: metres from the rim at take-off. spin / flip: turns until the slam (half a turn = back to the rim). lift: extra body height at the slam, hang: pose after it
+export const DUNKS = [
+  { name: 'tomahawk', min: 0, max: 3.6, power: .2, two: false, spin: 0, flip: 0 }, { name: 'hammer2', min: 0, max: 3, power: .3, two: true, spin: 0, flip: 0 },
+  { name: 'reverse', min: 0, max: 3, power: .35, two: false, spin: .5, flip: 0 }, { name: 'doubleclutch', min: 1.2, max: 3.8, power: .4, two: true, spin: 0, flip: 0 },
+  { name: 'cradle', min: 1.6, max: 4.4, power: .5, two: false, spin: 0, flip: 0 }, { name: 'windmill', min: 2, max: 5, power: .55, two: false, spin: 0, flip: 0 },
+  { name: 'elbow', min: 1.4, max: 4, power: .65, two: false, spin: 0, flip: 0, lift: .5, hang: 'hangElbow' }, { name: 'spin360', min: 2.2, max: 5.5, power: .65, two: false, spin: 1, flip: 0 },
+  { name: 'legs', min: 2.6, max: 5.5, power: .75, two: false, spin: 0, flip: 0 }, { name: 'scorpion', min: 2.2, max: 5, power: .8, two: true, spin: .5, flip: 0 },
+  { name: 'flip', min: 3, max: 6, power: .9, two: false, spin: 0, flip: 1 }, { name: 'eastbay360', min: 3, max: 6, power: 1, two: false, spin: 1, flip: 0 },
+];
+
+// ---- skill clips, seconds. The hit moment is in KEY (anim.js), whole-body turns in SPIN there
+const taPull = P({ hy: -.12, hz: -.02, sp: [-.05, -.3, 0], ch: [-.1, -.25, 0], hd: [-.05, .4, 0], rh: [.5, .1, .4], re: [1, .2, -.3], rt: 1.2, rb: .9, lh: [.4, -.5, .3], lt: 1.4, lb: .9, lf: [.24, 0, .16], rf: [.24, 0, -.14] });
+const taHit = P({ hy: -.18, hz: .03, sp: [.14, .16, 0], ch: [-.12, .15, 0], hd: [-.16, -.2, .06], rh: [-.42, -.22, .32], re: [1, .15, .1], rt: 1, rb: .6, lh: [.6, -.5, .1], lt: 1.4, lb: .9 }, taPull);
+const taGo = P({ hy: -.34, hz: .12, hr: [.18, 0, 0], sp: [.5, .1, 0], ch: [.05, .1, 0], hd: [-.68, -.1, 0], rh: [.75, -.35, -.55], re: [.6, .3, -1], rt: 2, rb: .8, lh: [.8, -.4, -.45], le: [.6, .3, -1], lt: 2, lb: .8, lf: [.2, 0, .46], rf: [.24, .02, -.46], rp: .9, lk: [.4, 0, 1], rk: [.4, 0, 1] });
+const frWind = P({ hy: -.26, hx: -.04, hr: [0, -.25, 0], sp: [.15, -.45, .05], ch: [.05, -.4, 0], hd: [-.18, .9, 0], rh: [.75, -.1, -.6], re: [.6, -.6, -.6], rt: 2.6, rb: -.8, lh: [.2, -.1, .85], lt: 2.6, lf: [.26, 0, .3], rf: [.28, 0, -.24], rp: .2, lk: [.5, 0, 1], rk: [.5, 0, 1] });
+const frSweep = P({ hy: -.32, hx: .05, hr: [0, .2, 0], sp: [.26, .45, -.05], ch: [.08, .4, 0], hd: [-.28, -.75, 0], rh: [-.1, .04, .98], re: [.7, -.7, -.2], rt: PI, rb: -1.3, lh: [.7, -.4, -.5], lt: 1.2, rp: .6 }, frWind);
+const frEnd = P({ hy: -.3, sp: [.2, .6, -.08], ch: [.08, .5, 0], hd: [-.24, -.95, 0], rh: [-.55, .1, .75], rb: -1.1 }, frSweep);
+const blLow = P({ hy: -.52, hz: .06, hr: [.25, -.35, 0], sp: [.62, -.2, .1], ch: [.2, -.15, 0], hd: [-.72, .5, 0], rh: [.7, -.45, -.7], re: [.5, .4, -1], rt: 1, rb: .6, lh: [-.05, -.75, .6], lt: 2, lf: [.24, 0, .42], rf: [.3, 0, -.46], rp: .95, lk: [.5, 0, 1], rk: [.4, 0, 1] });
+const blOut = P({ hy: -.4, hz: .16, hr: [.35, .25, 0], sp: [.5, .3, 0], ch: [.05, .2, 0], hd: [-.72, -.45, 0], rh: [.3, -.4, -.95], lh: [.5, -.45, -.8], le: [.6, .4, -1], lf: [.18, .05, .62], rf: [.2, .1, -.66], rp: 1.1 }, blLow);
+const clSeal = P({ hy: -.2, sp: [.1, 0, 0], ch: [.05, 0, 0], hd: [.02, 0, 0], rh: [-.32, .02, .5], re: [1, -.5, 0], rt: PI / 2, rb: -.5, lh: [-.32, -.1, .46], le: [1, -.6, 0], lt: PI / 2, lb: -.5, lf: [.2, 0, .1], rf: [.2, 0, -.1] });
+const clSpin = P({ hy: -.3, sp: [.25, .4, .08], ch: [.1, .4, 0], hd: [-.2, -.6, 0], rh: [-.2, -.3, .5], lh: [.1, -.35, .5], le: [1, -.3, -.4], lf: [.1, .02, .1], lp: .5, rf: [.14, .08, -.2], rp: .8 }, clSeal);
+const clOut = P({ hy: -.36, hr: [0, -.2, 0], sp: [.3, -.3, 0], ch: [.1, -.25, 0], hd: [-.4, .5, 0], rh: [.9, -.25, -.3], rt: 2.6, rb: -.5, lh: [.75, -.2, .5], lt: 2.6, lb: -.5, lf: [.34, 0, .2], rf: [.32, 0, -.24], rp: .4, lk: [.5, 0, 1], rk: [.5, 0, 1] });
+const roIn = P({ hy: -.34, sp: [.5, 0, 0], ch: [.35, 0, 0], hd: [.05, 0, 0], rh: [-.42, -.3, .38], re: [1, -.1, .2], rt: 1.2, rb: .8, lh: [-.42, -.2, .44], le: [1, -.1, .2], lt: 1.2, lb: .8, lf: [.26, 0, .1], rf: [.26, 0, -.1], lk: [.5, 0, 1], rk: [.5, 0, 1] });
+const roOut = P({ hy: -.26, hz: .04, hr: [.05, 0, 0], sp: [-.2, 0, 0], ch: [-.42, 0, 0], hd: [-.12, 0, 0], rh: [.92, -.22, -.3], re: [.3, -.9, -.6], rt: 2.6, rb: -.9, lh: [.92, -.22, -.3], le: [.3, -.9, -.6], lt: 2.6, lb: -.9, lf: [.36, 0, .16], rf: [.36, 0, -.14], lk: [.65, 0, 1], rk: [.65, 0, 1] }, roIn);
+const whWind = P({ hy: -.34, sp: [.3, -.5, .1], ch: [.1, -.45, 0], hd: [-.3, .7, 0], rh: [.8, -.3, -.4], rt: 2, lh: [-.1, -.3, .7], lt: 1.6, lf: [.26, 0, .2], rf: [.26, 0, -.18], rp: .5, lk: [.5, 0, 1], rk: [.5, 0, 1] });
+const whOpen = P({ hy: -.14, sp: [.06, .25, .16], ch: [-.05, .3, .08], hd: [-.12, -.5, -.05], rh: [.98, .12, .15], re: [.2, -.8, -.6], rt: PI, rb: -.2, lh: [.95, -.12, -.1], le: [.2, -.8, -.6], lt: PI, lb: -.2, lf: [.07, 0, .02], lp: .75, rf: [.42, .34, .12], rp: .5, lk: [.2, 0, 1], rk: [.7, 0, 1] });
+const smUp = P({ hy: .4, sp: [-.12, 0, 0], ch: [-.18, 0, 0], hd: [.02, 0, 0], rh: [.5, .85, .05], rt: 2, rb: .8, lh: [.5, .85, .05], lt: 2, lb: .8, lf: [.24, .84, .16], lp: .3, rf: [.24, .8, .08], rp: .3, lk: [.7, 0, 1], rk: [.7, 0, 1] });
+const smHit = P({ hy: -.48, hr: [.05, 0, 0], sp: [.5, 0, 0], ch: [.2, 0, 0], hd: [-.5, 0, 0], rh: [.6, -.72, .3], re: [.8, .1, -.8], rt: 1.6, rb: .8, lh: [.6, -.72, .3], le: [.8, .1, -.8], lt: 1.6, lb: .8, lf: [.4, 0, .08], rf: [.4, 0, -.08], lk: [.8, 0, 1], rk: [.8, 0, 1] });
+const grWind = P({ hy: -.3, hz: -.06, sp: [.2, -.5, 0], ch: [.05, -.45, 0], hd: [-.25, .85, 0], rh: [.45, -.1, -.6], re: [.7, .1, -1], rt: 2, rb: -.5, lh: [.15, -.15, .9], lt: 2, lf: [.2, 0, .2], rf: [.24, 0, -.36], rp: .4, lk: [.4, 0, 1], rk: [.4, 0, 1] });
+const grOut = P({ hy: -.44, hz: .22, hr: [.15, .2, 0], sp: [.5, .55, 0], ch: [.2, .45, 0], hd: [-.6, -.95, 0], rh: [.0, .06, 1.02], re: [.6, -.6, -.2], rt: 2.9, rb: -.9, lh: [.55, -.1, -.85], le: [.5, .2, -1], lt: 1.4, lf: [.2, 0, .62], rf: [.2, 0, -.62], rp: 1, lk: [.35, 0, 1], rk: [.2, 0, 1] });
+const grPull = P({ hy: -.32, hz: -.02, hr: [0, -.1, 0], sp: [.26, -.25, 0], ch: [.08, -.2, 0], hd: [-.32, .4, 0], rh: [.05, -.3, .45], re: [.9, .1, -.8], rt: 1.8, rb: .9, lh: [.6, -.35, .35], lf: [.22, 0, .3], rf: [.24, 0, -.3], rp: .4 }, grWind);
+const foDraw = P({ hy: -.44, hr: [0, -.5, 0], sp: [.4, -.2, .06], ch: [.15, -.2, 0], hd: [-.5, .85, 0], rh: [-.5, -.68, .3], re: [.9, .1, .5], rt: 1.1, rb: .1, lh: [.2, -.82, .02], le: [.9, .2, -1], lt: .5, lb: .1, lf: [.26, 0, .4], rf: [.32, 0, -.42], rp: .6, lk: [.6, 0, 1], rk: [.5, 0, 1] });
+const foOpen = P({ hy: -.32, hz: .1, hr: [0, .1, 0], sp: [.15, .3, -.05], ch: [-.05, .35, 0], hd: [-.25, -.5, 0], rh: [.9, .3, .35], re: [.4, -.8, -.4], rt: 2.6, rb: 0, lh: [.35, -.68, -.4], lt: .8, lf: [.24, 0, .46], rf: [.28, 0, -.46], rp: .8 }, foDraw);
+const waIn = P({ hy: -.4, sp: [.42, 0, 0], ch: [.15, 0, 0], hd: [-.4, 0, 0], rh: [-.05, -.5, .5], re: [1, -.2, -.2], rt: 2, rb: -.6, lh: [-.05, -.5, .5], le: [1, -.2, -.2], lt: 2, lb: -.6, lf: [.26, 0, .06], rf: [.26, 0, -.06], lk: [.6, 0, 1], rk: [.6, 0, 1] });
+const waUp = P({ hy: -.2, hz: .04, sp: [.0, 0, 0], ch: [-.12, 0, 0], hd: [-.12, 0, 0], rh: [.62, .74, .3], re: [.8, -.4, .1], rt: PI, rb: -.7, lh: [.62, .74, .3], le: [.8, -.4, .1], lt: PI, lb: -.7, lf: [.42, 0, .06], rf: [.42, 0, -.06], lk: [.75, 0, 1], rk: [.75, 0, 1] });
+Object.assign(C, {
+  skillTaunt: [[0, idle], [.09, taPull, E.out], [.17, taHit, E.snap], [.27, taPull, E.io], [.35, taHit, E.snap], [.43, taHit, E.lin], [.56, taGo, E.snap], [.7, taGo, E.lin]],
+  skillFreeze: [[0, ready], [.15, frWind, E.out], [.21, frWind, E.lin], [.34, frSweep, E.snap], [.46, frEnd, E.out], [.62, ready, E.io]],
+  skillBlink: [[0, ready], [.12, blLow, E.out], [.24, blLow, E.lin], [.32, blOut, E.snap], [.42, blOut, E.lin], [.55, ready, E.io]],
+  skillClone: [[0, idle], [.11, clSeal, E.out], [.2, clSeal, E.lin], [.34, clSpin, E.io], [.46, clOut, E.snap], [.6, clOut, E.lin]],
+  skillRoar: [[0, idle], [.14, roIn, E.out], [.22, roIn, E.lin], [.32, roOut, E.snap], [.58, roOut, E.lin], [.7, ready, E.io]],
+  skillWhirl: [[0, ready], [.12, whWind, E.out], [.24, whOpen, E.snap], [.48, whOpen, E.lin], [.6, clOut, E.io]],
+  skillStomp: [[0, idle], [.08, blockCrouch, E.out], [.2, smUp, E.snap], [.3, smHit, E.in], [.5, smHit, E.lin], [.7, idle, E.io]],
+  skillGrab: [[0, ready], [.12, grWind, E.out], [.22, grOut, E.snap], [.32, grOut, E.lin], [.46, grPull, E.snap], [.6, ready, E.io]],
+  skillFocus: [[0, idle], [.14, foDraw, E.out], [.36, foDraw, E.lin], [.44, foOpen, E.snap], [.6, foOpen, E.lin], [.7, ready, E.io]],
+  skillWall: [[0, ready], [.13, waIn, E.out], [.24, waUp, E.snap], [.56, waUp, E.lin], [.7, ready, E.io]],
+});
+
+// ---- more dribble moves. snatch: hard pull back through the legs; doublecross: right-left-right; shamgod: pushed far out with the right, raked back by the left
+const snPlant = P({ hy: -.36, hz: .12, hr: [.1, 0, 0], sp: [.6, -.1, .05], ch: [.12, -.1, 0], hd: [-.6, .15, 0], rh: [.22, -.7, .62], rt: 2.4, lh: [.5, -.35, .4], lt: 1.4, lf: [.2, 0, .56], lp: -.15, rf: [.24, 0, -.3], rp: .6, lk: [.45, 0, 1], rk: [.4, 0, 1] });
+const snPull = P({ hy: -.26, hz: -.1, hr: [-.08, .1, 0], sp: [.3, .12, -.05], ch: [.06, .1, 0], hd: [-.35, -.1, 0], rh: [.05, -.82, -.05], rt: 1.4, lh: [.3, -.8, -.1], lt: 2, lf: [.22, .1, .5], lp: -.1, rf: [.24, .02, -.4], rp: .8 }, snPlant);
+const snSet = P({ hy: -.24, hz: -.06, sp: [.22, .1, -.06], ch: [0, .1, 0], hd: [-.22, -.15, 0], rh: [.55, -.3, .4], rt: 1.4, lh: [.32, -.68, .35], lt: 2.6, lf: [.26, 0, .22], rf: [.24, 0, -.24], rp: .3 }, snPlant);
+const shPush = P({ hy: -.44, hx: -.1, hz: .1, hr: [.1, -.2, 0], sp: [.62, -.25, .3], ch: [.15, -.2, .12], hd: [-.6, .3, -.2], rh: [.62, -.5, .75], re: [.7, -.2, -.6], rt: 2.6, lh: [.35, -.4, .5], lt: 1.6, lf: [.3, 0, -.12], lp: .7, rf: [.5, 0, .36], lk: [.3, 0, 1], rk: [.7, 0, 1] });
+const shRake = P({ hy: -.44, hx: -.04, sp: [.68, -.45, .15], ch: [.2, -.4, .05], hd: [-.65, .6, -.1], rh: [.85, -.3, .1], rt: 1.6, lh: [-.5, -.62, .72], le: [.8, -.2, -.5], lt: 1.2, lb: .3, lf: [.32, .1, .16], lp: .3 }, shPush);
+Object.assign(DR, {
+  snatch: [[0, snPlant], [.1, snPlant, E.lin], [.24, snPull, E.snap], [.36, snSet, E.io], [.44, snSet, E.lin]],
+  doublecross: [[0, crWind], [.06, crWind, E.lin], [.16, crDrop, E.out], [.24, mirror(crWind), E.io], [.34, mirror(crDrop), E.out], [.48, mirror(crOut), E.io]],
+  shamgod: [[0, crWind], [.13, shPush, E.out], [.2, shPush, E.lin], [.31, shRake, E.out], [.48, crOut, E.io]],
+});
+Object.assign(C, { snatch: DR.snatch, doublecross: DR.doublecross, shamgod: DR.shamgod });
 export { P, mirror, mixPose };

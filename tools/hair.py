@@ -196,9 +196,9 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
         def kf(lo, la, v, u):
             d = dirv(lo, la); R = h.r(d); dh = max(np.hypot(d[0], d[2]), 1e-3); q = h.at(lo, .50) - h.c; side = (np.hypot(q[0], q[2]) + .013 + .010 * np.cos(lo) ** 2) / dh; top = (Y - .010 * (1 - np.cos(lo)) * dh - h.c[1]) / max(d[1], .05); n_ = .0022 * np.sin(lo * 23 + v * 31) + .0018 * np.sin(lo * 11 - v * 57); r_ = -np.log(np.exp(-side * 160) + np.exp(-top * 160)) / 160; return max(.003, .003 + (r_ - R - .003) * sm(.34, .56, v) + n_ * sm(.3, .6, v))
         G.solid(S, kf, (72, 20), (30, 10), .35)
-        for i in range(330):  # coarse tufts break the outline
-            lo = rs.uniform(-np.pi, np.pi); la = np.arcsin(rs.uniform(.30, 1)); p0 = h.surf(lo, la); v = (p0[1] - H['eyeY']) / (H['top'] - H['eyeY'])
-            if v < limv(lo, S) + .20: continue
+        for i in range(560):  # coarse tufts break the outline, denser over the forehead
+            lo = rs.uniform(-np.pi, np.pi) if i < 330 else rs.normal() * .62; la = np.arcsin(rs.uniform(.30, 1)); p0 = h.surf(lo, la); v = (p0[1] - H['eyeY']) / (H['top'] - H['eyeY'])
+            if v < max(limv(lo, S) + .03, .42): continue
             k = kf(lo, la, v, 1); p = h.surf(lo, la, k - .001); o = dirv(lo, la); d = nrm(o * .5 + U * (1 if p[1] > Y - .02 else .25) + rs.normal(size=3) * .25); G.strand(p + d * np.linspace(0, rs.uniform(.008, .014), 3)[:, None], .0068, .8, rs.uniform(0, 1), 0, 0)
         for (lon, p) in B(np.linspace(-52, 52, 12), .62): d = nrm(p - h.c) * .5 + U; G.lock(p + nrm(p - h.c) * .012, d, .040, .012, -U * 1, 1, 4, lift=.0, flex=0)
     elif st == 'beard':

@@ -12,7 +12,7 @@ import { ui } from './ui.js';
 import { Rec } from './edit.js';
 import { ultimate, Cine } from './cine.js';
 import { think, auto, assignMarks, newBrain } from './ai.js';
-import { marks } from './marks.js';
+import { marks, contact } from './marks.js';
 import { prog } from './prog.js';
 import { byId } from './roster.js';
 
@@ -34,7 +34,7 @@ export function startMatch(cfg) {
   btrail ||= new Trail({ color: '#ffffff', color2: '#ffffff', width: .16, n: 26, add: false }); eyeT ||= [new Trail({ color: '#fff', color2: '#fff', width: .035, n: 22, add: true }), new Trail({ color: '#fff', color2: '#fff', width: .035, n: 22, add: true })];
   ui.hud.size?.(n); ui.hud.fighters(T[0].map(p => p.spec), T[1].map(p => p.spec), M.target); ui.hud.score(0, 0); ui.hud.zone(0, 0); Rec.reset(); ball.visible = true; hoop.reset(); S.mode = 'play'; intro();
 }
-export function endMatch() { if (!M) return; Cine.stop(); M.all.forEach(p => p.ch.dispose()); M = null; S.hero = S.rival = null; S.cam = null; clearFx(); setVoid(null); clearTime(); marks.hide(); ui.hud.target?.(null); ui.hud.marks?.([]); btrail?.clear(); eyeT?.forEach(t => t.clear()); ball.setGlow(null, 0); }
+export function endMatch() { if (!M) return; Cine.stop(); M.all.forEach(p => p.ch.dispose()); M = null; S.hero = S.rival = null; S.cam = null; clearFx(); setVoid(null); clearTime(); marks.hide(); contact([]); ui.hud.target?.(null); ui.hud.marks?.([]); btrail?.clear(); eyeT?.forEach(t => t.clear()); ball.setGlow(null, 0); }
 // who faces whom right now: the ball first, then the man you guard
 export const nearest = (p, list) => { let b = list[0], bd = 1e9; for (const q of list) { const d = d2(p.pos, q.pos) + (q.state === 'fall' ? 1.2 : 0); if (d < bd) { bd = d; b = q; } } return b; };
 function focus() { if (!M || M.size === 1 && (M.rival = M.teams[1][0])) return; const h = M.holder || (B.st === 'shot' ? B.who : B.st === 'pass' ? B.to : null); for (const p of M.all) p.foe = p === h ? nearest(p, p.opps) : h && h.team !== p.team ? h : p.mark && d2(p.mark.pos, p.pos) < 4 ? p.mark : nearest(p, p.opps); M.rival = h && h.team === 1 ? h : M.hero.foe; S.rival = M.rival; }
@@ -334,7 +334,7 @@ export function updateMatch(dt, rdt) {
   if (btrail.on && B.st !== 'held') btrail.push(ball.pos); btrail.update(dt); for (const [i, t] of eyeT.entries()) { const z = S.eye || (M.zone[0] >= 1 ? h : M.zone[1] >= 1 ? r : null); if (z !== t.who) { t.clear(); t.who = z; } if (z && z.ch.visible) { t.on = true; t.set({ color: z.spec.auraB, color2: z.spec.aura }); t.push(z.ch.eyePos(i ? 1 : -1, tv)); } else t.on = false; t.update(dt); }
   if (S.mode === 'play') { ui.hud.zone(M.zone[0], M.zone[1]); ui.hud.dunk(h.has && inDunk(h)); ui.hud.energy?.(h.en, h.tired); ui.hud.dash?.(Math.floor(h.dashN), h.dashM, h.dashN % 1); if (M.hero.idx !== M._act) { M._act = h.idx; ui.hud.active?.(h.idx, 0); } if (r.idx !== M._ract) { M._ract = r.idx; ui.hud.active?.(r.idx, 1); }
     for (const p of M.all) { const z = p.zone >= 1 && (p === h || p === r); if (p.state === 'move') { p.ch.auraTo = z ? .35 : 0; if (z) p.ch.face(1); } } hudRing(h, r); }
-  clearView(); markers(rdt); Rec.push(M.all, ball, dt);
+  clearView(); contact(inVoid() ? [] : M.all); markers(rdt); Rec.push(M.all, ball, dt);
 }
 const scr = V(); const toScr = v => { scr.copy(v).project(camera); return [(scr.x * .5 + .5) * innerWidth, (.5 - scr.y * .5) * innerHeight]; };
 function hudRing(h, r) {
