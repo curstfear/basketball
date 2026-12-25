@@ -3,7 +3,9 @@ import { Char, PN } from './char.js';
 import * as PO from './poses.js';
 import { S, V, clamp, damp, lerp, smooth, d2, dir2 } from './core.js';
 import { angDiff, rand } from './gfx.js';
-import { COURT, BALL_R } from './const.js';
+import { COURT, BALL_R, RIM } from './const.js';
+import { hoop } from './court.js';
+const GRIP = .45;
 import { A } from './audio.js';
 import { burst } from './fx.js';
 import { NONE, UP, roleOf } from './roles.js';
@@ -14,7 +16,7 @@ import { Anim, KEY, AIR, dribBall } from './anim.js';
 export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 }, snatch: { d: .4, v: 7.8, b: .1 }, doublecross: { d: .44, v: 6.6, b: .45 }, shamgod: { d: .44, v: 7.4, b: .5 } };
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
 const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste'];
-const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), db = {};
+const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
 export class Player {
   constructor(spec, alt, o) {
     this.ch = new Char(spec, alt, o); this.an = new Anim(this); this.sk = spec.st; this.up = NONE; this.R = roleOf(spec.id).p; this.hot = 0; this.assist = 0; this.team = 0; this.mates = []; this.opps = []; this.dashN = this.dashM = 2; this.catchT = 0; this.spec = this.ch.spec; this.v = V(); this.mx = 0; this.mz = 0; this.state = 'move'; this.st = 0; this.has = false; this.hand = -1; this.dph = 0; this.ph = 0;
@@ -27,9 +29,9 @@ export class Player {
   calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = 0; } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
   airborne() { return this.state === 'block' && this.st > .13 && this.st < .62; }
-  place(x, z, yaw) { this.pos.set(x, 0, z); this.v.set(0, 0, 0); this.ch.yaw = yaw; this.ch.pitch = this.ch.roll = 0; this.ch.sq = 1; this.y = 0; this.state = 'move'; this.st = 0; this.catchT = 0; this.lag = 0; this.exposed = 0; this.combo = 0; this.boost = this.sep = 0; this.en = 1; this.wind = 1; this.runK = 0; this.ch.last.copy(this.pos); }
+  place(x, z, yaw) { this.grabK = null; this.pos.set(x, 0, z); this.v.set(0, 0, 0); this.ch.yaw = yaw; this.ch.pitch = this.ch.roll = 0; this.ch.sq = 1; this.y = 0; this.state = 'move'; this.st = 0; this.catchT = 0; this.lag = 0; this.exposed = 0; this.combo = 0; this.boost = this.sep = 0; this.en = 1; this.wind = 1; this.runK = 0; this.ch.last.copy(this.pos); }
   // cinematic animation: play clip or hold pose, driven by the director
-  act(clip, { rate = 1, fade = .08, from = 0, hold = false } = {}) { this.an.switch(Math.max(.02, fade * 1.6)); this.cine = { clip, t: from, rate, hold }; }
+  act(clip, { rate = 1, fade = .08, from = 0, hold = false } = {}) { this.grabK = null; this.an.switch(Math.max(.02, fade * 1.6)); this.cine = { clip, t: from, rate, hold }; }
   dribPos(out) { // where a dribbled ball sits, world space
     const s = this.ch.scale, y = this.ch.yaw, side = this.hand * (.4 - this.runK * .04) * s, f = (.4 + this.runK * .42) * s; out.set(this.pos.x + Math.cos(y) * side + Math.sin(y) * f, 0, this.pos.z - Math.sin(y) * side + Math.cos(y) * f);
     const hy = dribBall(this.dph, s, BALL_R, db); out.y = hy.y; return out;
@@ -67,21 +69,39 @@ export class Player {
       else if (st === 'pass') { this.an.clip(this.pk || 'passChest', this.st, buf); if (this.pk !== 'passNoLook') c.yaw += angDiff(c.yaw, this.pdir) * (1 - Math.exp(-22 * dt)); }
       else if (st === 'pump') { PO.sample(PO.C.shoot, this.st < .26 ? this.st : Math.max(0, .52 - this.st), buf); if (this.st > .5) this.set('move', .1); }
       else if (st === 'dunk') this.dunkPose(dt, toHoop);
-      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.3); c.pitch = -.34 * sw; if (this.st - dt <= 0) this.hy0 = this.y; const up = lifeHang(this, buf, this.st, this.hangD); if (this.st <= this.hangD) this.y = this.hy0 + up; if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
+      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.3); c.pitch = -.34 * sw; this.gUp = lifeHang(this, buf, this.st, this.hangD); if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
       else if (st === 'land') { this.an.clip(this.hard ? 'landHard' : 'landSoft', this.st, buf); c.pitch = 0; if (this.st > (this.hard ? .56 : .28)) { this.hard = false; this.set('move', .2); } }
       else if (st === 'block') { this.an.clip(this.swat ? 'swat' : 'block', this.swat ? this.st - this.swat : this.st, buf); const u = clamp((this.st - .1) / .56); lifeAir(this, buf, u, .8); this.y = 4 * u * (1 - u) * 1.05; }
       else if (st === 'steal') this.an.clip('steal', this.st, buf);
       else if (st === 'wind') { PO.sample(PO.C.wind, this.st, buf); }
-      else if (st === 'fall') { this.an.fall(this.fallK || 0, this.st, buf); if (this.st > 1.72) this.set('move', .15); }
+      else if (st === 'fall') { this.an.fall(this.fallK || 0, this.st, buf); if (!this.fallK) buf[0] += .115 * smooth(.3, .4, this.st) * (1 - smooth(.68, .84, this.st)); if (this.st > 1.72) this.set('move', .15); }
       else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; this.an.clip(n, this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
       else if (st === 'emote') { if (this.emote instanceof Float32Array) buf.set(this.emote); else PO.sample(this.emote, this.st, buf); if (this.st > this.emD) this.set('move', .2); }
       this.pos.y = this.y; if (st === 'move' || st === 'fall' || st === 'feint' || st === 'steal') { this.y = Math.max(0, this.y - 6 * dt); }
     }
-    this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve();
+    if (this.grabK && (this.cine || (this.state === 'hang' && this.st <= this.hangD))) this.grabRim(dt); else { this.grabK = null; c.ik.L.d = c.ik.R.d = null; }
+    if (!this.cine && this.state === 'dunk') this.reachRim(this.dk);
+    if (!this.grabK && this.state !== 'hang') c.grip[0] = c.grip[1] = GRIP; this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve();
+  }
+  // hanging on the rim: hands hold the iron (it bends under the weight), the body hangs from the hands
+  hold(kind) { this.grabK = kind; this.grabT = 0; this.gUp = 0; this.gA = clamp(Math.atan2(this.pos.x, this.pos.z), -1.3, 1.3); }
+  grabRim(dt) {
+    const c = this.ch, s = c.scale, el = this.grabK === 'elbow', two = this.grabK === 'two', R = c.h.dir.R, L = (R.la + R.lb) * s; hoop.hangY(el ? .35 : .62); this.grabT += dt; const g = tv2.set(0, 0, 0);
+    for (const q of two ? [1, -1] : [-1]) { const a = this.gA + (two ? .62 * q * SIDE(c.yaw, this.gA) : 0), p = hoop.rimAt(a, el ? .05 : RIM.r, tv); if (el) p.y -= .11; else { const I = q > 0 ? c.ik.L : c.ik.R, hl = R.hl * s * .92, d = I.dw = (I.dw || V()).set(-Math.sin(a) * .28, .96, -Math.cos(a) * .28), n = I.nw = (I.nw || V()).set(-Math.sin(a) * .96, -.28, -Math.cos(a) * .96); p.addScaledVector(d, -hl).addScaledVector(n, -.03 * s); } g.addScaledVector(p, two ? .5 : 1); const I = q > 0 ? c.ik.L : c.ik.R; I.world = I.world || V(); I.world.copy(p); I.w = 1; }
+    // shoulders under the hands
+    const sh = c.shoulder(-1, tv3); if (two) sh.add(c.shoulder(1, tv)).multiplyScalar(.5); const out = el ? .27 : .13, dy = el ? .04 * s : L * (two ? .9 : .95) - (this.gUp || 0) * 1.6, k = this.grabT < .02 ? .55 : 1 - Math.exp(-22 * dt);
+    this.pos.x += (g.x + Math.sin(this.gA) * out - sh.x) * k; this.pos.z += (g.z + Math.cos(this.gA) * out - sh.z) * k; this.y += (g.y - dy - sh.y) * k; this.pos.y = this.y;
+    if (el) { const P = buf; P[23] = .1; P[26] = .1; P[27] = 1; P[28] = .1; }
+    for (const I of [c.ik.L, c.ik.R]) if (I.w) { c.toBody(I.world, I.p); if (!el) { I.d = c.dirBody(I.dw, I.db = I.db || V()); I.n = c.dirBody(I.nw, I.nb = I.nb || V()); } } c.grip[1] = el ? .8 : 1.5; if (two) c.grip[0] = 1.5;
+  }
+  // the last part of a dunk: the ball hand goes over the iron and down through the ring
+  reachRim(d) {
+    const w = smooth(.6, .69, d.u); if (w <= 0) return; const c = this.ch, v = smooth(.69, PO.SLAM, d.u), a = clamp(Math.atan2(this.pos.x, this.pos.z), -1.3, 1.3); if (d.df.hang) return;
+    for (const q of d.df.two ? [1, -1] : [-1]) { const I = q > 0 ? c.ik.L : c.ik.R, r = lerp(.13, RIM.r - .03, v), o = d.df.two ? .11 * q * SIDE(c.yaw, a) : 0; tv.set(Math.sin(a) * r + Math.cos(a) * o, RIM.y + lerp(.3, .07, v), Math.cos(a) * r - Math.sin(a) * o); c.toBody(tv, I.p); I.w = w; }
   }
   dunkPose(dt, toHoop) {
     const c = this.ch, d = this.dk; d.u += dt / d.dur; const u = d.u; this.an.clip(d.name || 'tomahawk', Math.min(u, .999), buf); if (!d.df.flip) lifeAir(this, buf, clamp((u - .12) / .52), d.name === 'jumpman' ? .35 : 1);
-    const k = smooth(.08, PO.SLAM - .03, u), s = c.scale, slamY = 3.2 - 2.18 * s + (d.df.lift || 0); this.pos.x = lerp(d.x0, d.x1, k); this.pos.z = lerp(d.z0, d.z1, k);
+    const k = smooth(.08, PO.SLAM - .03, u), s = c.scale, slamY = 3.2 - (d.df.lift ? 2.18 : 2) * s + (d.df.lift || 0); this.pos.x = lerp(d.x0, d.x1, k); this.pos.z = lerp(d.z0, d.z1, k);
     const a = clamp((u - .1) / (.5 - .1)); this.y = u < .5 ? (d.peak) * (1 - (1 - a) ** 2) : lerp(d.peak, slamY, smooth(.5, PO.SLAM, u)); if (u < .1) this.y = 0;
     let yw = Math.atan2(d.x1 - d.x0, d.z1 - d.z0); if (d.d < .5) yw = toHoop; c.yaw += angDiff(c.yaw, yw) * .3; c.spin = 0; c.pitch = 0;
     if (d.df.spin) c.yaw = yw - PO.E.io(clamp((u - .14) / .46)) * Math.PI * 2 * d.df.spin; if (d.df.flip) c.pitch = PO.E.io(clamp((u - .15) / .4)) * Math.PI * 2 * d.df.flip;

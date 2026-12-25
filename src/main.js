@@ -81,5 +81,5 @@ async function boot() {
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER) { try { await loadHuman(r.id); } catch { } } });
 }
-if (Q.has('manual') || Q.has('dev')) window.DEV = { TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid };
+if (Q.has('manual') || Q.has('dev')) window.DEV = { ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid };
 boot().catch(e => { console.error(e); ui.loadText?.('Не загрузилось. Проверь интернет и открой снова'); });

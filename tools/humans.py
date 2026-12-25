@@ -215,11 +215,11 @@ def build(cid):
     # ---- skin, minus what clothes hide
     hid = np.zeros(NV, bool); tb = tank(v_); armb = BW[:, [UAL, UAR, FAL, FAR, TWL, TWR, HAL, HAR, F1L, F1R, F2L, F2R]].sum(1); tL = (sy + .045 - v_[:, 1]) / cut['ah']
     hid |= (tb > .022) & (v_[:, 1] < sy + .1) & (v_[:, 1] > .9) & ~((armb > .25) & (tL >= .85))
-    hid |= (v_[:, 1] < 1.02) & (v_[:, 1] > cut['hem'] + .05) & (BW[:, [HIPS, SPINE, THL, THR]].sum(1) > .5)
+    hid |= (v_[:, 1] < 1.02) & (v_[:, 1] > cut['hem'] + .2) & (BW[:, [HIPS, SPINE, THL, THR]].sum(1) > .5)
     hid |= v_[:, 1] < sockTop - .016
     kf = ~hid[body_f].all(1)
     # sock bulge + wristbands on the skin mesh
-    vs = v_.copy(); nn = normals(v_, tris(F[FG == 'body'])); sockm = sm(cut['sock'] + .004, cut['sock'] - .004, v_[:, 1]) * (v_[:, 1] < .5); tuck = sm(.001, .013, tb) * (v_[:, 1] > .95) * (v_[:, 1] < sy + .02) * np.clip(1 - armb * 1.2, 0, 1); d_ = nn * (sockm * .004 - tuck * S.get('tuck', .009))[:, None]  # skin just inside the armhole sinks so that it never pokes through
+    vs = v_.copy(); nn = normals(v_, tris(F[FG == 'body'])); sockm = sm(cut['sock'] + .004, cut['sock'] - .004, v_[:, 1]) * (v_[:, 1] < .5); tuck = sm(.001, .013, tb) * (v_[:, 1] > .95) * (v_[:, 1] < sy + .02) * np.clip(1 - armb * 1.2, 0, 1); legt = sm(cut['hem'] + .015, cut['hem'] + .07, v_[:, 1]) * (v_[:, 1] < 1.02) * (BW[:, [HIPS, SPINE, THL, THR, SHL, SHR]].sum(1) > .5); d_ = nn * (sockm * .004 - tuck * S.get('tuck', .009) - legt * .011)[:, None]  # skin just inside the armhole sinks so that it never pokes through
     dn = nn; morph = np.stack([e - v_ for e in EXn])
     # scalp mask (hair coloured skin)
     H = dict(eyeY=float(eye[0][1]), top=float(v_[body_f.ravel()][:, 1].max()), c=None)

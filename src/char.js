@@ -74,11 +74,12 @@ function rigDirs(h) {
     const fd = J[f1].clone().sub(J[ha]).normalize(), palm = V().crossVectors(fd, k).multiplyScalar(sg).normalize(); // palm normal in bind
     const n = V().crossVectors(dl, back).normalize(), b = V().crossVectors(dl, n), pp = palm.clone().addScaledVector(dl, -palm.dot(dl)).normalize(), phi = Math.atan2(V().crossVectors(b, pp).dot(dl), b.dot(pp));
     const lt = J[th].distanceTo(J[sh]), ls = J[sh].distanceTo(J[ft]), dt = J[sh].clone().sub(J[th]).normalize(), ds = J[ft].clone().sub(J[sh]).normalize(), fw = V(0, 0, 1);
-    return { la, lb, iu: bindInv(du, back), il: bindInv(dl, back), phi, kn: k, palm, pc: J[ha].clone().lerp(J[f1], .78), lt, ls, it: bindInv(dt, fw), is: bindInv(ds, fw), hip: J[th].clone().sub(J[HIPS]), ank: J[ft].y, toe: J[to].clone().sub(J[ft]) };
+    return { la, lb, iu: bindInv(du, back), il: bindInv(dl, back), phi, kn: k, palm, fd, hl: J[f1].distanceTo(J[ha]), ih: gripBasis(new THREE.Quaternion(), fd, palm).invert(), pc: J[ha].clone().lerp(J[f1], .78), lt, ls, it: bindInv(dt, fw), is: bindInv(ds, fw), hip: J[th].clone().sub(J[HIPS]), ank: J[ft].y, toe: J[to].clone().sub(J[ft]) };
   };
   return { L: side(UAL, FAL, HAL, F1L, F2L, h.m.knuck[0], THL, SHL, FTL, TOL, 1), R: side(UAR, FAR, HAR, F1R, F2R, h.m.knuck[1], THR, SHR, FTR, TOR, -1) };
 }
 const bm = new THREE.Matrix4(), bb = V();
+function gripBasis(q, d, n) { const y = V().copy(n).addScaledVector(d, -n.dot(d)).normalize(); return q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, y, V().crossVectors(d, y))); }
 function basis(q, d, n, bi) { bb.crossVectors(d, n); bm.makeBasis(d, n, bb); q.setFromRotationMatrix(bm).multiply(bi); }
 
 // ---------- shading ----------
@@ -86,7 +87,7 @@ export const LIGHT = { dir: { value: V(.45, .8, .5).normalize() }, shade: { valu
 const CUT = `uniform vec4 uCutA,uCutB; // sx,sy,neckY,neckZ | hem,sock,-,-
 float tank(vec3 p){ float ax=abs(p.x), t=(uCutA.y+.045-p.y)/uCutB.w, c=clamp(t,0.,1.); float xb=t<1.?uCutA.x*(.70-.10*sin(c*3.14159)+.62*c*c*c*c):9.; float fr=smoothstep(-.03,.03,p.z-uCutA.w), ry=.05+.075*fr; float d2=(length(vec2(p.x/.088,min(p.y-uCutA.z-.02,0.)/ry))-1.)*.088; return min(xb-ax,d2); }
 bool gone(float k,vec3 p){ return (k==1.&&tank(p)<0.)||(k==2.&&p.y<uCutB.x); }`;
-const VS = (body, pre = '') => `attribute vec4 aMisc; attribute vec3 aM1,aM2,aM3,aM4; varying vec3 vN,vW,vB,vNb; varying vec2 vUv; varying vec4 vM; varying float vK; uniform vec3 uSway,uMin,uExt; uniform vec4 uEx; uniform float uW,uTime,uMs; uniform vec3 uLightDir;
+const VS = (body, pre = '') => `attribute vec4 aMisc; attribute vec3 aM1,aM2,aM3,aM4; varying vec3 vN,vW,vB,vNb; varying vec2 vUv; varying vec4 vM; varying float vK; uniform vec3 uSway,uMin,uExt; uniform float uLegX,uMaxS; uniform vec3 uHeadC; uniform vec4 uEx; uniform float uW,uTime,uMs; uniform vec3 uLightDir;
 #include <common>
 #include <skinning_pars_vertex>
 void main(){ vUv=uv; vM=aMisc; vK=floor(aMisc.x*12.75+.5);
@@ -95,7 +96,17 @@ void main(){ vUv=uv; vM=aMisc; vK=floor(aMisc.x*12.75+.5);
  #include <skinnormal_vertex>
  #include <skinning_vertex>
  vec4 w=vec4(transformed,1.); vN=normalize(objectNormal); float aFlex=aMisc.z;
- w.xyz+=uSway*aFlex; float wv=sin(uTime*6.+vB.x*11.+vB.y*9.)*aFlex; w.xyz+=vK<3.5?vN*wv*.012:vec3(.012,.004,-.008)*wv;
+ vec3 sw=uSway*aFlex; if(vK<3.5&&aFlex>0.){ vec3 rd=vec3(vK<1.5?vB.x:vB.x-sign(vB.x)*uLegX,0.,vB.z+.01); // cloth billows off the body on the trailing side only: the leading side is pressed to the skin, so nothing opens up
+ #ifdef USE_SKINNING
+  rd=(skinMatrix*vec4(rd,0.)).xyz;
+ #endif
+  float sl=length(sw); sw*=smoothstep(-.35,.75,dot(normalize(rd+1e-5),sw/max(sl,1e-5)))*min(1.,uMaxS/max(sl,1e-5)); }
+ if(vK>4.5&&vK<5.5){ vec3 rd=vB-uHeadC; // hair never sinks into the skull
+ #ifdef USE_SKINNING
+  rd=(skinMatrix*vec4(rd,0.)).xyz;
+ #endif
+  sw*=mix(.18,1.,smoothstep(-.5,.35,dot(normalize(rd+1e-5),sw/max(length(sw),1e-5)))); }
+ w.xyz+=sw; float wv=sin(uTime*6.+vB.x*11.+vB.y*9.)*aFlex; w.xyz+=vK<3.5?vN*wv*.012:vec3(.012,.004,-.008)*wv;
  ${body}
  vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; ${pre} }`;
 const FS = `precision highp float; varying vec3 vN,vW,vB,vNb; varying vec2 vUv; varying vec4 vM; varying float vK;
@@ -175,7 +186,7 @@ export class Char {
     this.pose = P(); this.ik = { L: { w: 0, p: V() }, R: { w: 0, p: V() } }; this.bq = h.J.map(() => new THREE.Quaternion()); this.bp = h.J.map(() => V()); this.M = new THREE.Matrix4();
     this.sway = V(); this.swv = V(); this.last = V(); this.vel = V(); this.auraK = 0; this.auraTo = 0; this.eyeK = 0; this.visible = true; this.playback = false; this.ex = [0, 0, 0, 0]; this.exT = [0, 0, 0, 0]; this.glowT = 0; this.blinkT = 1 + Math.random() * 3; this.skel = skel();
     const C = c => ({ value: new THREE.Color(c) }), c = h.m.cut, J = h.J, arm = J[HAR].clone().sub(J[UAR]), al = arm.length(); arm.normalize();
-    const base = { uSway: { value: this.sway }, uMin: { value: V(...h.m.min) }, uExt: { value: V(...h.m.ext) }, uMs: { value: h.m.morphScale }, uEx: { value: new THREE.Vector4() }, uCutA: { value: new THREE.Vector4(c.sx, c.sy, c.ny, h.m.neckZ) }, uCutB: { value: new THREE.Vector4(c.hem, c.sock, h.J[FTL].y + .062, c.ah || .215) }, uTime: LIGHT.time, uLightDir: LIGHT.dir };
+    const base = { uSway: { value: this.sway }, uMin: { value: V(...h.m.min) }, uExt: { value: V(...h.m.ext) }, uMs: { value: h.m.morphScale }, uLegX: { value: Math.abs(h.J[THL].x) * 1.06 }, uMaxS: { value: .055 }, uHeadC: { value: V(...h.m.head) }, uEx: { value: new THREE.Vector4() }, uCutA: { value: new THREE.Vector4(c.sx, c.sy, c.ny, h.m.neckZ) }, uCutB: { value: new THREE.Vector4(c.hem, c.sock, h.J[FTL].y + .062, c.ah || .215) }, uTime: LIGHT.time, uLightDir: LIGHT.dir };
     const uni = o => ({ ...base, uW: { value: 0 }, ...o });
     this.numS = lod > 0; this.num = numTex(s, this.numS); this.u = { uSil: C('#0a0508'), uSilK: { value: 0 }, uHit: { value: 0 }, uGlow: { value: 0 }, uEx: base.uEx };
     const hair = new THREE.Color(s.hair), look = { ...this.u, uShade: LIGHT.shade, uRim: LIGHT.rim, uAmb: LIGHT.amb, uSky: LIGHT.sky, uBounce: LIGHT.bounce };
@@ -238,8 +249,10 @@ export class Char {
     v7.copy(T).sub(S).applyQuaternion(q1.copy(bq[CHEST]).invert()).normalize(); const el = smooth(-.35, 1, v7.y), fw = v7.z;
     bq[cl].copy(bq[CHEST]).multiply(q1.setFromEuler(eu.set(0, -sg * clamp(fw, -.6, 1) * .22, sg * (el * .52 - .06), 'YXZ'))); this.child(cl, CHEST); this.child(u, cl); S.copy(bp[u]);
     const pole = this._pl || (this._pl = V()); pole.set(p[i + 3] * sg, p[i + 4], p[i + 5]).applyQuaternion(bq[CHEST]); this.limb(S, T, pole, R.la, R.lb, R.iu, R.il, u, u + 1);
-    const t = p[i + 7] * sg - R.phi; let tt = t; while (tt > Math.PI) tt -= Math.PI * 2; while (tt < -Math.PI) tt += Math.PI * 2; const hand = bq[u + 2];
-    hand.copy(bq[u + 1]).premultiply(q1.setFromAxisAngle(this._d, -R.phi)).premultiply(q1.setFromAxisAngle(this._n, -p[i + 6])).premultiply(q1.setFromAxisAngle(this._d, p[i + 7] * sg));
+    const G = ik.w > .5 && ik.d ? ik : null; let tw7 = p[i + 7] * sg; // a gripping hand has its own direction (d: to the knuckles, n: out of the palm, body space), the forearm twists to match
+    if (G) { v7.copy(R.palm).applyQuaternion(q1.copy(bq[u + 1]).premultiply(q2.setFromAxisAngle(this._d, -R.phi))); v7.addScaledVector(this._d, -v7.dot(this._d)); v8.copy(G.n).addScaledVector(this._d, -G.n.dot(this._d)); tw7 = Math.atan2(v1.crossVectors(v7, v8).dot(this._d), v7.dot(v8)); }
+    const t = tw7 - R.phi; let tt = t; while (tt > Math.PI) tt -= Math.PI * 2; while (tt < -Math.PI) tt += Math.PI * 2; const hand = bq[u + 2];
+    hand.copy(bq[u + 1]).premultiply(q1.setFromAxisAngle(this._d, -R.phi)).premultiply(q1.setFromAxisAngle(this._n, -p[i + 6])).premultiply(q1.setFromAxisAngle(this._d, tw7)); if (G) hand.slerp(gripBasis(q2, G.d, G.n).multiply(R.ih), clamp(G.w * 2 - 1));
     bq[tw].copy(bq[u + 1]).premultiply(q1.setFromAxisAngle(this._d, tt * .62)); bp[tw].copy(bp[u + 1]); bq[u + 1].premultiply(q1.setFromAxisAngle(this._d, tt * .18));
     this.child(f1, u + 2); bq[f1].copy(hand).multiply(q1.setFromAxisAngle(R.kn, -sg * grip * .75)); this.child(f1 + 1, f1); bq[f1 + 1].copy(bq[f1]).multiply(q1.setFromAxisAngle(R.kn, -sg * grip * 1.05));
   }
@@ -253,10 +266,12 @@ export class Char {
   }
   pt(i, x, y, z, out = V()) { return out.set(x, y, z).applyMatrix4(m1.fromArray(this.skel.boneMatrices, i * 16)); }
   palm(sg, out = V(), r = .15) { const R = sg > 0 ? this.h.dir.L : this.h.dir.R; return this.pt(sg > 0 ? HAL : HAR, R.pc.x + R.palm.x * r, R.pc.y + R.palm.y * r, R.pc.z + R.palm.z * r, out); }
+  shoulder(sg, out = V()) { const i = sg > 0 ? UAL : UAR, j = this.h.J[i]; return this.pt(i, j.x, j.y, j.z, out); }
   headPos(out = V()) { const h = this.h.head; return this.pt(HEAD, h.x, h.y, h.z, out); }
   chestPos(out = V()) { return this.pt(CHEST, 0, 1.3, 0, out); }
   eyePos(sg, out = V()) { const e = this.h.eye[sg > 0 ? 0 : 1]; return this.pt(HEAD, e.x, e.y, e.z + .02, out); }
   toBody(w, out) { this.body(); return out.copy(w).applyMatrix4(m1.copy(this.M).invert()); }
+  dirBody(w, out) { this.body(); return out.copy(w).transformDirection(m1.copy(this.M).invert()); }
   update(dt, rdt) { // cloth, ghosts, aura, face
     this.bound(); this.chestPos(v1); if (dt > 0) { v2.copy(v1).sub(this.last).multiplyScalar(1 / Math.max(dt, .004)); if (!this._l || v2.length() > 30) { v2.set(0, 0, 0); this._l = 1; } this.vel.lerp(v2, 1 - Math.exp(-14 * dt)); this.last.copy(v1);
       v3.copy(this.vel).multiplyScalar(-.06).clampLength(0, .42); this.swv.addScaledVector(v3.sub(this.sway), dt * 200).multiplyScalar(Math.exp(-11 * dt)); this.sway.addScaledVector(this.swv, dt).clampLength(0, .5); }
