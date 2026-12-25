@@ -24,4 +24,4 @@ export const PERKS = [
 ];
 export const SLOT2 = 800; // the second perk slot
 // the fighter with everything that is worn on top
-export function dress(spec, l) { const o = { ...spec }; for (const k of ['kit', 'shoe', 'gear', 'hair', 'num']) { const { id, name, price, ...v } = l[k] || {}; Object.assign(o, v); if (k === 'kit' && v.c1) o.dressed = true; } return o; }
+export function dress(spec, l) { const o = { ...spec }; for (const k of spec.id === 'my' ? ['shoe', 'gear'] : ['kit', 'shoe', 'gear', 'hair', 'num']) { const { id, name, price, ...v } = l[k] || {}; Object.assign(o, v); if (k === 'kit' && v.c1) o.dressed = true; } return o; }

@@ -10,7 +10,7 @@ const tv = V(), tw = V(), CLIP = { ren: 'skillTaunt', yuki: 'skillFreeze', kai: 
 const floor = (p, r, col) => ring(tv.set(p.pos.x, .04, p.pos.z), { col, r, life: .5, axis: 'y', width: .18 });
 const down = (p, f) => { p.fx = Math.sign(p.pos.x - f.pos.x) || 1; p.fz = 0; ankles(p, f, true, true); };
 const stick = p => { let x = p.mx, z = p.mz; if (Math.hypot(x, z) < .25) { x = Math.sin(p.ch.yaw); z = Math.cos(p.ch.yaw); } const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
-const pose = (p, d) => { p.skClip = CLIP[p.spec.id]; p.skD = d; p.set('skill', .06); };
+const pose = (p, d) => { p.skClip = CLIP[p.spec.kin || p.spec.id]; p.skD = d; p.set('skill', .06); };
 const FX = {
   ren(p) { const [x, z] = stick(p); p.fx = x; p.fz = z; p.ram = .5; p.set('dash', .05); p.boost = .6; for (let i = 0; i < 6; i++) M.later(i * .05, () => { p.ch.ghost(.35, .9); burst('ember', p.ch.chestPos(tw), { n: 6, col: p.spec.aura, col2: p.spec.auraB, spd: 3 }); }); A.sfx('fire'); A.sfx('dash'); },
   yuki(p) { pose(p, .34); const n = M.size > 2 ? 2 : 1, L = [...p.opps].sort((a, b) => d2(a.pos, p.pos) - d2(b.pos, p.pos)).slice(0, n); A.sfx('ice'); M.later(.14, () => L.forEach(f => { if (d2(f.pos, p.pos) > 7) return; f.slowT = 1.8; f.v.set(0, 0, 0); burst('glass', f.ch.chestPos(tw), { n: 16, col: '#dff6ff', col2: p.spec.aura, spd: 4, size: .16, life: .8 }); burst('snow', tw, { n: 18, col: '#fff', col2: p.spec.aura, spd: 3 }); floor(f, 1.6, p.spec.aura); })); },
@@ -24,13 +24,13 @@ const FX = {
   goro(p) { p.wall = 4.5; pose(p, .4); A.sfx('impact', { v: .6 }); kick(.4, .02); floor(p, 3.6, p.spec.aura); },
 };
 export function skill(p) {
-  if (p.skT > 0 || !M.live || !['move', 'feint', 'dash'].includes(p.state)) return false; const s = SKILLS[p.spec.id]; p.skT = p.skM = s.cd * (p.team === 1 ? lerp(1.35, .9, M.diff) : 1); p.ch.auraK = 1.2; p.stat.skill = (p.stat.skill || 0) + 1; FX[p.spec.id](p); if (p.team === 0) style(80, null, p);
+  if (p.skT > 0 || !M.live || !['move', 'feint', 'dash'].includes(p.state)) return false; const s = SKILLS[p.spec.id]; p.skT = p.skM = s.cd * (p.team === 1 ? lerp(1.35, .9, M.diff) : 1); p.ch.auraK = 1.2; p.stat.skill = (p.stat.skill || 0) + 1; FX[p.spec.kin || p.spec.id](p); if (p.team === 0) style(80, null, p);
   word(s.name.toUpperCase(), { font: 'dela', size: .42, y: .5, rot: -.05, col: p.spec.auraB, stroke: p.spec.ink, dur: .6, anim: 'slam' }); return true;
 }
 // a computer player presses it when it makes sense
 export function wants(p) {
   const D = d2(p.pos, p.foe.pos), dr = Math.hypot(p.pos.x, p.pos.z), h = M.holder, dh = h && h.team !== p.team ? d2(p.pos, h.pos) : 99; if (dr > 11) return false;
-  switch (p.spec.id) {
+  switch (p.spec.kin || p.spec.id) {
     case 'ren': return p.has ? D < 2 && dr > 2.5 && dr < 8 : false; case 'yuki': return p.has ? D < 3 && dr < 9 : dh < 3 && Math.hypot(h.pos.x, h.pos.z) < 6; case 'kai': return p.has ? D < 1.8 && dr > 4 : dh > 2.4 && dh < 5; case 'kage': return p.has && D < 2.2; case 'ryuga': return p.has ? D < 2.4 && dr < 7 : dh < 3 && Math.hypot(h.pos.x, h.pos.z) < 6;
     case 'mika': return M.side === p.team; case 'bruno': return p.has ? D < 2 : dh < 2; case 'amara': return p.has ? D < 1.8 : dh < 4.2 && dh > 1.2; case 'jin': return p.has && dr > 4 && dr < 8.5; case 'goro': return dh < 5 && Math.hypot(h.pos.x, h.pos.z) < 7;
   } return false;

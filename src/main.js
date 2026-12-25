@@ -9,6 +9,8 @@ import { A } from './audio.js';
 import { ui } from './ui.js';
 import { prog } from './prog.js';
 import { dress } from './looks.js';
+import { after as modeAfter } from './modes.js';
+import './modepages.js';
 import { loadMotion } from './anim.js';
 import { B as G_B, M, startMatch, endMatch, updateMatch, playCam, press, release, flick, tap } from './game.js';
 import { Cine } from './cine.js';
@@ -26,7 +28,7 @@ async function showHero(id, dir = 1, locked = false) {
 function toMenu() { Edit.stop(); endMatch(); paused = false; S.mode = 'menu'; S.cam = null; hoop.visible = false; ball.visible = true; ball.setGlow(null, 0); skinBall(); fx.barsTo = 0; fx.linesHold = 0; stage = 'menu'; if (menu) menu.id = null; showHero(prog.hero, 1); ui.screen('menu'); A.music('menu', { fade: .6 }); }
 function skinBall() { ball.skin?.((tryOn.ball || prog.cos().ball)); }
 let tryOn = {}; // what the shop shows on the fighter before it is bought
-function wear(o) { tryOn = o || {}; skinBall(); const m = menu; if (!m?.ch) return; const a = m.ch, c = m.ch = new Char(dress(byId(m.id), { ...prog.cos(), ...tryOn })); c.pose.set(a.pose); c.yaw = a.yaw; c.pos.copy(a.pos); c.last.copy(a.pos); c.face(0); c.solve(); a.dispose(); }
+function wear(o) { tryOn = o || {}; skinBall(); const m = menu; if (!m?.ch || !byId(m.id)) return; const a = m.ch, c = m.ch = new Char(dress(byId(m.id), { ...prog.cos(), ...tryOn })); c.pose.set(a.pose); c.yaw = a.yaw; c.pos.copy(a.pos); c.last.copy(a.pos); c.face(0); c.solve(); a.dispose(); }
 let stage = 'menu'; const mc = V(1.35, 1, 4.2), ml = V(1.15, .98, 0), STG = { menu: [[1.35, 1.0, 4.2], [1.15, .98, 0], 36], fighter: [[.98, 1.0, 4.3], [.95, .94, 0], 35], reveal: [[.0, .75, 3.5], [0, 1.08, 0], 40], none: [[1.35, 1.0, 4.6], [1.6, .98, 0], 36] };
 const MOVES3 = { ren: ['menuA', 'flexUp', 'point'], yuki: ['menuA', 'cross', 'skyHold'], kai: ['menuA', 'crouchPow', 'point'], kage: ['menuA', 'cross', 'palmFwd'], ryuga: ['menuA', 'cross', 'roar'] };
 const buf = PO.idle.slice(), tv = V();
@@ -40,7 +42,7 @@ function menuStep(dt) {
 async function play(cfg) {
   A.unlock(); lastPlay = cfg; const boss = cfg.boss ?? (cfg.court === 'ryuga' && cfg.opp.includes('ryuga')), ids = [...new Set([...cfg.me.slice(0, cfg.size), ...cfg.opp.slice(0, cfg.size)])]; ui.screen('load'); ui.progress(.1); S.mode = 'load'; A.music(null, { fade: .3 }); let k = 0;
   await Promise.all(ids.map(async id => { await loadHuman(id); ui.progress(.1 + .65 * ++k / ids.length); })); menu?.ch?.dispose(); if (menu) menu.ch = null; menu = null; Edit.stop(); setVoid(null); await new Promise(r => setTimeout(r, 30)); const th = cfg.court || cfg.opp[0]; if (theme !== th) { await setTheme(th); theme = th; } hoop.visible = true; ui.progress(1);
-  ui.screen('cine'); skinBall(); startMatch(cfg); M.onEnd = win => { const st = {}; for (const p of M.teams[0]) for (const n in p.stat) st[n] = (st[n] || 0) + p.stat[n]; st.mvp = win && M.mvp.team === 0 ? 1 : 0; lastRes = { win, st, reward: prog.end({ cfg, win, score: M.score.slice(), hero: cfg.me[0], st, style: Math.round(M.styleSum) }) }; finishScreen(); }; S.camJump = true; A.music(boss ? 'boss' : 'match', { fade: .1 });
+  ui.screen('cine'); skinBall(); startMatch(cfg); M.onEnd = win => { const st = {}; for (const p of M.teams[0]) for (const n in p.stat) st[n] = (st[n] || 0) + p.stat[n]; st.mvp = win && M.mvp.team === 0 ? 1 : 0; lastRes = { win, st, reward: prog.end({ cfg, win, score: M.score.slice(), hero: cfg.me[0], st, style: Math.round(M.styleSum) }) }; lastRes.reward.mode = modeAfter(cfg, win, M.score.slice(), st, Math.round(M.styleSum)); finishScreen(); }; S.camJump = true; A.music(boss ? 'boss' : 'match', { fade: .1 });
 }
 function finishScreen() { const s = lastRes.st, L = [['Данки', s.dunk], ['Трёхочковые', s.three], ['Идеальные', s.perfect], ['Щиколотки', s.ankle], ['Блоки', s.block], ['Отборы', s.steal], ['Пасы', s.pass || 0], ['Аллей-упы', s.alley || 0]].filter((q, i) => lastPlay.size > 1 || i < 6); ui.screen('result', { cfg: lastPlay, win: lastRes.win, score: M.score.slice(), stats: L.map(([label, value]) => ({ label, value })), reward: lastRes.reward, edit: Rec.count() > 0 }); }
 function toResult() { S.mode = 'result'; const h = M.mvp; M.all.forEach(q => { q.ch.visible = q === h; q.cine = null; }); h.place(0, 3.2, 0); h.act(PO.flexUp); ball.visible = false; shot(t => camSet(V(Math.sin(t * .35 - .4) * 3.1 * fit() + 1.35, .75, 3.2 + Math.cos(t * .35 - .4) * 3.1 * fit()), V(1.35, 1.4, 3.2), 48, -.05)); finishScreen(); A.music('match', { fade: .4, v: .7 }); }
@@ -53,7 +55,7 @@ async function saveEdit() {
   try { const len = 11; let t0 = performance.now(), iv = setInterval(() => ui.editState('rec', { k: Math.min(.98, (performance.now() - t0) / 1000 / Edit.length) }), 200); ui.editState('rec', { k: 0 }); const f = await recordEdit(canvas, star(), M.all, lastRes?.win); clearInterval(iv); if (!M) return; video = f; holdLast(); ui.editState('ready', { canSave }); } catch (e) { console.warn(e); ui.editState('done', { canSave: false }); ui.hud.toast('Этот браузер не умеет писать видео', { col: '#ffd400' }); }
 }
 const cb = {
-  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n) { A.sfx(n); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, wear, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); },
+  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n) { A.sfx(n); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); },
   pause() { if (S.mode === 'play' || S.mode === 'cine') { paused = true; ui.screen('pause'); A.lowpass(380, .1); } }, resume() { paused = false; ui.screen(S.mode === 'cine' ? 'cine' : 'match'); A.lowpass(20000, .1); }, quit() { A.lowpass(20000, .1); toMenu(); },
   rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else game.skip(); }, touch() { if (M?.after) game.skip(); },
 };

@@ -47,6 +47,7 @@ async function grab(url, onp) {
 }
 // Loads both LODs. While a fighter has no mesh of its own yet, the stand-in named by spec.body is used.
 export function loadHuman(id, onProgress) {
+  if (id === 'my') return loadHuman(byId(id).body, onProgress).then(h => humans.my = h);
   if (humans[id]) { onProgress?.(1); return Promise.resolve(humans[id]); }
   return pending[id] || (pending[id] = Promise.all([grab(`assets/${id}.bin`, onProgress && (k => onProgress(k * .9))), tex(`assets/${id}_skin.jpg`), loadShared()]).then(([z, skin]) => {
     if (z[0] === 0x1f && z[1] === 0x8b) z = gunzipSync(z); // some hosts already decode it

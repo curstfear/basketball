@@ -42,4 +42,5 @@ export const ROSTER = [
     skin: '#d9a07a', hair: '#3b2a22', hairB: '#8a6248', eye: '#4a7bff', shorts: '#2447c9', shoe: '#e8edf5', shoeB: '#2447c9', band: null, num: 99,
     style: 'flat', sleeve: null, scale: 1.17, bulk: 1.12, st: { shot: .5, dunk: 1, spd: .45, def: .97 }, ultKind: 'ryuga', price: 3600, rank: 'SS' },
 ];
-export const byId = id => ROSTER.find(r => r.id === id);
+let custom = null; export const setCustom = s => { custom = s; }; // 'my': the player made in my career
+export const byId = id => (id === 'my' ? custom : ROSTER.find(r => r.id === id));

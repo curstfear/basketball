@@ -7,7 +7,8 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
 const HOT = { ren: 'c1', mika: 'c1', goro: 'c1', jin: 'voidB' }; // which jersey colour represents the fighter in the UI (default c2)
-export const accent = s => s[HOT[s.id] || 'c2'];
+const vivid = c => { const n = parseInt(c.slice(1), 16), a = [n >> 16, n >> 8 & 255, n & 255], m = Math.max(...a); return (m - Math.min(...a)) * (m > 90 ? 1 : .3); };
+export const accent = s => (s.id === 'my' ? [s.c1, s.c2, s.aura].find(c => vivid(c) > 90) || s.aura : s[HOT[s.id] || 'c2']);
 export const onAccent = c => { const n = parseInt(c.slice(1), 16), l = ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114); return l > 150 ? '#0b0709' : '#ffffff'; };
 
 // ---------- progress ----------
