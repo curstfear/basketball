@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Данк</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Аниме-стритбол один на один. Данки, финты, ульты и эдит твоих лучших моментов.">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Данк">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+:root { --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14110f; overscroll-behavior: none; touch-action: none; }
+body { position: fixed; inset: 0; } iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #14110f; } #p { position: absolute; visibility: hidden; padding: var(--t) var(--r) var(--b) var(--l); }
+</style>
+</head>
+<body>
+<div id="p"></div>
+<iframe id="g" src="game.html" title="Данк" allow="autoplay; fullscreen; web-share; screen-wake-lock"></iframe>
+<noscript>Для игры нужен JavaScript. Включи его в настройках браузера.</noscript>
+<script>
+// The game is landscape only. iOS cannot lock orientation, so on an upright phone the whole frame is turned by 90 degrees: it works even with the rotation lock on.
+(function () {
+  var g = document.getElementById('g'), p = document.getElementById('p');
+  if (location.search) g.src = 'game.html' + location.search;
+  function fit() {
+    var w = innerWidth, h = innerHeight, up = h > w, c = getComputedStyle(p), t = c.paddingTop, r = c.paddingRight, b = c.paddingBottom, l = c.paddingLeft;
+    g.style.width = (up ? h : w) + 'px'; g.style.height = (up ? w : h) + 'px'; g.style.transform = up ? 'translate(' + w + 'px,0) rotate(90deg)' : 'none';
+    try { var s = g.contentDocument.documentElement.style, v = up ? [r, b, l, t] : [t, r, b, l]; s.setProperty('--st', v[0]); s.setProperty('--sr', v[1]); s.setProperty('--sb', v[2]); s.setProperty('--sl', v[3]); } catch (e) {}
+  }
+  g.addEventListener('load', function () { fit(); g.contentWindow.focus(); });
+  addEventListener('resize', fit); addEventListener('orientationchange', function () { fit(); setTimeout(fit, 120); setTimeout(fit, 500); });
+  document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false }); fit();
+})();
+</script>
+</body>
+</html>

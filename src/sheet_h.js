@@ -1,0 +1,10 @@
+// dev only: character sheet
+import * as THREE from 'three'; import * as G from './gfx.js'; import { Char, loadHuman, LIGHT } from './char.js'; import * as PO from './poses.js'; import { ROSTER } from './roster.js';
+await Promise.all(["Dela Gothic One","Reggae One"].map(f=>document.fonts.load("40px \""+f+"\"","1Аア")));
+const cv = document.createElement('canvas'); document.body.append(cv); document.body.style.margin = 0; G.initGfx(cv); G.noScale.on = true;
+const q = new URLSearchParams(location.search), ids = (q.get('c') || 'ren,yuki,kai,kage,ryuga').split(','), poses = (q.get('p') || 'menuA').split(','), yaw = +(q.get('y') || 0);
+await Promise.all(ids.map(i => loadHuman(i)));
+const list = []; let n = 0; for (const p of poses) for (const id of ids) list.push([id, p]); const cols = +(q.get('n') || list.length), sx = +(q.get('sx') || 1.1), sy = 2.3;
+for (const [id, p] of list) { const c = new Char(ROSTER.find(r => r.id === id)); const [nm, t] = p.split('@'); if (nm === 'sprint') { c.pose.set(PO.idle); PO.sprint(c.pose, +t, 1, +(q.get('bh') || 0)); } else if (nm === 'slide') PO.slide(c.pose, +t, +(q.get('mx') || 1), 0); else if (t) { PO.sample(PO.C[nm], +t, c.pose); } else c.pose.set(PO[nm]); if (q.get('o')) { const O = q.get('o').split(';'); c.pose.set(PO.P(Function('return {' + O[n % O.length] + '}')(), c.pose)); } c.pos.set(((n % cols) - (cols - 1) / 2) * sx, -((n / cols) | 0) * sy, 0); c.yaw = yaw; c.face(+(q.get('f') || 0)); c.auraTo = c.auraK = +(q.get('a') || 0); c.meshes.shadow.visible = false; c.solve(); c.palm(1,new THREE.Vector3()); if (q.get('ball')) { const b=new THREE.Mesh(new THREE.SphereGeometry(.12,24,16),new THREE.MeshBasicMaterial({color:'#e8702a'})); c.palm(-1,b.position,.13); G.scene.add(b);} c.update(.016, .016); n++; }
+G.setVoid(2, '#f2f2f2', '#ffd400', '#ff5a1f'); const rows = Math.ceil(n / cols), look = +(q.get('ly') || (1 - (rows - 1) * sy / 2)), dist = +(q.get('d') || 5), lx = +(q.get('lx') || 0);
+G.camBase.pos.set(lx, look, dist); G.camBase.look.set(lx, look, 0); G.camBase.fov = +(q.get('fov') || 35); G.updateFx(0.01); G.render(); G.render(); window.ready = 1;

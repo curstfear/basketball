@@ -1,0 +1,185 @@
+// Renderer, manga post-processing, camera rig
+import * as THREE from 'three';
+THREE.ColorManagement.enabled = false;
+
+export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+export const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+export const pick = a => a[(Math.random() * a.length) | 0];
+export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+export const scene = new THREE.Scene();
+export const world = new THREE.Group();      // everything that disappears in "void" cuts
+scene.add(world);
+export const overlay = new THREE.Scene();    // screen space quads, goes through post too
+export const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
+export const camera = new THREE.PerspectiveCamera(60, 1, 0.08, 400);
+
+export let renderer, rt;
+const postU = {
+  tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
+  uChroma: { value: 0 }, uZoom: { value: 0 }, uLines: { value: 0 }, uInk: { value: 0 }, uInkTh: { value: .45 },
+  uBars: { value: 0 }, uVig: { value: .25 }, uSat: { value: 1.08 }, uCenter: { value: new THREE.Vector2(.5, .5) },
+  uLineCol: { value: new THREE.Color('#fff') }, uInkA: { value: new THREE.Color('#0a0508') }, uInkB: { value: new THREE.Color('#fff') },
+  uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTear: { value: 0 },
+};
+export const post = postU;
+
+const postMat = new THREE.ShaderMaterial({
+  uniforms: postU, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tScene; uniform vec2 uRes,uCenter;
+uniform float uTime,uChroma,uZoom,uLines,uInk,uInkTh,uBars,uVig,uSat,uTear;
+uniform vec3 uLineCol,uInkA,uInkB; uniform vec4 uFlash;
+float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
+float speed(vec2 p,float amt){
+  float a=atan(p.y,p.x)/6.2831853, r=length(p), s=0., tk=floor(uTime*16.);
+  for(int i=0;i<3;i++){
+    float fi=float(i), n=54.+fi*43., k=a*n, id=mod(floor(k)+n,n), f=abs(fract(k)-.5)*2.;
+    float h=h1(id+fi*91.+mod(tk,97.)*7.3), st=mix(1.15,.28,amt)*mix(.8,1.5,h1(id*1.7+fi*13.+mod(tk,89.)*3.1));
+    float w=clamp((r-st)*1.1,0.,1.);
+    s=max(s,step(.45,h)*step(st,r)*(1.-smoothstep(w-.12,w,f)));
+  }
+  return s;
+}
+void main(){
+  vec2 uv=vUv, asp=vec2(uRes.x/uRes.y,1.); if(asp.x<1.) asp/=asp.x*1.25;
+  if(uTear>.001){ float b=floor(uv.y*26.); uv.x+=(h1(b+floor(uTime*24.))-.5)*uTear*step(.55,h1(b*3.+floor(uTime*20.))); }
+  vec2 d=uv-uCenter; vec3 c;
+  if(uZoom>.002){ c=vec3(0.); float j=h1(dot(uv,vec2(91.7,37.3)))*.5;
+    for(int i=0;i<9;i++){ float t=(float(i)+j)/9.; vec2 q=uCenter+d*(1.-uZoom*t);
+      c+=vec3(texture2D(tScene,q+d*uChroma).r,texture2D(tScene,q).g,texture2D(tScene,q-d*uChroma).b); }
+    c/=9.; }
+  else if(uChroma>.001) c=vec3(texture2D(tScene,uv+d*uChroma).r,texture2D(tScene,uv).g,texture2D(tScene,uv-d*uChroma).b);
+  else c=texture2D(tScene,uv).rgb;
+  float l=dot(c,vec3(.299,.587,.114));
+  c=mix(vec3(l),c,uSat);
+  vec2 p=d*asp;
+  float ln=uLines>.01?speed(p,uLines):0.;
+  if(uInk>.5){
+    vec2 g=mat2(.707,-.707,.707,.707)*gl_FragCoord.xy/max(3.,uRes.x/130.); g=fract(g)-.5;
+    float dot_=length(g)*.5-.18;
+    float v=smoothstep(uInkTh-.015,uInkTh+.015,l+dot_*.55*(1.-smoothstep(.0,.3,abs(l-uInkTh))));
+    float rad=speed(p,.95)*step(.35,length(p));
+    v=max(v,rad*step(.5,uInk));
+    c=mix(uInkA,uInkB,v);
+  } else c=mix(c,uLineCol,ln*.92);
+  c*=1.-uVig*smoothstep(.45,1.25,length((vUv-.5)*vec2(1.25,1.)*1.5));
+  c=mix(c,uFlash.rgb,uFlash.a);
+  float by=(vUv.x-.5)*.035; float e=uBars;
+  if(e>.001){ float m=max(step(vUv.y+by,e),step(1.-e,vUv.y+by)); c=mix(c,vec3(.03,.02,.03),m); }
+  gl_FragColor=vec4(c,1.);
+}` });
+const postScene = new THREE.Scene();
+const fsTri = new THREE.BufferGeometry();
+fsTri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+fsTri.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
+{ const m = new THREE.Mesh(fsTri, postMat); m.frustumCulled = false; postScene.add(m); }
+
+// ---- "void" backdrop: flat graphic backgrounds for edit cuts
+export const voidU = { uMode: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uTime: postU.uTime, uRes: postU.uRes, uDir: { value: 0 }, uP: { value: new THREE.Vector2(.5, .5) } };
+const voidMesh = new THREE.Mesh(fsTri, new THREE.ShaderMaterial({
+  uniforms: voidU, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.9999,1.); }`,
+  fragmentShader: `precision highp float; varying vec2 vUv; uniform float uMode,uTime,uDir; uniform vec2 uRes,uP; uniform vec3 uA,uB,uC;
+float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  vec2 p=(vUv-uP)*vec2(uRes.x/uRes.y,1.); float ca=cos(uDir),sa=sin(uDir); vec2 q=vec2(ca*p.x+sa*p.y,-sa*p.x+ca*p.y); vec3 c=uA;
+  if(uMode<.5){ // directional speed streaks
+    for(int i=0;i<4;i++){ float fi=float(i), n=14.+fi*17., id=floor(q.y*n+fi*3.7), f=abs(fract(q.y*n+fi*3.7)-.5)*2., h=h1(id+fi*31.);
+      float x=q.x*(.35+h*.5)+uTime*(2.5+h*4.)+h*10.; float seg=fract(x), on=step(.42,h1(floor(x)+id*7.+fi));
+      float w=on*smoothstep(0.,.75,seg)*step(seg,.97)*(.25+.75*h); vec3 k=mod(fi,2.)<.5?uB:uC; c=mix(c,k,step(f,w)*(fi<1.5?1.:.85)); }
+  } else if(uMode<1.5){ // radial burst + halftone
+    float a=atan(p.y,p.x)/6.2831853, r=length(p); float tk=floor(uTime*12.);
+    for(int i=0;i<2;i++){ float fi=float(i),n=36.+fi*40.,k=a*n,id=mod(floor(k)+n,n),f=abs(fract(k)-.5)*2.;
+      float st=.12+.35*h1(id+fi*17.+mod(tk,83.)*5.); c=mix(c,fi<.5?uB:uC,step(st,r)*step(f,clamp((r-st)*2.,0.,.95))*step(.35,h1(id*3.+fi+mod(tk,71.)))); }
+  } else if(uMode<2.5){ // halftone panel: big diagonal field, dots fading
+    vec2 g=mat2(.707,-.707,.707,.707)*gl_FragCoord.xy/(uRes.y/72.); vec2 f=fract(g)-.5; float t=clamp((q.y+.55)*1.05,0.,1.); c=mix(uB,uA,step(.72*(1.-t),length(f)));
+    float s=smoothstep(.0,.002,abs(q.x+.05+q.y*.25)-.19); c=mix(mix(uC,uA,.0),c,s);
+  } else if(uMode<3.5){ // space
+    vec2 g=p*26.; vec2 id=floor(g); float h=h2(id); vec2 o=vec2(h2(id+3.),h2(id+9.))*.7+.15; float s=step(.8,h)*(1.-smoothstep(.02,.05+.06*h2(id+1.),length(fract(g)-o)));
+    float n=ns(p*3.+vec2(0.,uTime*.1))*.6+ns(p*7.)*.4; c=mix(uA,uB,smoothstep(.45,.5,n)*.55); c=mix(c,uB*1.25,smoothstep(.62,.66,n)*.5); c=mix(c,vec3(1.),s);
+  } else { // ink flames rising
+    float n=ns(vec2(p.x*5.,p.y*2.6-uTime*3.2))*.6+ns(vec2(p.x*12.,p.y*6.-uTime*5.))*.4; float y=p.y+.5; float v=n+ (.62-y)*.95;
+    c=mix(uA,uB,step(.62,v)); c=mix(c,uC,step(.92,v)); }
+  gl_FragColor=vec4(c,1.);
+}` }));
+voidMesh.frustumCulled = false; voidMesh.renderOrder = -1000; voidMesh.visible = false; scene.add(voidMesh);
+export function setVoid(mode, a, b, c, dir = 0, px = .5, py = .5) {
+  if (mode === null) { voidMesh.visible = false; world.visible = true; return; }
+  voidMesh.visible = true; world.visible = false;
+  voidU.uMode.value = mode; voidU.uA.value.set(a); voidU.uB.value.set(b); voidU.uC.value.set(c || b); voidU.uDir.value = dir; voidU.uP.value.set(px, py);
+}
+export const inVoid = () => voidMesh.visible;
+
+// ---- sizing with dynamic resolution
+let quality = 1, W = 1, H = 1, slow = 0, fast = 0;
+export function initGfx(canvas) {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.autoClear = false;
+  rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, stencilBuffer: true, depthBuffer: true });
+  postU.tScene.value = rt.texture;
+  resize(); addEventListener('resize', resize);
+}
+export let aspect = 1;
+export function resize() {
+  W = innerWidth; H = innerHeight; aspect = W / H;
+  const pr = Math.min(devicePixelRatio || 1, 2) * quality;
+  renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
+  const w = Math.round(W * pr), h = Math.round(H * pr);
+  rt.setSize(w, h); postU.uRes.value.set(w, h);
+  camera.aspect = aspect; camera.updateProjectionMatrix();
+  ocam.left = -aspect; ocam.right = aspect; ocam.updateProjectionMatrix();
+}
+export const noScale = { on: false };
+export function adapt(dt) { // drop resolution when the phone can't keep up
+  if (noScale.on) return;
+  if (dt > 1 / 42) slow += dt; else slow = Math.max(0, slow - dt * .6);
+  if (slow > 1.6 && quality > .55) { quality -= .15; slow = 0; resize(); }
+}
+export function render() {
+  renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
+  renderer.clearDepth(); renderer.render(overlay, ocam);
+  renderer.setRenderTarget(null); renderer.render(postScene, ocam);
+}
+
+// ---- screen effect envelopes (values decay to rest)
+export const fx = { shake: 0, chroma: 0, zoom: 0, lines: 0, linesHold: 0, bars: 0, barsTo: 0, flash: 0, tear: 0, ink: [], fov: 0, roll: 0 };
+const _p = V();
+export function focusPost(v3) { _p.copy(v3).project(camera); if (_p.z < 1) postU.uCenter.value.set(clamp(_p.x * .5 + .5, .1, .9), clamp(_p.y * .5 + .5, .1, .9)); }
+export function flash(col, a = 1) { const c = new THREE.Color(col); postU.uFlash.value.set(c.r, c.g, c.b, a); fx.flash = a; }
+// ink(frames): list of [seconds, dark, light, threshold]
+export function ink(...frames) { fx.ink = frames.map(f => ({ d: f[0], a: f[1], b: f[2], th: f[3] ?? .45 })); }
+export const inkHit = (col = '#e8281e') => ink([.05, '#0a0508', '#ffffff', .4], [.05, '#ffffff', '#0a0508', .45], [.05, '#0a0508', col, .42], [.04, '#ffffff', '#0a0508', .5]);
+let st = 0;
+export const camBase = { pos: V(0, 3, 9), look: V(0, 2, 0), fov: 60, roll: 0 };
+export function updateFx(dt) { // real time
+  st += dt; postU.uTime.value = (postU.uTime.value + dt) % 600;
+  fx.shake *= Math.exp(-7 * dt); fx.chroma *= Math.exp(-6 * dt); fx.zoom *= Math.exp(-7 * dt); fx.lines *= Math.exp(-4 * dt);
+  fx.flash *= Math.exp(-9 * dt); fx.tear *= Math.exp(-8 * dt); fx.fov *= Math.exp(-6 * dt); fx.roll *= Math.exp(-6 * dt);
+  fx.bars = damp(fx.bars, fx.barsTo, 14, dt);
+  postU.uChroma.value = fx.chroma; postU.uZoom.value = Math.min(.5, fx.zoom); postU.uLines.value = Math.max(fx.lines, fx.linesHold);
+  postU.uFlash.value.w = fx.flash < .02 ? 0 : fx.flash; postU.uBars.value = fx.bars < .002 ? 0 : fx.bars; postU.uTear.value = fx.tear;
+  const f = fx.ink[0];
+  if (f) { postU.uInk.value = 1; postU.uInkA.value.set(f.a); postU.uInkB.value.set(f.b); postU.uInkTh.value = f.th; f.d -= dt; if (f.d <= 0) fx.ink.shift(); }
+  else postU.uInk.value = 0;
+  camera.position.copy(camBase.pos); camera.up.set(0, 1, 0); camera.lookAt(camBase.look);
+  const s = fx.shake * fx.shake, n = k => Math.sin(st * 61 * k + k * 9) * .6 + Math.sin(st * 97 * k + k * 3) * .4;
+  camera.rotateZ(camBase.roll + fx.roll + n(1.1) * s * .06); camera.rotateX(n(1) * s * .05); camera.rotateY(n(.9) * s * .05);
+  const fov = camBase.fov + fx.fov; if (Math.abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  camera.updateMatrixWorld();
+}
+export function canvasTex(w, h, draw, opt = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = opt.aniso || 4;
+  if (opt.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}

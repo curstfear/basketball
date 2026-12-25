@@ -1,0 +1,16 @@
+# Body, face and hair recipes for tools/humans.py. Target names are MakeHuman's; "b:" = apply to l- and r-.
+L, L2, F, F2, D = 'young_lightskinned_male_diffuse2', 'young_lightskinned_male_diffuse3', 'young_lightskinned_female_diffuse2', 'young_lightskinned_female_diffuse3', 'young_darkskinned_male_diffuse'
+M_FACE = {'b:eyes/eye-scale-incr': .85, 'b:eyes/eye-corner2-up': .45, 'nose/nose-scale-horiz-decr': .55, 'nose/nose-volume-decr': .5, 'nose/nose-width3-decr': .3, 'nose/nose-scale-vert-decr': .25, 'chin/chin-prominent-incr': .2, 'head/head-fat-decr': .25, 'mouth/mouth-scale-horiz-decr': .3, 'mouth/mouth-trans-up': .2, 'forehead/forehead-scale-vert-decr': .25}
+SPEC = {
+    'ren': dict(sex='male', race={'asian': .5, 'caucasian': .5}, muscle=.72, tall=.45, brow='eyebrow001', skins={L: 1}, tone='#e3a884', hair='flame', browT=1.7,
+                face={**M_FACE, 'chin/chin-width-incr': .15, 'head/head-square': .25, 'chin/chin-triangle': .4}, body={'torso/torso-vshape-incr': .5}),
+    'yuki': dict(sex='female', race={'asian': .7, 'caucasian': .3}, muscle=.35, tall=.35, weight=-.2, brow='eyebrow001', skins={F: 1}, tone='#efc2a8', hair='pony', loose=.012, flare=.03, wr=0, ah=.165,
+                 browT=.62, browS=-.02, browD=-.0035, open=.55, liner=4.6, face={'b:eyes/eye-scale-incr': 1.45, 'b:eyes/eye-corner2-up': .2, 'nose/nose-scale-horiz-decr': .85, 'nose/nose-scale-vert-decr': .35, 'nose/nose-volume-decr': .85, 'nose/nose-point-up': .4, 'nose/nose-width3-decr': .6, 'nose/nose-width2-decr': .5, 'chin/chin-triangle': .7, 'chin/chin-width-decr': .9, 'chin/chin-height-decr': .5, 'chin/chin-bones-decr': .6, 'chin/chin-prominent-decr': .25,
+                 'mouth/mouth-scale-horiz-decr': .5, 'mouth/mouth-trans-up': .25, 'mouth/mouth-angles-up': .35, 'head/head-oval': .3, 'head/head-age-decr': .5, 'head/head-scale-horiz-decr': .1, 'forehead/forehead-scale-vert-decr': .2}, body={'neck/neck-scale-horiz-decr': .6, 'neck/neck-scale-depth-decr': .35, 'torso/torso-scale-horiz-decr': .45, 'torso/torso-vshape-decr': .3}),
+    'kai': dict(sex='male', race={'caucasian': .55, 'african': .25, 'asian': .2}, muscle=.5, tall=.4, weight=-.1, brow='eyebrow001', skins={L: .7, D: .3}, tone='#c98e62', hair='swept', browT=1.5,
+                face={**M_FACE, 'chin/chin-triangle': .3, 'b:cheek/cheek-bones-incr': .3}, body={'torso/torso-vshape-incr': .4}),
+    'kage': dict(sex='male', race={'asian': .8, 'caucasian': .2}, muscle=.35, tall=.5, weight=-.2, brow='eyebrow001', skins={L: 1}, tone='#e6bda6', hair='veil', wr=0, browT=1.3,
+                 face={**M_FACE, 'chin/chin-triangle': .45, 'chin/chin-width-decr': .25, 'head/head-oval': .3}, body={'torso/torso-vshape-incr': .25}),
+    'ryuga': dict(sex='male', race={'african': .5, 'caucasian': .5}, muscle=1., tall=.6, brow='eyebrow001', skins={L: .4, D: .6}, tone='#8d5a3c', hair='mane', wr=0, browT=1.9,
+                  face={**M_FACE, 'b:eyes/eye-scale-incr': .35, 'chin/chin-width-incr': .35, 'chin/chin-jaw-drop-incr': .15, 'head/head-square': .4, 'b:cheek/cheek-bones-incr': .5}, body={'torso/torso-vshape-incr': .7, 'torso/torso-muscle-pectoral-incr': .5, 'b:armslegs/upperarm-muscle-incr': .4, 'b:armslegs/upperarm-shoulder-muscle-incr': .4}),
+}
