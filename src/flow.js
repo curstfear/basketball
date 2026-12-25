@@ -22,6 +22,12 @@ export const STYLE = {
   noa: { w: .95, up: .18, fr: 2, wv: .06, c: ['#ecebff', '#7c78ff', '#5a48ff'], blades: [6, .82, .09], parts: { orbit: ['shard', 5, .8] } },
   rei: { w: 1, up: .26, fr: 2, wv: .07, c: ['#fff0c8', '#ffac30', '#ff9000'], parts: { halo: [.52, 12] } },
   zero: { w: 1.1, up: .6, fr: 3.2, sp: [.17, 20], wv: .02, c: ['#ffffff', '#b8d0ff', '#08081a'], parts: { halo: [.56, 0], orbit: ['shard', 7, .85] } },
+  bit: { w: 1, up: .12, fr: 3, lb: [.13, 22], hz: 0, wv: .05, c: ['#a8f6ff', '#6a3cff', '#ff2fd0'], parts: { orbit: ['bar', 16, .82] } },
+  aiko: { w: .95, up: .2, fr: 2, wv: .08, c: ['#ffffff', '#dc8cff', '#b030f0'], parts: { ribbon: [4] } },
+  hiro: { w: 1, up: .34, fr: 2.4, wv: .06, c: ['#ffe9a0', '#e01c4c', '#ffb400'], parts: { orbit: ['card', 9, .84] } },
+  gin: { w: 1.2, up: .1, fr: 2.4, sp: [.18, 20], wv: .01, c: ['#ffc8b8', '#ff4426', '#2a6cff'], parts: { orbit: ['rock', 6, .9], bolts: [4] } },
+  sena: { w: 1, up: .3, fr: 2.2, wv: .07, c: ['#ffe0b0', '#ff7a14', '#1090ff'], parts: { halo: [.6, 0], orbit: ['shard', 5, .8] } },
+  vlad: { w: 1.1, up: .5, fr: 2.8, sp: [.1, 14], wv: .05, c: ['#ff8a9c', '#8c0424', '#ff1c48'], horns: [.15, .03], tails: [2, 1.2, .09], parts: { orbit: ['bat', 7, .9] } },
 };
 // the player's own fighter keeps the shape of his body type and burns in his own colours
 export const styleOf = s => { if (STYLE[s.id]) return STYLE[s.id]; const a = new THREE.Color(s.aura); return { ...(STYLE[s.body] || STYLE.ren), c: ['#' + a.clone().lerp(new THREE.Color('#fff'), .65).getHexString(), s.aura, s.aura] }; };
@@ -55,6 +61,7 @@ class Build {
   fan(kind, ph, c, pts, q) { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; this.v(c, [0, ph, 0, kind], q); this.v(a, [1, ph, 1, kind], q); this.v(b, [1, ph, 1, kind], q); } }
 }
 const SHAPES = {
+  card: s => [[-.62 * s, .9 * s, 0], [.62 * s, .9 * s, 0], [.62 * s, -.9 * s, 0], [-.62 * s, -.9 * s, 0]].map(p => p.map(v => v * 1.15)), bar: s => [[-.28 * s, 1.5 * s, 0], [.28 * s, 1.5 * s, 0], [.28 * s, -1.1 * s, 0], [-.28 * s, -1.1 * s, 0]], bat: s => [[0, .25, 0], [.35, .6, 0], [1.5, .75, 0], [1.25, -.2, 0], [.8, .05, 0], [.45, -.35, 0], [0, -.55, 0], [-.45, -.35, 0], [-.8, .05, 0], [-1.25, -.2, 0], [-1.5, .75, 0], [-.35, .6, 0]].map(p => p.map(v => v * s * 1.1)),
   shard: s => [[0, 1.5 * s, 0], [.42 * s, .25 * s, 0], [.2 * s, -.9 * s, 0], [-.3 * s, -.6 * s, 0], [-.4 * s, .3 * s, 0]], petal: s => Array.from({ length: 10 }, (_, i) => { const a = i / 10 * PI * 2; return [sin(a) * .5 * s * (1 - .35 * cos(a)), -cos(a) * .9 * s, 0]; }),
   rock: s => [[0, .8 * s, 0], [.75 * s, .35 * s, 0], [.6 * s, -.5 * s, 0], [-.15 * s, -.8 * s, 0], [-.8 * s, -.2 * s, 0], [-.5 * s, .55 * s, 0]], link: s => Array.from({ length: 10 }, (_, i) => { const a = i / 10 * PI * 2; return [cos(a) * 1.15 * s, sin(a) * .62 * s, 0]; }),
 };

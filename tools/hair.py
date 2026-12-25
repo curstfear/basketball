@@ -119,13 +119,14 @@ def spots(h, S, N, vmin=-9, vmax=9, seed=1, edge=.05):
     return c
 
 def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
-    h = Head(mesh, H); st = S['hair']; G = Grow(h, {'flame': 4, 'pony': 5, 'swept': 6, 'veil': 7, 'mane': 8, 'buns': 9, 'braids': 10, 'flat': 11, 'beard': 12, 'topknot': 13, 'spiky': 14, 'twin': 15, 'mohawk': 16, 'curls': 17, 'bob': 18, 'beast': 19, 'hime': 20, 'rise': 21}[st]); rs = G.rs; U = np.array([0, 1., 0]); Z = np.array([0, 0, 1.]); X = np.array([1., 0, 0])
+    h = Head(mesh, H); st = S['hair']; G = Grow(h, {'flame': 4, 'pony': 5, 'swept': 6, 'veil': 7, 'mane': 8, 'buns': 9, 'braids': 10, 'flat': 11, 'beard': 12, 'topknot': 13, 'spiky': 14, 'twin': 15, 'mohawk': 16, 'curls': 17, 'bob': 18, 'beast': 19, 'hime': 20, 'rise': 21, 'part': 22, 'slick': 23, 'drills': 24, 'wolf': 25, 'long': 26, 'dreads': 27}[st]); rs = G.rs; U = np.array([0, 1., 0]); Z = np.array([0, 0, 1.]); X = np.array([1., 0, 0])
     W0 = h.surf(np.pi, 1.15)  # whorl near the crown
     def flow(p, w=W0):  # direction combed away from the whorl, tangent to the skull
         o = nrm(p - h.c); t = p - w; t = t - o * (t @ o); return o, nrm(t + 1e-6)
     B = lambda lons, v0=.72: [(np.radians(l), h.at(np.radians(l), v0 + .05 * (i % 2))) for i, l in enumerate(lons)]
     rings = []  # hair ties and cuffs: (centre, axis, radius, thickness, flex)
-    if st in ('swept', 'veil', 'flame', 'mane', 'spiky', 'beast', 'rise', 'bob', 'hime'): G.solid(S, lambda lo, la, v, u: .0045 * sm(0, .15, u), (32, 9), (16, 5), vmin=.10)  # nothing shows through between the clumps
+    extra = []  # hard things worn on the head, as (points, faces)
+    if st in ('swept', 'veil', 'flame', 'mane', 'spiky', 'beast', 'rise', 'bob', 'hime', 'part', 'slick', 'drills', 'wolf', 'long', 'dreads'): G.solid(S, lambda lo, la, v, u: .0045 * sm(0, .15, u), (32, 9), (16, 5), vmin=.10)  # nothing shows through between the clumps
     if st == 'flame':
         for lon, lat, v, p in spots(h, S, 40, vmin=.45, seed=2, edge=.0):  # crown spikes
             o, t = flow(p); fz = max(0, np.cos(lon)) * (1 - v); d = o * .62 + U * .62 - Z * .30 + t * .15 + rs.normal(size=3) * .10; L = (.062 + .045 * sm(.55, 1, v)) * rs.uniform(.85, 1.2); G.lock(p - o * .006, d, L, rs.uniform(.021, .027), U * 2 - Z * 5 + rs.normal(size=3) * 3, 3, 6)
@@ -280,6 +281,70 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
         for lon, lat, v, p in spots(h, S, 46, vmax=.46, seed=25, edge=.02):
             o, t = flow(p); G.lock(p - o * .003, o * .35 + U * .5 - Z * .4, rs.uniform(.07, .09), rs.uniform(.016, .021), U * 9 + o * 2 - Z * 4, 3, 6, lift=.006)
         for lon, sx, L in ((-40, -.5, .12), (-22, -.3, .105), (14, .25, .09), (30, .5, .115)): p = h.at(np.radians(lon), .76); o = nrm(p - h.c); G.lock(p, o * .8 + U * .5 + X * sx * .3, L, .013, -U * 24 + X * sx * 5, 3, 8, lift=.012)
+    elif st == 'part':  # parted on the left, everything falls to the right, under a small tilted top hat
+        pa = h.surf(np.radians(38), 1.0); c0 = h.surf(np.radians(-28), 1.22); ha = nrm(nrm(c0 - h.c) + X * -.10 + Z * .04)
+        for lon, lat, v, p in spots(h, S, 92, seed=26, edge=.0):
+            o = nrm(p - h.c); t = p - pa; t = nrm(t - o * (t @ o) + 1e-6); L = (.085 + .035 * sm(.3, .9, v)) * rs.uniform(.9, 1.1)
+            if abs(lon) < 1.0 and v < .8: continue
+            G.lock(p - o * .003, t + o * .10, L, rs.uniform(.019, .024), lambda u, q, o=o: -U * 13 + np.array([o[0], 0, o[2]]) * (5 * u - 6 * sm(.7, 1, u)), 3, 8, lift=.009, spread=.85)
+        for i, lon in enumerate(np.linspace(34, -64, 11)):  # the long fringe, combed over one eye
+            p = h.at(np.radians(lon), .82 - .06 * (i % 2)); o = nrm(p - h.c); k = (34 - lon) / 98; G.lock(p - o * .002, o * .55 + U * .30 * (1 - k) - X * .75, .100 + .050 * k, .0165, lambda u, q, k=k: -U * (12 + 9 * k) - X * (7 * (1 - u) - 6 * u) - Z * 2.2, 3, 9, lift=.012, spread=.85)
+        for lon, L in ((46, .085), (58, .11), (68, .12)): p = h.at(np.radians(lon), .74); o = nrm(p - h.c); G.lock(p, o * .5 + X * .5, L, .0145, -U * 20 - X * 4 + Z, 3, 8, lift=.010)
+        prof = [(0, -.004), (.034, -.004), (.068, .001), (.070, .006), (.041, .007), (.039, .040), (.044, .084), (.042, .089), (0, .089)]; e1 = nrm(np.cross(ha, Z)); e2 = np.cross(ha, e1); N_ = 22; c = c0 + ha * .012
+        P = np.array([c + ha * y + (e1 * np.cos(a) + e2 * np.sin(a)) * max(r_, 1e-4) * np.array([1, 1, 1]) for r_, y in prof for a in np.arange(N_) / N_ * 2 * np.pi]); extra.append((P, np.array([[i * N_ + k, i * N_ + (k + 1) % N_, (i + 1) * N_ + (k + 1) % N_, (i + 1) * N_ + k] for i in range(len(prof) - 1) for k in range(N_)]), c + ha * .02))
+    elif st == 'slick':  # combed back hard, short at the sides, a stiff tail at the nape
+        for lon, lat, v, p in spots(h, S, 80, vmin=.40, seed=27, edge=.0):
+            o, t = flow(p, h.surf(0, .55)); d = t * 1. + o * .22; G.lock(p - o * .004, d, (.090 + .03 * sm(.5, 1, v)) * rs.uniform(.9, 1.15), rs.uniform(.017, .022), lambda u, q, o=o: -Z * 6 - U * 6 * u + o * 4 * sm(.75, 1, u), 3, 7, lift=.010, spread=.8, flex=.4)
+        for i, lon in enumerate(np.linspace(-52, 52, 13)): p = h.at(np.radians(lon), .70 + .03 * (i % 2)); o = nrm(p - h.c); G.lock(p - o * .003, o * .75 + U * .85, .098 * rs.uniform(.92, 1.08), .0165, -Z * 30 - U * 4, 3, 8, lift=.012, spread=.85, flex=.4)
+        for lon, lat, v, p in spots(h, S, 54, vmax=.45, seed=28, edge=.03): o, t = flow(p); G.lock(p - o * .003, t + o * .08 - Z * .6, .034 + .03 * sm(2.2, 3, abs(lon)), .0115, -U * 3, 1, 4, lift=.002, flex=0)
+        for lon, sx, L in ((-20, -.3, .10), (-12, .1, .075)): p = h.at(np.radians(lon), .74); G.lock(p, nrm(p - h.c) * .7 + U * .4 + X * sx * .4, L, .0085, -U * 34 + X * sx * 5, 2, 8, lift=.012)
+    elif st == 'drills':  # two long ringlets from behind the ears, doll-like straight fringe
+        for lon, lat, v, p in spots(h, S, 170, seed=29, edge=.0):
+            q = 1 if p[0] >= 0 else -1; b0 = h.surf(q * 2.05, .12); a = np.linalg.norm(p - b0)
+            if a < .02 or (abs(lon) < .95 and v < .95): continue
+            G.strand(G.over(p, b0, 9, .004, .012), rs.uniform(.015, .019) * min(1, .5 + a * 5), .34, rs.uniform(.2, .8), 0)
+        for q in (1, -1):
+            b0 = h.surf(q * 2.05, .12); o = nrm(b0 - h.c); g0 = b0 + o * .010; rings.append((b0 + o * .014 - U * .004, nrm(o - U * .8), .021, .0085, 0)); t = np.linspace(0, 1, 34); L = .40
+            ax = g0 + X * q * (.030 * np.sin(np.minimum(t * 5, 1.57)) + .030 * t)[:, None] - U * (t * L)[:, None] - Z * (.02 * t)[:, None]
+            for j in range(3):
+                a = j / 3 * 6.283 + t * 6.283 * 3.4 * q; r_ = np.minimum(.010 + t * .13, .030) * (1 - .72 * sm(.55, 1, t)); C = ax + (X * np.cos(a)[:, None] + Z * np.sin(a)[:, None]) * r_[:, None]
+                i = np.linspace(0, 33, 20).astype(int); G.strand(C[i], .0245, .55, .25 + .25 * j, 1.0, 1.25, 13, ctr=None, uvk=.9)
+            for lo, L, w in ((60, .155, .0125), (70, .185, .013), (80, .13, .010)): p = h.at(q * np.radians(lo), .56); o1 = nrm(p - h.c); G.lock(p, o1 * .5 - U * .5, L, w, lambda u, z, q=q: -U * 18 - X * q * 5 * u + Z * 1.2, 2, 10, lift=.010)
+        for k_ in (0, 1):
+            for i, lon in enumerate(np.linspace(-54, 54, 12) + (4.5 if k_ else 0)):
+                p = h.at(np.radians(lon), (.88, .77)[k_]); o = nrm(p - h.c); sx = lon / 60; G.lock(p - o * .002, nrm(np.array([o[0] * .4, 0, 1.])) * .75 + o * .25 - U * .15 * k_, (.100, .076)[k_] * (1 + .10 * abs(sx) ** 2), .0148, -U * 22 - Z * 2.5 + X * sx * 1.2, 3, 8, lift=.009 + .003 * (1 - k_), spread=.85)
+    elif st == 'wolf':  # layered, tips flick out, one long lock on the left
+        for lon, lat, v, p in spots(h, S, 92, seed=30, edge=.0):
+            o, t = flow(p, h.surf(.6, 1.2)); bk = (1 - np.cos(lon)) / 2
+            if abs(lon) < .9 and v < .85: continue
+            L = (.075 + .05 * bk + .02 * sm(.4, 1, v)) * rs.uniform(.85, 1.2); G.lock(p - o * .003, t + o * .22, L, rs.uniform(.018, .024), lambda u, q, o=o: -U * 17 * (1 - sm(.45, .8, u)) + np.array([o[0], .35, o[2]]) * 24 * sm(.5, .85, u), 3, 8, lift=.010)
+        for (lon, p), sx, L in zip(B([-60, -46, -32, -18, -4, 10, 24, 38, 52, 64], .80), [-.5, -.35, -.2, -.1, .2, .4, .5, .6, .6, .5], [.14, .115, .095, .085, .088, .095, .10, .105, .11, .12]):
+            o = nrm(p - h.c); G.lock(p, o * .65 + U * .10 + X * sx * .4, L, .0155, lambda u, q, sx=sx: -U * 21 - Z * 2.4 + X * sx * (5 + 14 * sm(.6, 1, u)), 3, 8, lift=.012)
+        for lo, L in ((66, .33), (74, .29)): p = h.at(np.radians(lo), .60); o = nrm(p - h.c); G.lock(p, o * .5 - U * .5, L, .0125, lambda u, z: -U * 17 - X * 4 * u + Z * 1.0, 3, 11, lift=.010, flex=1.2)
+        p = h.at(np.radians(74), .02); rings.append((p + X * .010 - U * .012, U, .0115, .004, .2))
+    elif st == 'long':  # swept back from a sharp peak, down to the shoulder blades
+        for lon, lat, v, p in spots(h, S, 100, seed=32, edge=.0):
+            o, t = flow(p, h.surf(0, .75)); bk = (1 - np.cos(lon)) / 2; L = (.12 + .25 * bk ** 1.1 + .05 * sm(.4, 1, v)) * rs.uniform(.92, 1.06)
+            G.lock(p - o * .003, t + o * (.30 * (1 - bk) + .08) - Z * .3, L, rs.uniform(.020, .026), lambda u, q, o=o: -U * (6 + 12 * sm(.05, .4, u)) - Z * 5 * (1 - sm(.2, .5, u)) + np.array([o[0], 0, o[2]]) * (-3 * sm(.6, 1, u)), 3, 11, lift=.012, spread=.85)
+        for i, lon in enumerate(np.linspace(-56, 56, 13)): p = h.at(np.radians(lon), .74 - .10 * (abs(lon) < 9)); o = nrm(p - h.c); sx = lon / 56; G.lock(p - o * .003, o * .75 + U * .75 + X * sx * .35, .16, .0165, lambda u, q, sx=sx: -Z * 24 * (1 - sm(.4, .8, u)) - U * (5 + 12 * u) + X * sx * 4, 3, 9, lift=.013, spread=.85)
+        for q in (1, -1): p = h.at(q * np.radians(26), .76); o = nrm(p - h.c); G.lock(p, o * .8 + U * .35 + X * q * .5, .24, .0105, lambda u, z, q=q: -U * 24 - X * q * (9 * sm(.25, .6, u) - 3) - Z * (3 - 3 * u), 2, 12, lift=.014, flex=1.2)
+    elif st == 'dreads':  # thick locks, half of them up in a knot, and headphones
+        g0 = h.surf(np.pi, 1.02, .010); o = nrm(g0 - h.c); rings.append((g0 + o * .014, o, .024, .008, 0))
+        for lon, lat, v, p in spots(h, S, 64, vmin=.50, seed=33, edge=.02):
+            a = np.linalg.norm(p - g0)
+            if a > .025: G.rope(G.over(p, g0, 8, .004, .010), .0098, .024, rs.uniform(.1, .9), 0, m=4)
+        for k in range(16):
+            a = k * 2.4; r_ = .018 * (k / 16) ** .5; e1 = nrm(np.cross(o, X)); p = g0 + X * np.cos(a) * r_ + e1 * np.sin(a) * r_ + o * .012; G.rope(G.path(p, o * 1.0 + X * np.cos(a) * .7 + e1 * np.sin(a) * .7 + U * .3, rs.uniform(.11, .17), -U * 22, 9), .0095, .024, rs.uniform(0, 1), .8, m=4)
+        for i, (lon, lat, v, p) in enumerate(spots(h, S, 46, vmax=.52, seed=34, edge=.0)):
+            if abs(lon) < .95: continue
+            o1 = nrm(p - h.c); bk = (1 - np.cos(lon)) / 2; C = G.path(p, o1 * .6 - U * .5, (.13 + .12 * bk) * rs.uniform(.85, 1.15), lambda u, q, o1=o1: -U * 19 - np.array([o1[0], 0, o1[2]]) * 4 * u, 11, .010); G.rope(C, .0098, .024, rs.uniform(0, 1), .9, m=4)
+            if i % 4 == 0: rings.append((C[8], C[8] - C[7], .0108, .0036, .4))
+        for lon, sx, L in ((-40, -.4, .13), (-28, -.2, .115), (30, .3, .12), (44, .4, .14)): p = h.at(np.radians(lon), .72); G.rope(G.path(p, nrm(p - h.c) * .8 + U * .2 + X * sx * .3, L, -U * 24 + X * sx * 5, 9, .012), .0092, .024, rs.uniform(0, 1), .9, m=4)
+        ear = [h.at(q * np.radians(88), -.02) for q in (1, -1)]; mid = (ear[0] + ear[1]) / 2; hw = abs(ear[0][0] - ear[1][0]) / 2
+        for q, e in zip((1, -1), ear):
+            for r_, th, dx in ((.026, .013, .010), (.015, .011, .018), (.004, .008, .021)): rings.append((e + X * q * dx, X * q, r_, th, 0))
+        t = np.linspace(0, np.pi, 17); H0 = H['top'] - mid[1] + .030; C = np.stack([np.cos(t) * (hw + .017), mid[1] + .02 + np.sin(t) ** .75 * (H0 - .02), np.full(17, mid[2] - .004)], 1); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); n1 = np.cross(T, Z); q_ = [(-.013, -.004), (.013, -.004), (.013, .005), (-.013, .005)]
+        P = np.array([C[i] + Z * a - n1[i] * b * -1 for i in range(17) for a, b in q_]); extra.append((P, np.array([[i * 4 + k, i * 4 + (k + 1) % 4, i * 4 + 4 + (k + 1) % 4, i * 4 + 4 + k] for i in range(16) for k in range(4)]), None))
     else:  # mane
         for lon, lat, v, p in spots(h, S, 78, seed=13, edge=.0):
             o, t = flow(p, h.surf(0, .95)); bk = (1 - np.cos(lon)) / 2; L = (.085 + .20 * bk ** 1.3 + .03 * sm(.4, 1, v)) * rs.uniform(.85, 1.2); d = o * .55 + U * .30 * sm(.45, 1, v) - Z * (.55 + .1 * bk) + t * .45 + rs.normal(size=3) * .12
@@ -289,7 +354,7 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
     from humans_n import normals_q
     def pack(G):
         P = np.array(G.P); F = np.array(G.F); bw = np.zeros((len(P), NB)); dn = sm(J[NECK][1] + .02, J[NECK][1] - .16, P[:, 1]) * .55; bw[:, HEAD] = 1 - dn; bw[:, CHEST] = dn
-        if st in ('pony', 'mane', 'braids', 'beard', 'buns', 'twin', 'bob', 'beast', 'hime', 'spiky', 'mohawk', 'curls', 'rise'): bw[:, HEAD] = 1; bw[:, CHEST] = 0
+        if st in ('pony', 'mane', 'braids', 'beard', 'buns', 'twin', 'bob', 'beast', 'hime', 'spiky', 'mohawk', 'curls', 'rise', 'part', 'slick', 'drills', 'wolf', 'dreads'): bw[:, HEAD] = 1; bw[:, CHEST] = 0
         n = normals_q(P, F); rd = P - np.array(G.cc); rd /= np.linalg.norm(rd, axis=1, keepdims=True); u_ = np.array(G.UV)[:, 1:2]; k_ = .62 * (1 - .55 * u_); n = n * (1 - k_) + rd * k_; n /= np.linalg.norm(n, axis=1, keepdims=True)
         return Part(HAIR, P, F, np.array(G.UV), F, bw, np.array(G.fl), np.array(G.ax), nrm=n)
     G.lite = light(G, S.get('hair1', 1500))
@@ -302,4 +367,8 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
         bw = np.zeros((len(P), NB)); bw[:, HEAD] = 1; parts.append(Part(BAND, P, F, np.zeros((len(P), 2)), F, bw)); tail = h.at(np.pi, 0.0 + .0, .012).tolist()
     for c, ax, r_, th, fl in rings:
         ax = nrm(ax); u = nrm(np.cross(ax, [.31, .2, 1.])); w = np.cross(ax, u); N, M = (16, 6) if r_ > .015 else (8, 4); P = np.array([c + (u * np.cos(a) + w * np.sin(a)) * (r_ + th * np.cos(b)) + ax * th * 1.25 * np.sin(b) for b in np.arange(M) / M * 2 * np.pi for a in np.arange(N) / N * 2 * np.pi]); F = np.array([[i * N + k, i * N + (k + 1) % N, (i + 1) % M * N + (k + 1) % N, (i + 1) % M * N + k] for i in range(M) for k in range(N)]); bw = np.zeros((len(P), NB)); bw[:, HEAD] = 1; parts.append(Part(BAND, P, F, np.zeros((len(P), 2)), F, bw, np.full(len(P), float(fl))))
+    for P, F, ct in extra:
+        c = np.cross(P[F[:, 2]] - P[F[:, 0]], P[F[:, 3]] - P[F[:, 1]]); m_ = P[F].mean(1); V6 = (m_ * c).sum() - (P.mean(0) * c).sum()
+        if V6 < 0: F = F[:, ::-1]
+        bw = np.zeros((len(P), NB)); bw[:, HEAD] = 1; parts.append(Part(BAND, P, F, np.zeros((len(P), 2)), F, bw))
     return dict(parts=parts, tail=tail, low=low, roots=(np.array(G.rt), np.array(G.lite.rt)))

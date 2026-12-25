@@ -1,6 +1,10 @@
 // Renderer, manga post-processing, camera rig
 import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
+Math.hypot = (a, b = 0, c = 0) => Math.sqrt(a * a + b * b + c * c); // the built-in one is slow and leaves garbage; nothing here needs its overflow care
+// The first material of every shader stays alive after dispose(): otherwise its program is thrown away with it and built again for the next word or ghost, in the middle of a dunk
+{ const kept = new Set(), drop = THREE.Material.prototype.dispose; THREE.ShaderMaterial.prototype.dispose = function () { const k = this.vertexShader + this.fragmentShader + this.side + JSON.stringify(this.defines); if (kept.has(k) || !renderer?.properties.get(this).programs?.size) return drop.call(this); kept.add(k); held.push(this); this.uniforms = {}; }; }
+const held = [];
 
 export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -129,6 +133,9 @@ void main(){
   } else if(uMode<3.5){ // space
     vec2 g=p*26.; vec2 id=floor(g); float h=h2(id); vec2 o=vec2(h2(id+3.),h2(id+9.))*.7+.15; float s=step(.8,h)*(1.-smoothstep(.02,.05+.06*h2(id+1.),length(fract(g)-o)));
     float n=ns(p*3.+vec2(0.,uTime*.1))*.6+ns(p*7.)*.4; c=mix(uA,uB,smoothstep(.45,.5,n)*.55); c=mix(c,uB*1.25,smoothstep(.62,.66,n)*.5); c=mix(c,vec3(1.),s);
+  } else if(uMode>4.5){ // two worlds pushing each other, a bright crack between them
+    float tk=floor(uTime*14.), y=p.y, tr=abs(fract(y*2.1+h1(mod(tk,61.))*.3)*2.-1.), t2=abs(fract(y*6.7+h1(mod(tk,53.)+7.))*2.-1.); float e=uDir+(tr-.5)*.13+(t2-.5)*.05-y*.16, d=p.x-e, px=1.5/uRes.y; vec3 k=d<0.?uA:uB;
+    float a=atan(y,d)/6.2831853, r=length(vec2(d,y)), n=44.*a, id=mod(floor(n)+44.,44.), f=abs(fract(n)-.5)*2.; float st=.1+.4*h1(id+mod(tk,83.)*5.); c=mix(k*.34,k,smoothstep(-px*30.,px*30.,clamp((r-st)*1.8,0.,.92)-f)*step(st,r)); c=mix(c,mix(k,vec3(1.),.45),exp(-abs(d)*9.)*.75); c=mix(c,uC,1.-smoothstep(.012-px,.012+px*2.,abs(d)-.016*t2));
   } else { // ink flames rising
     float n=ns(vec2(p.x*5.,p.y*2.6-uTime*3.2))*.6+ns(vec2(p.x*12.,p.y*6.-uTime*5.))*.4; float y=p.y+.5; float v=n+ (.62-y)*.95;
     c=mix(uA,uB,step(.62,v)); c=mix(c,uC,step(.92,v)); }
@@ -184,6 +191,12 @@ export function render() {
   renderer.clearDepth(); renderer.render(overlay, ocam);
   const vo = voidMesh.visible, on = world.visible && !vo; camera.getWorldDirection(sf); const fd = sf.dot(sunDir); sv.copy(camera.position).addScaledVector(sunDir, 50).project(camera); postU.uSun.value.set(sv.x * .5 + .5, sv.y * .5 + .5, on && fd > 0 ? postU.uSunK.value * smooth(.35, .95, fd) : 0);
   if (gset.glow) glow(); else if (!dark) { dark = true; renderer.setRenderTarget(gA); renderer.clear(); postU.tGlow.value = gA.texture; } renderer.setRenderTarget(null); renderer.render(postScene, ocam);
+}
+
+// draws every object once, hidden ones too, into a single pixel: shaders and buffers are ready before the match and not at the first dunk
+export function warmAll() {
+  const L = []; for (const s of [scene, overlay]) s.traverse(o => { L.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; }); renderer.setRenderTarget(rt); rt.scissorTest = true; rt.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(rt);
+  try { renderer.render(scene, camera); renderer.render(overlay, ocam); } finally { rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); renderer.setRenderTarget(null); for (let i = 0; i < L.length; i += 3) { L[i].visible = L[i + 1]; L[i].frustumCulled = L[i + 2]; } }
 }
 
 // ---- screen effect envelopes (values decay to rest)

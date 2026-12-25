@@ -39,7 +39,13 @@ export function mixPose(out, a, b, t) {
 const tex = (url, o = {}) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new THREE.Texture(im); t.colorSpace = THREE.NoColorSpace; t.anisotropy = o.aniso || 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; ok(t); }; im.onerror = () => no(new Error('texture ' + url)); im.src = url; });
 let sharedP = null; export const shared = {};
 export function loadShared() { return sharedP || (sharedP = Promise.all([['cloth', 'assets/cloth.jpg'], ['shoe', 'assets/shoe.jpg'], ['eye', 'assets/eye.jpg'], ['cards', 'assets/cards.png']].map(async ([k, u]) => { shared[k] = await tex(u); })).then(() => shared)); }
-const humans = {}, pending = {};
+const humans = {}, pending = {}, used = new Map(); let clock = 0; // used: when a fighter was last on stage
+// a phone does not have room for everybody at once: beyond ten, those not on stage for the longest time leave (their files stay in the offline cache)
+function evict() {
+  const ids = Object.keys(humans).filter(k => k !== 'my'); if (ids.length <= 10) return; const busy = new Set([...live].map(c => c.h)); if (humans.my) busy.add(humans.my);
+  ids.sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0)); let n = ids.length; for (const k of ids) { if (n <= 10) break; const h = humans[k]; if (busy.has(h) || clock - (used.get(k) || 0) < 10) continue; delete humans[k]; delete pending[k]; n--; if (!Object.values(humans).includes(h)) { for (const g of [h.geo, h.geo1, h.cards]) g?.dispose(); h.skin.dispose(); } }
+}
+const live = new Set();
 async function grab(url, onp) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const total = +r.headers.get('content-length') || 0;
   if (!r.body || !onp || !total) return new Uint8Array(await r.arrayBuffer());
@@ -49,7 +55,7 @@ async function grab(url, onp) {
 // Loads both LODs. While a fighter has no mesh of its own yet, the stand-in named by spec.body is used.
 export function loadHuman(id, onProgress) {
   if (id === 'my') return loadHuman(byId(id).body, onProgress).then(h => humans.my = h);
-  if (humans[id]) { onProgress?.(1); return Promise.resolve(humans[id]); }
+  used.set(id, ++clock); if (humans[id]) { onProgress?.(1); return Promise.resolve(humans[id]); }
   return pending[id] || (pending[id] = Promise.all([grab(`assets/${id}.bin`, onProgress && (k => onProgress(k * .9))), tex(`assets/${id}_skin.jpg`), loadShared()]).then(([z, skin]) => {
     if (z[0] === 0x1f && z[1] === 0x8b) z = gunzipSync(z); // some hosts already decode it
     const b = z.buffer.byteLength === z.length && z.byteOffset === 0 ? z.buffer : z.slice().buffer, hl = new DataView(b).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))); let o = 4 + hl;
@@ -61,7 +67,7 @@ export function loadHuman(id, onProgress) {
       const cg = new THREE.BufferGeometry(); for (const k in g.attributes) cg.setAttribute(k, g.attributes[k]); cg.setIndex(new THREE.BufferAttribute(ix.slice(cut), 1)); return [g, cg];
     };
     const [geo, cards] = geom(m), geo1 = m.lod1 ? geom(m.lod1)[0] : geo, J = m.joints.map(a => V(...a)), eye = m.eye.map(a => V(...a)), h = { m, geo, geo1, cards, skin, J, eye, head: V(...m.head), tail: m.tail && V(...m.tail) };
-    h.dir = rigDirs(h); humans[id] = h; onProgress?.(1); return h;
+    h.dir = rigDirs(h); humans[id] = h; evict(); onProgress?.(1); return h;
   }).catch(e => { const alt = byId(id)?.body; if (alt && alt !== id) return loadHuman(alt, onProgress).then(h => humans[id] = h); delete pending[id]; throw e; }));
 }
 
@@ -206,17 +212,18 @@ export class Char {
     this.mkGhost = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: uni({ uSway: { value: V() }, uC: C(s.aura), uA: { value: 0 } }), vertexShader: VS(''), fragmentShader: `${noCut} uniform vec3 uC; uniform float uA; varying vec3 vN,vW; void main(){ if(gone(floor(vK+.5),vB)) discard; float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor=vec4(uC*(.7+r*.8),uA*(.35+.65*step(.35,r))); }` });
     this.bs = new THREE.Sphere(V(), 1.7 * s.scale); this.bsS = new THREE.Sphere(V(), 2.6 * s.scale); this.group = new THREE.Group(); this.meshes = {};
     this.add('shadow', h.geo1, shadow, 0, this.bsS); this.add('out', h.geo, out, 1); this.add('body', h.geo, this.mat(lod ? 1 : 0), 2); if (h.cards) this.add('face', h.cards, card, 3); scene.add(this.group);
-    this.ghosts = []; this.gi = 0; this.tails = s.band && h.tail ? new Tails(this, s.band) : null; this.setLod(lod); this.solve();
+    this.ghosts = []; this.gi = 0; this.tails = s.band && h.tail ? new Tails(this, s.band) : null; this.setLod(lod); this.solve(); live.add(this);
   }
   add(k, geo, mat, order, bs = this.bs) { const m = this.meshes[k] = mk(geo, mat, this.skel, order); m.boundingSphere = bs; m.frustumCulled = true; this.group.add(m); return m; }
   setLod(n) { // 0 = full mesh for the hero and close-ups, 1 = light one; safe to call every frame
     n = n ? 1 : 0; if (this.lod === n) return; this.lod = n; const h = this.h, m = this.meshes, own = h.geo1 !== h.geo; m.out.geometry = m.body.geometry = n ? h.geo1 : h.geo; m.body.material = this.mat(n && own ? 1 : 0); if (m.face) m.face.visible = !(n && own);
     if (!n && this.numS) { this.numS = false; this.num.dispose(); this.uNum.value = this.num = numTex(this.spec, false); }
   }
+  cool() { this.group.remove(this.meshes.warm); delete this.meshes.warm; }
   aura() { return this.meshes.aura || this.add('aura', this.h.geo1, this.mkAura(), 4); }
   newGhost() { const g = mk(this.h.geo1, this.mkGhost(), skel(), 5); g.visible = false; g.life = 0; g.rate = 3; this.ghosts.push(g); scene.add(g); return g; }
-  warm() { this.mat(0); this.mat(1); this.aura().visible = false; (this.flow ||= this.mkFlow()).show(false); if (!this.ghosts.length) this.newGhost(); } // call on one fighter, then renderer.compile(scene, camera): nothing compiles mid-match
-  dispose() { scene.remove(this.group); this.flow?.dispose(); this.ghosts.forEach(g => { scene.remove(g); g.material.dispose(); g.skeleton.dispose(); }); if (this.tails) { scene.remove(this.tails.mesh); this.tails.mesh.geometry.dispose(); this.tails.mesh.material.dispose(); } Object.values(this.meshes).forEach(m => m.material.dispose()); this.mats.forEach(m => m?.dispose()); this.num.dispose(); this.skel.dispose(); }
+  warm() { this.mat(0); this.mat(1); this.aura().visible = false; (this.flow ||= this.mkFlow()).show(false); const m = this.meshes.body, k = m.clone(); k.material = this.mat(1 - (this.lod && this.h.geo1 !== this.h.geo ? 1 : 0)); this.group.add(k); this.meshes.warm = k; if (!this.ghosts.length) this.newGhost(); } // call on one fighter before warmAll(): the other body shader, aura, flow and ghost get ready too
+  dispose() { live.delete(this); scene.remove(this.group); this.flow?.dispose(); this.ghosts.forEach(g => { scene.remove(g); g.material.dispose(); g.skeleton.dispose(); }); if (this.tails) { scene.remove(this.tails.mesh); this.tails.mesh.geometry.dispose(); this.tails.mesh.material.dispose(); } Object.values(this.meshes).forEach(m => m.material.dispose()); this.mats.forEach(m => m?.dispose()); this.num.dispose(); this.skel.dispose(); }
   face(i) { const t = this.exT; t[0] = i === 1 ? 1 : 0; t[1] = i === 2 ? 1 : 0; t[2] = i === 3 ? 1 : 0; this.glowT = i === 1 ? 1 : 0; if (!this._seen) { this._seen = 1; this.expr(1); } }
   expr(k) { for (let i = 0; i < 4; i++) this.ex[i] += (this.exT[i] - this.ex[i]) * k; this.u.uEx.value.fromArray(this.ex); this.u.uGlow.value += (Math.max(this.glowT, this.eyeK) - this.u.uGlow.value) * k; }
   sil(k, col) { this.u.uSilK.value = k; if (col) this.u.uSil.value.set(col); }

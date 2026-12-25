@@ -16,6 +16,9 @@ export const STY = {
   tetsu: { hy: -.05, lean: .1, wide: .07, arm: .7, out: .14, bob: .7, sway: 1.8, head: -.02 }, dan: { hy: .01, lean: -.04, wide: .02, arm: .9, out: .04, bob: 1.6, sway: 2.1, head: .03 },
   riko: { hy: -.13, lean: .22, wide: .07, arm: 1.1, out: .12, bob: 1.2, sway: 1.5, head: -.14 }, noa: { hy: .02, lean: -.02, wide: -.02, arm: .8, out: -.02, bob: .8, sway: .7, head: .02 },
   rei: { hy: .02, lean: -.06, wide: -.01, arm: .6, out: 0, bob: .5, sway: .9, head: .05 }, zero: { hy: .02, lean: -.08, wide: .03, arm: .7, out: .06, bob: .5, sway: 1.1, head: .07 },
+  bit: { hy: -.04, lean: .03, wide: .03, arm: 1.3, out: .07, bob: 2.6, sway: 2.4, head: -.04 }, aiko: { hy: .02, lean: -.03, wide: -.03, arm: .8, out: .02, bob: .7, sway: 1.3, head: .05 },
+  hiro: { hy: .01, lean: -.05, wide: 0, arm: .9, out: .05, bob: .9, sway: 1.6, head: .06 }, gin: { hy: -.02, lean: .02, wide: .07, arm: .7, out: .15, bob: .6, sway: 1.5, head: .02 },
+  sena: { hy: -.03, lean: .07, wide: .01, arm: 1.2, out: .04, bob: 1.6, sway: 1.3, head: -.05 }, vlad: { hy: .02, lean: -.07, wide: .01, arm: .6, out: .02, back: .12, bob: .4, sway: 1, head: .08 },
 };
 const styOf = p => p.sty || (p.sty = STY[p.spec.kin || p.spec.id] || STY.ren);
 const roll = (b, x) => { b[1] += x * .35; b[5] -= x * .5; b[8] -= x * .8; b[14] += x * .9; }; // the body falls to its left (+) or right, the head stays level
@@ -54,7 +57,7 @@ export function bite(f, x, z, k = 1) { f.biteX = -x; f.biteZ = -z; f.biteT = f.b
 export function lifeAir(p, b, u, k = 1) { const e = env(u, .2, .8) * k, a = u * 9.5; b[33] += Math.sin(a) * .12 * e; b[40] -= Math.sin(a) * .12 * e; b[32] += Math.cos(a) * .05 * e; b[39] -= Math.cos(a) * .05 * e; b[4] += Math.sin(a * .5) * .07 * e; b[9] -= .1 * e * u; b[12] += .07 * e * u; b[5] += Math.sin(a * .6) * .05 * e; }
 
 // on the rim: a pendulum. The legs arrive later than the hips; strong ones pull up, light ones kick
-const PULL = new Set(['ryuga', 'goro', 'bruno', 'ren', 'riko', 'tetsu', 'zero']), KICK = new Set(['kai', 'mika', 'kage', 'taro', 'nana', 'noa']);
+const PULL = new Set(['ryuga', 'goro', 'bruno', 'ren', 'riko', 'tetsu', 'zero', 'gin', 'vlad']), KICK = new Set(['kai', 'mika', 'kage', 'taro', 'nana', 'noa', 'bit', 'hiro', 'sena']);
 export function lifeHang(p, b, t, D) {
   const id = p.spec.kin || p.spec.id, e = Math.exp(-1.25 * t), a = Math.sin(7 * t - .8) * e, l = Math.sin(7 * t - 1.7) * e; b[3] -= a * .16; b[33] += l * .4 + .1; b[40] += l * .34 - .06; b[32] += Math.max(0, l) * .22; b[39] += Math.max(0, l) * .16; b[9] += a * .1; b[1] += Math.sin(t * 4.2) * .02; let up = 0;
   if (D > .5) { const k = Math.sin(Math.PI * clamp((t - .16) / (D - .2))); if (PULL.has(id)) { up = k; for (const j of [15, 23]) if (b[j + 1] > .6) b[j + 1] -= .42 * k; b[32] += .22 * k; b[39] += .22 * k; b[12] -= .25 * k; b[9] -= .15 * k; } else if (KICK.has(id)) { b[32] += .42 * k; b[33] += .5 * k; b[39] += .36 * k; b[40] += .42 * k; b[3] -= .2 * k; } else { b[4] += .5 * k; b[7] += .25 * k; b[15] += .3 * k; } }

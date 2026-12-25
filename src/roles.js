@@ -22,9 +22,15 @@ export const ROLES = {
   noa: R('Копирщица', 'Повторяет навык того, кто против неё', 'сама ничем не выделяется', { three: 1.15, mid: 1.15, ankle: 1.25, steal: 1.15, cont: 1.05, wind: .85, lag: 1.3, a3: 1.4, am: 1.3, ad: 1.1, af: 1.4, moves: ['behind', 'cross', 'step', 'spin'] }),
   rei: R('Хозяйка времени', 'Ждёт до последнего: окно броска шире, соперник теряется', 'слабая под щитом', { three: 1.25, mid: 1.3, off: 1.25, lag: 1.6, steal: 1.2, cont: 1.15, reb: .85, body: .9, a3: 2, am: 1.6, ad: .8, af: 1.2, as: 1.2, moves: ['hesi', 'step', 'behind'] }),
   zero: R('Легенда', 'Лучший во всём, слабых мест нет', 'очень дорого стоит', { three: 1.25, mid: 1.25, take: .7, thru: .4, ankle: 1.3, steal: 1.25, block: .5, cont: 1.3, reb: 1.3, body: 1.3, wind: .8, lag: 1.3, a3: 1.2, ad: 1.4, as: 1.2, aj: 1.15 }),
+  bit: R('Диджей', 'Ловит ритм: соперник хуже держится после финта', 'слаб в защите', { ankle: 1.35, lag: 1.7, wind: .75, block: -.3, cont: .8, a3: .8, am: .9, ad: 1.2, af: 2.4, moves: ['cross', 'behind', 'hesi', 'cross', 'spin'] }),
+  aiko: R('Кукловод', 'Отбирает мяч и цепко держит, не любит бегать', 'почти не данкует', { steal: 1.35, feet: .8, cont: 1.2, take: -.35, body: .8, mid: 1.35, three: 1.2, a3: 1.5, am: 1.3, ad: .7, as: 1.5, ap: 1.4, cut: 1.2, moves: ['behind', 'step', 'cross'] }),
+  hiro: R('Фокусник', 'После финта окно броска шире, соперник теряется', 'слаб под щитом', { off: 1.35, lag: 1.6, mid: 1.15, reb: .8, body: .85, a3: 1.2, am: 1.5, ad: .9, af: 1.7, ap: 1.2, moves: ['behind', 'hesi', 'spin', 'step'] }),
+  gin: R('Магнит', 'Мяч тянет к нему: лучший на подборе и крепкий блок', 'трёха хромает', { reb: 1.8, block: .5, cont: 1.25, body: 1.35, steal: 1.15, three: .65, wind: 1.15, a3: .1, am: .7, ad: 2, af: .5, aj: 1.2, cut: .8, rim: true, help: 1.4, moves: ['spin', 'hesi'] }),
+  sena: R('Хозяйка дверей', 'Взлетает издалека и быстро бегает', 'теряется в контакте', { take: .6, sprint: .2, spd: .25, three: 1.15, body: .75, reb: .85, a3: 1.4, am: 1, ad: 1.4, af: 1.3, cut: .7, moves: ['step', 'spin', 'cross'] }),
+  vlad: R('Вампир', 'Отбирает чаще, точен со средней, не боится блока', 'медленно копит дыхание', { mid: 1.3, steal: 1.3, thru: .35, cont: 1.2, reb: 1.1, block: .25, wind: 1.15, lag: 1.35, a3: .7, am: 1.1, ad: 2, as: 1.5, moves: ['hesi', 'spin', 'behind'] }),
 };
 // what a fighter is taken for: the second filter of the list
-export const TYPES = [['dunk', 'Данк', ['ren', 'bruno', 'taro', 'riko', 'ryuga', 'zero']], ['shot', 'Бросок', ['yuki', 'dan', 'jin', 'rei']], ['drib', 'Финты', ['kai', 'mika', 'nana', 'kage', 'noa']], ['def', 'Защита', ['tetsu', 'amara', 'goro']]];
+export const TYPES = [['dunk', 'Данк', ['ren', 'bruno', 'taro', 'riko', 'ryuga', 'zero', 'vlad']], ['shot', 'Бросок', ['yuki', 'dan', 'jin', 'rei', 'sena']], ['drib', 'Финты', ['kai', 'mika', 'nana', 'kage', 'noa', 'bit', 'hiro']], ['def', 'Защита', ['tetsu', 'amara', 'goro', 'gin', 'aiko']]];
 export const roleOf = id => ROLES[id] || ROLES.ryuga;
 const c = (x, n = 2) => String(+x.toFixed(n)).replace('.', ',');
 // one upgrade step = one clear change. n is 0..5

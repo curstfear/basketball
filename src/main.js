@@ -1,10 +1,10 @@
 import { S, V, timeStep, runCam, shot, camSet, fit, fx, clamp, lerp, damp, camBase } from './core.js';
-import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, post, resize, sunDir, setGfx, gfxInfo } from './gfx.js';
+import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, warmAll, post, resize, sunDir, setGfx, gfxInfo } from './gfx.js';
 import { Char, LIGHT, loadHuman, loadShared, P } from './char.js';
 import * as PO from './poses.js';
 import { ROSTER, byId } from './roster.js';
 import { gfx as gfxPrefs, pages as menuPages } from './pages.js';
-import { ball, updateFx3d, clearFx, burst } from './fx.js';
+import { ball, updateFx3d, clearFx, burst, sample } from './fx.js';
 import { hoop, court, setTheme } from './court.js';
 import { A } from './audio.js';
 import { ui } from './ui.js';
@@ -15,8 +15,10 @@ import './modepages.js';
 import './taskpage.js';
 import { TASKS } from './tasks.js';
 import { loadMotion } from './anim.js';
+import { duelSwipe, Duel } from './duel.js';
 import { B as G_B, M, startMatch, endMatch, updateMatch, playCam, press, release, flick, tap } from './game.js';
 import { Cine } from './cine.js';
+import { styleOf } from './flow.js';
 import * as game from './game.js';
 import { Edit, recordEdit, Rec } from './edit.js';
 
@@ -33,8 +35,8 @@ function skinBall() { ball.skin?.((tryOn.ball || prog.cos().ball)); }
 let noBall = false, tryOn = {}; // what the shop shows on the fighter before it is bought
 function wear(o) { tryOn = o || {}; skinBall(); const m = menu; if (!m?.ch || !byId(m.id)) return; const a = m.ch, c = m.ch = new Char(dress(byId(m.id), { ...prog.cos(), ...tryOn })); c.pose.set(a.pose); c.yaw = a.yaw; c.pos.copy(a.pos); c.last.copy(a.pos); c.face(0); c.solve(); a.dispose(); }
 let stage = 'menu'; const mc = V(1.35, 1, 4.2), ml = V(1.15, .98, 0), STG = { menu: [[1.35, 1.0, 4.2], [1.15, .98, 0], 36], fighter: [[.98, 1.0, 4.3], [.95, .94, 0], 35], reveal: [[.0, .75, 3.5], [0, 1.08, 0], 40], none: [[1.35, 1.0, 4.6], [1.6, .98, 0], 36] };
-const MOVES3 = { ren: ['menuA', 'flexUp', 'point'], yuki: ['menuA', 'cross', 'skyHold'], kai: ['menuA', 'crouchPow', 'point'], kage: ['menuA', 'cross', 'palmFwd'], ryuga: ['menuA', 'cross', 'roar'], taro: ['menuA', 'flexUp', 'crouchPow'], nana: ['menuA', 'skyHold', 'point'], tetsu: ['menuA', 'cross', 'palmFwd'], dan: ['menuA', 'point', 'skyHold'], riko: ['menuA', 'roar', 'crouchPow'], noa: ['menuA', 'palmFwd', 'cross'], rei: ['menuA', 'cross', 'palmFwd'], zero: ['menuA', 'cross', 'skyHold'] };
-const MENU_ACT = { ren: ['skillTaunt', 'celebrate2'], yuki: ['celebrate4', 'celebrate5'], kai: ['celebrate6', 'skillTaunt'], kage: ['celebrate5', 'skillFocus'], ryuga: ['skillRoar', 'celebrate2'], mika: ['celebrate3', 'celebrate1'], bruno: ['celebrate2', 'skillRoar'], amara: ['skillGrab', 'celebrate1'], jin: ['skillFocus', 'celebrate5'], goro: ['skillWall', 'celebrate6'], taro: ['celebrate6', 'celebrate2'], nana: ['skillWhirl', 'celebrate3'], tetsu: ['skillGrab', 'celebrate2'], dan: ['celebrate1', 'skillTaunt'], riko: ['skillRoar', 'skillGrab'], noa: ['skillClone', 'celebrate5'], rei: ['skillFreeze', 'celebrate4'], zero: ['skillFocus', 'skillRoar'] }; // between the poses
+const MOVES3 = { ren: ['menuA', 'flexUp', 'point'], yuki: ['menuA', 'cross', 'skyHold'], kai: ['menuA', 'crouchPow', 'point'], kage: ['menuA', 'cross', 'palmFwd'], ryuga: ['menuA', 'cross', 'roar'], taro: ['menuA', 'flexUp', 'crouchPow'], nana: ['menuA', 'skyHold', 'point'], tetsu: ['menuA', 'cross', 'palmFwd'], dan: ['menuA', 'point', 'skyHold'], riko: ['menuA', 'roar', 'crouchPow'], noa: ['menuA', 'palmFwd', 'cross'], rei: ['menuA', 'cross', 'palmFwd'], zero: ['menuA', 'cross', 'skyHold'], bit: ['menuA', 'point', 'flexUp'], aiko: ['menuA', 'palmFwd', 'cross'], hiro: ['menuA', 'skyHold', 'point'], gin: ['menuA', 'palmFwd', 'cross'], sena: ['menuA', 'crouchPow', 'skyHold'], vlad: ['menuA', 'cross', 'roar'] };
+const MENU_ACT = { ren: ['skillTaunt', 'celebrate2'], yuki: ['celebrate4', 'celebrate5'], kai: ['celebrate6', 'skillTaunt'], kage: ['celebrate5', 'skillFocus'], ryuga: ['skillRoar', 'celebrate2'], mika: ['celebrate3', 'celebrate1'], bruno: ['celebrate2', 'skillRoar'], amara: ['skillGrab', 'celebrate1'], jin: ['skillFocus', 'celebrate5'], goro: ['skillWall', 'celebrate6'], taro: ['celebrate6', 'celebrate2'], nana: ['skillWhirl', 'celebrate3'], tetsu: ['skillGrab', 'celebrate2'], dan: ['celebrate1', 'skillTaunt'], riko: ['skillRoar', 'skillGrab'], noa: ['skillClone', 'celebrate5'], rei: ['skillFreeze', 'celebrate4'], zero: ['skillFocus', 'skillRoar'], bit: ['celebrate3', 'celebrate6'], aiko: ['skillClone', 'celebrate4'], hiro: ['skillTaunt', 'celebrate5'], gin: ['skillWall', 'skillGrab'], sena: ['skillBlink', 'celebrate1'], vlad: ['skillGrab', 'skillRoar'] }; // between the poses
 const buf = PO.idle.slice(), tv = V();
 function menuStep(dt) {
   const m = menu, c = m?.ch; if (!c || !m.pose) return; m.t += dt; m.next -= dt; m.tw += dt; if (m.next < 0) { m.from = c.pose.slice(); m.clip = null; if ((m.k || 0) % 2 === 0) { const L = MENU_ACT[byId(m.id)?.kin || m.id] || MENU_ACT.ren; m.clip = PO.C[L[(m.ka = (m.ka || 0) + 1) % L.length]]; } m.pose = PO[(MOVES3[m.id] || MOVES3[byId(m.id)?.ultKind] || MOVES3.ren)[(m.k = (m.k || 0) + 1) % 3]]; m.tw = 0; m.next = m.clip ? Math.min(3, PO.len(m.clip) + .5) : 2.8; }
@@ -46,7 +48,10 @@ function menuStep(dt) {
 async function play(cfg) {
   A.unlock(); if (paused) { paused = false; A.lowpass(20000, .1); } /* restarted from the pause */ lastPlay = cfg; const boss = cfg.boss ?? (cfg.court === 'ryuga' && cfg.opp.includes('ryuga')), ids = [...new Set([...cfg.me.slice(0, cfg.size), ...cfg.opp.slice(0, cfg.size)])]; ui.screen('load'); ui.progress(.1); S.mode = 'load'; A.music(null, { fade: .3 }); let k = 0;
   try { await Promise.all(ids.map(async id => { await loadHuman(id); ui.progress(.1 + .65 * ++k / ids.length); })); } catch { toMenu(); ui.hud.toast('Не загрузилось. Проверь интернет', { col: '#ffd400', dur: 2600 }); return; } menu?.ch?.dispose(); if (menu) menu.ch = null; menu = null; Edit.stop(); setVoid(null); await new Promise(r => setTimeout(r, 30)); const th = cfg.court || cfg.opp[0]; if (theme !== th) { await setTheme(th); theme = th; } hoop.visible = true; ui.progress(1);
-  ui.screen('cine'); skinBall(); startMatch(cfg); M.onEnd = win => { const st = {}; for (const p of M.teams[0]) for (const n in p.stat) st[n] = (st[n] || 0) + p.stat[n]; st.mvp = win && M.mvp.team === 0 ? 1 : 0; lastRes = { win, st, reward: prog.end({ cfg, win, score: M.score.slice(), hero: cfg.me[0], st, style: Math.round(M.styleSum) }) }; lastRes.reward.mode = modeAfter(cfg, win, M.score.slice(), st, Math.round(M.styleSum)); finishScreen(); }; S.camJump = true; A.music(boss ? 'boss' : 'match', { fade: .1 });
+  ui.screen('cine'); skinBall(); startMatch(cfg); warm(); M.onEnd = win => { const st = {}; for (const p of M.teams[0]) for (const n in p.stat) st[n] = (st[n] || 0) + p.stat[n]; st.mvp = win && M.mvp.team === 0 ? 1 : 0; lastRes = { win, st, reward: prog.end({ cfg, win, score: M.score.slice(), hero: cfg.me[0], st, style: Math.round(M.styleSum) }) }; lastRes.reward.mode = modeAfter(cfg, win, M.score.slice(), st, Math.round(M.styleSum)); finishScreen(); }; S.camJump = true; A.music(boss ? 'boss' : 'match', { fade: .1 });
+}
+let warmed = 0; function warm() { // still behind the loading screen; the first match prepares everything, the next ones only what is new
+  const L = [M.hero.ch, M.all.find(p => styleOf(p.spec).parts)?.ch].filter((c, i, l) => c && l.indexOf(c) === i); for (const c of L) c.warm(); const undo = warmed++ ? null : sample(); try { warmAll(); } catch (e) { console.warn(e); } for (const c of L) c.cool(); undo?.();
 }
 function finishScreen() { const s = lastRes.st, L = [['Данки', s.dunk], ['Трёхочковые', s.three], ['Идеальные', s.perfect], ['Щиколотки', s.ankle], ['Блоки', s.block], ['Отборы', s.steal], ['Пасы', s.pass || 0], ['Аллей-упы', s.alley || 0]].filter((q, i) => lastPlay.size > 1 || i < 6); ui.screen('result', { cfg: lastPlay, win: lastRes.win, score: M.score.slice(), stats: L.map(([label, value]) => ({ label, value })), reward: lastRes.reward, edit: Rec.count() > 0 }); }
 function toResult() { S.mode = 'result'; const h = M.mvp; M.all.forEach(q => { q.ch.visible = q === h; q.cine = null; }); h.place(0, 3.2, 0); h.act(PO.flexUp); ball.visible = false; shot(t => camSet(V(Math.sin(t * .35 - .4) * 3.1 * fit() + 1.35, .75, 3.2 + Math.cos(t * .35 - .4) * 3.1 * fit()), V(1.35, 1.4, 3.2), 48, -.05)); finishScreen(); A.music('match', { fade: .4, v: .7 }); }
@@ -59,7 +64,7 @@ async function saveEdit() {
   try { const len = 11; let t0 = performance.now(), iv = setInterval(() => ui.editState('rec', { k: Math.min(.98, (performance.now() - t0) / 1000 / Edit.length) }), 200); ui.editState('rec', { k: 0 }); const f = await recordEdit(canvas, star(), M.all, lastRes?.win); clearInterval(iv); if (!M) return; video = f; holdLast(); ui.editState('ready', { canSave }); } catch (e) { console.warn(e); ui.editState('done', { canSave: false }); ui.hud.toast('Этот браузер не умеет писать видео', { col: '#ffd400' }); }
 }
 const cb = {
-  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, hold(on) { noBall = !on; }, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); }, gfx: applyGfx,
+  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, duel: duelSwipe, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, track(id) { A.pickTrack(id); }, ball: skinBall, hold(on) { noBall = !on; }, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); }, gfx: applyGfx,
   pause() { if (S.mode === 'play' || S.mode === 'cine') { paused = true; ui.screen('pause'); A.lowpass(380, .1); } }, resume() { paused = false; ui.screen(S.mode === 'cine' ? 'cine' : 'match'); A.lowpass(20000, .1); }, quit() { A.lowpass(20000, .1); toMenu(); },
   rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else game.skip(); }, touch() { if (M?.after) game.skip(); },
 };
@@ -86,7 +91,7 @@ function frame(now) { const rdt = Math.min(.05, (now - last) / 1000); last = now
 async function boot() {
   initGfx(canvas); ui.init(cb); applyGfx(gfxPrefs()); ui.progress(.05); addEventListener('pointerdown', () => A.unlock(), { capture: true }); addEventListener('touchend', () => A.unlock(), { capture: true });
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
-  const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER) if (prog.owned(r.id)) { try { await loadHuman(r.id); } catch { } } });
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER.filter(r => prog.owned(r.id)).slice(0, 5)) { try { await loadHuman(r.id); } catch { } } });
 }
-if (Q.has('manual') || Q.has('dev')) window.DEV = { gfxInfo, setGfx, adapt, noScale, ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
+if (Q.has('manual') || Q.has('dev')) window.DEV = { Duel, duelSwipe, gfxInfo, setGfx, adapt, noScale, ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
 boot().catch(e => { console.error(e); ui.loadText?.('Не загрузилось. Проверь интернет и открой снова'); });

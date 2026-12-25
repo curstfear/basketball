@@ -7,7 +7,7 @@ import { watchFit } from './fit.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 export const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
-const HOT = { ren: 'c1', mika: 'c1', goro: 'c1', jin: 'voidB', taro: 'c1', zero: 'c2' }; // which jersey colour represents the fighter in the UI (default c2)
+const HOT = { ren: 'c1', mika: 'c1', goro: 'c1', jin: 'voidB', taro: 'c1', zero: 'c2', vlad: 'aura' }; // which jersey colour represents the fighter in the UI (default c2)
 const vivid = c => { const n = parseInt(c.slice(1), 16), a = [n >> 16, n >> 8 & 255, n & 255], m = Math.max(...a); return (m - Math.min(...a)) * (m > 90 ? 1 : .3); };
 export const accent = s => (s.id === 'my' ? [s.c1, s.c2, s.aura].find(c => vivid(c) > 90) || s.aura : s[HOT[s.id] || 'c2']);
 export const onAccent = c => { const n = parseInt(c.slice(1), 16), l = ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114); return l > 150 ? '#0b0709' : '#ffffff'; };
@@ -61,7 +61,7 @@ const HTML = `
 
 <div class="over">
   <svg class="ring" width="200" height="200" viewBox="-100 -100 200 200"><circle class="r0" r="36"/><circle class="r1" r="36"/><circle class="r2" r="90"/><circle class="r3" r="90"/></svg>
-  <div class="warn"><b>!</b></div><div class="tgt"><em></em><i></i><u></u></div><p class="hint" role="status"></p><div class="toasts" aria-live="polite"></div>
+  <div class="warn"><b>!</b></div><div class="tgt"><em></em><i></i><u></u></div><div class="duel"><p class="dp a"><b></b><i></i><i></i><i></i></p><p class="dp b"><i></i><i></i><i></i><b></b></p>${[180, 270, 0].map((r, i) => `<div class="da d${i}"><s></s><svg viewBox="-50 -50 100 100"><path transform="rotate(${r})" d="M46 0L2-42V-19H-40V19H2V42Z"/></svg></div>`).join('')}</div><p class="hint" role="status"></p><div class="toasts" aria-live="polite"></div>
 </div>
 
 <section class="scr pause"><div class="pp"><h2>Пауза</h2><button class="bt a" data-a="resume">Продолжить</button><button class="bt" data-a="rematch">Начать заново</button><button class="bt snd" data-a="mute"></button><button class="bt" data-a="quit">В меню</button></div></section>
@@ -104,6 +104,9 @@ function bindInput() {
   // the target wins over the stick and the buttons: capture phase, any finger. A near miss is reported as a miss, anything farther is an ordinary press
   R.addEventListener('pointerdown', e => { if (!tg || (cur !== 'match' && cur !== 'cine')) return; const d = Math.hypot(e.clientX - tg.x, e.clientY - tg.y) / tg.r; if (d > 1.75) return; e.preventDefault(); e.stopPropagation(); const hit = d <= 1.12, o = { hit, d, t: tg.t, kind: tg.kind }; tgFx(hit, tg); setTarget(null); call('tap', o); }, true);
   R.addEventListener('pointerdown', () => { if (cur === 'match') call('touch'); });
+  R.addEventListener('pointerdown', e => { if (!dOn) return; e.preventDefault(); e.stopPropagation(); dq = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true);
+  R.addEventListener('pointermove', e => { if (!dOn || dq?.id !== e.pointerId) return; const x = e.clientX - dq.x, y = e.clientY - dq.y; if (Math.hypot(x, y) < 22) return; const d = duelDir(x, y); dq = null; if (d >= 0) call('duel', d); }, true);
+  R.addEventListener('pointerup', e => { if (!dOn || dq?.id !== e.pointerId) return; const x = dq.x / innerWidth; dq = null; call('duel', x < .36 ? 0 : x > .64 ? 2 : 1); }, true);
   z.addEventListener('pointerdown', e => { e.preventDefault(); if (sid !== null) return; sid = e.pointerId; cap(z, e); sx = e.clientX; sy = e.clientY; D.stick.classList.add('live'); place(); stick(e); });
   z.addEventListener('pointermove', e => { if (e.pointerId === sid) stick(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(t, e => { if (e.pointerId === sid) endStick(); });
@@ -122,6 +125,7 @@ function bindInput() {
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { if (cur === 'match') { releaseAll(); call('pause'); } else if (cur === 'pause') call('resume'); return; }
+    if (dOn) { const d = { ArrowLeft: 0, KeyA: 0, ArrowUp: 1, KeyW: 1, ArrowRight: 2, KeyD: 2 }[e.code]; if (d !== undefined && !e.repeat) { e.preventDefault(); call('duel', d); } return; }
     if (cur === 'cine') { if (!e.repeat && (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'Enter')) { e.preventDefault(); tapCine(); } return; }
     if (cur === 'menu') { pages.key(e); return; }
     if (cur !== 'match') return; if (A[e.code]) { e.preventDefault(); keys.add(e.code); axis(); } else if (K[e.code]) { e.preventDefault(); if (!e.repeat) down(e.code, K[e.code]); } });
@@ -161,6 +165,13 @@ function setTarget(o) { // x, y: point to land on, r: its radius, t 0..1: the ri
   if (!was || was.kind !== tg.kind || Math.abs(was.r - tg.r) > .5) { D.tgt.style.setProperty('--r', tg.r + 'px'); D.tgt.style.setProperty('--tk', TK[tg.kind] || TK.block); } if (!was) { D.tgt.classList.remove('on'); void D.tgt.offsetWidth; D.tgt.classList.add('on'); }
   D.tgt.style.transform = `translate(${tg.x}px,${tg.y}px)`; D.tgR.style.transform = `scale(${(1 + (1 - tg.t) * 2.1).toFixed(3)})`; D.tgt.classList.toggle('hot', tg.t > .74);
 }
+// the duel in the air: three arrows and the count. Swipe anywhere, or tap the side
+let dOn = false, dq = null;
+function setDuel(o) {
+  if (!o || o.gone) { dOn = false; dq = null; D.duel.className = 'duel'; return; } if (!dOn) { dOn = true; for (const [c, q] of [['.a', o.me], ['.b', o.foe]]) { const n = $('.dp' + c, D.duel); put($('b', n), q.name); colours(n, q); } colours(D.duel, o.me); }
+  D.duel.className = 'duel on' + (o.res ? ' ' + o.res : ''); for (const [c, v] of [['.a', o.a], ['.b', o.b]]) [...D.duel.querySelectorAll('.dp' + c + ' i')].forEach((n, i) => n.classList.toggle('on', c === '.a' ? i < v : i >= 3 - v)); D.da.forEach((n, i) => { n.className = `da d${i}` + (i === o.lit ? (o.fake ? ' fake' : o.res ? ' hit' : ' lit') : ''); if (i === o.lit && o.T) { void n.offsetWidth; n.style.setProperty('--T', o.T + 's'); } });
+}
+const duelDir = (x, y) => Math.abs(x) > Math.abs(y) * .85 ? (x < 0 ? 0 : 2) : y < 0 ? 1 : -1;
 function tgFx(hit, q) { const n = el(`<div class="tgx ${hit ? 'ok' : 'no'}"><i></i></div>`); n.style.transform = `translate(${q.x}px,${q.y}px)`; n.style.setProperty('--r', q.r + 'px'); n.style.setProperty('--tk', TK[q.kind]); $('.over', R).append(n); setTimeout(() => n.remove(), 420); }
 const MK = []; // pooled markers
 function setMarks(l) {
@@ -173,7 +184,7 @@ const arc = (a, b, q = 46) => { const p = t => [50 + Math.sin(t * Math.PI * 2) *
 let dN = -1, dM = -1, dK = -1, sP = -1, sM = -1, sOn = false;
 function setDash(n, max, k = 0) { n |= 0; max = cl(max | 0, 1, 4); k = Math.round(cl(k, 0, 1) * 24) / 24; if (n === dN && max === dM && k === dK) return; dN = n; dK = k; const g = max > 1 ? .035 : 0; dM = max; D.dash.forEach((p, i) => { const f = i < n ? 1 : i === n ? k : 0, a = i / max + g, b = (i + 1) / max - g; p.style.display = i < max && f > .02 ? '' : 'none'; if (i < max && f > .02) { p.setAttribute('d', arc(a, a + (b - a) * Math.min(f, .999))); p.classList.toggle('full', f === 1); } }); D.b.dash.classList.toggle('empty', n < 1); }
 function setStyle(points, mult = 1, k = 0) { const on = points > 0 && k > 0; if (on !== sOn) { sOn = on; D.sty.classList.toggle('on', on); if (!on) { sP = sM = -1; } } if (!on) return; const p = Math.round(points); if (p !== sP) { sP = p; D.stS.textContent = p; } if (mult !== sM) { if (mult > sM) pop(D.sty); sM = mult; D.stB.textContent = 'x' + (Math.round(mult * 10) / 10 + '').replace('.', ','); D.sty.dataset.l = mult >= 5 ? 3 : mult >= 3 ? 2 : 1; } D.stI.style.transform = `scaleX(${cl(k, 0, 1).toFixed(3)})`; }
-let refit = null, kK = -1, kI = ''; const SHORT = { ren: 'Таран', yuki: 'Лёд', kai: 'Скачок', kage: 'Тень', ryuga: 'Гнёт', mika: 'Ветер', bruno: 'Удар', amara: 'Хватка', jin: 'Фокус', goro: 'Стена', taro: 'Сальто', nana: 'Пыльца', tetsu: 'Цепь', dan: 'Залп', riko: 'Зверь', noa: 'Копия', rei: 'Стоп', zero: 'Взлёт' };
+let refit = null, kK = -1, kI = ''; const SHORT = { ren: 'Таран', yuki: 'Лёд', kai: 'Скачок', kage: 'Тень', ryuga: 'Гнёт', mika: 'Ветер', bruno: 'Удар', amara: 'Хватка', jin: 'Фокус', goro: 'Стена', taro: 'Сальто', nana: 'Пыльца', tetsu: 'Цепь', dan: 'Залп', riko: 'Зверь', noa: 'Копия', rei: 'Стоп', zero: 'Взлёт', bit: 'Бит', aiko: 'Сеть', hiro: 'Обмен', gin: 'Магнит', sena: 'Провал', vlad: 'Кража' };
 function setSkill(k, id) { if (id !== kI) { kI = id; put(D.skS, SHORT[id] || ''); } k = Math.round(cl(k, 0, 1) * 50) / 50; if (k === kK) return; const was = kK; kK = k; D.skP.setAttribute('d', arc(0, Math.max(.001, k * .999))); D.b.skill.classList.toggle('rdy', k === 1); if (k === 1 && was >= 0) pop(D.b.skill, 'got'); }
 const label = () => { put($('span', D.b.main), mode !== 'off' ? 'Прыжок' : isDunk ? 'Данк' : 'Бросок'); put($('span', D.b.alt), mode !== 'off' ? 'Отбор' : 'Дрибл'); put($('span', D.b.pass), mode !== 'off' ? 'Смена' : 'Пас'); D.b.main.classList.toggle('dk', isDunk && mode === 'off'); D.match.classList.toggle('def', mode !== 'off'); };
 const hud = {
@@ -181,7 +192,7 @@ const hud = {
   fighters(a, b, target = 11) { a = [].concat(a); b = [].concat(b); [[D.me, a], [D.op, b]].forEach(([n, t]) => { colours(n, t[0]); n.classList.toggle('team', t.length > 1); $('.tm', n).replaceChildren(...t.map((s, i) => { const q = el('<span><i></i><u></u></span>'); q.firstChild.textContent = s.kanji; q.lastChild.textContent = s.name; colours(q, s); if (!i) q.className = 'on'; return q; })); }); colours(D.match, a[0]); put(D.goal, target ? 'до ' + target : 'Раунд 1'); D.ck.classList.toggle('rd', !target); put($('span', D.b.ult), a[0].kanji); hud.score(0, 0); hud.zone(0, 0); hud.mode('off'); hud.dunk(false); hud.size(a.length); hud.dash(2, 2, 0); hud.style(0); hud.marks([]); hud.target(null); },
   // who the player controls now (index in team A), or who has the ball on side 1
   active(i, side = 0) { const n = side ? D.op : D.me; [...$('.tm', n).children].forEach((q, k) => q.classList.toggle('on', k === i)); if (!side) { const q = $('.tm', n).children[i]; if (q) { D.match.style.setProperty('--ac', q.style.getPropertyValue('--ac')); D.match.style.setProperty('--on', q.style.getPropertyValue('--on')); put($('span', D.b.ult), q.firstChild.textContent); } } },
-  size(n) { size = n; D.match.dataset.size = n; }, target: setTarget, dash: setDash, style: setStyle, marks: setMarks,
+  size(n) { size = n; D.match.dataset.size = n; }, target: setTarget, duel: setDuel, dash: setDash, style: setStyle, marks: setMarks,
   score(a, b, who) { put(D.sa, '' + a); put(D.sb, '' + b); const w = who === 'hero' || who === 0 || who === 'a' ? D.me : who === 'rival' || who === 1 || who === 'b' ? D.op : null; if (w) pop(w); },
   skill: setSkill,
   flow(mask) { [D.me, D.op].forEach((n, t) => { [...$('.tm', n).children].forEach((q, i) => q.classList.toggle('flw', !!(mask >> i + t * 5 & 1))); }); },
@@ -203,7 +214,7 @@ export const ui = {
   get hero() { return pages.hero; }, get rival() { return null; }, tracks: (l, id) => pages.tracks(l, id), get page() { return pages.page; }, get muted() { return muted; }, get screenName() { return cur; },
   init(callbacks = {}) {
     cb = callbacks; R = $('#ui') || document.body.appendChild(el('<div id="ui"></div>')); R.innerHTML = HTML; refit = watchFit(R);
-    Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r0: $('.r0', R), r1: $('.r1', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R), skill: $('.btn.skill', R) }, skP: $('.btn.skill path', R), skS: $('.btn.skill span', R), marks: $('.marks', R), tgt: $('.tgt', R), tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
+    Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r0: $('.r0', R), r1: $('.r1', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R), skill: $('.btn.skill', R) }, skP: $('.btn.skill path', R), skS: $('.btn.skill span', R), marks: $('.marks', R), tgt: $('.tgt', R), duel: $('.duel', R), da: [...R.querySelectorAll('.da')], tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
     $('.btn.ult em', R).style.clipPath = burst(14, 37); $('.warn', R).style.setProperty('--bs', burst(9, 30));
     pages.init(R); const say = cb._toast; cb._toast = t => { hud.toast(t); say?.(t); };
     bindTaps(); $('.a2hs button', R).onclick = () => { LS.set('a2hs', true); $('.a2hs', R).hidden = true; };

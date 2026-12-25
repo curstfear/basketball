@@ -15,7 +15,7 @@ import { Anim, KEY, AIR, dribBall } from './anim.js';
 // d: seconds, v: dash speed, b: seconds of speed boost afterwards
 export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 }, snatch: { d: .4, v: 7.8, b: .1 }, doublecross: { d: .44, v: 6.6, b: .45 }, shamgod: { d: .44, v: 7.4, b: .5 } };
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
-const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast'];
+const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast', 'beat', 'mag'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
 const FLY = new Set(['dunk', 'hang', 'shoot', 'block']);
 export class Player {
