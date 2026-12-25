@@ -2,6 +2,7 @@
 import { ROSTER, byId } from './roster.js';
 import { prog } from './prog.js';
 import { pages, result, turn } from './pages.js';
+import { watchFit } from './fit.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -172,7 +173,7 @@ const arc = (a, b, q = 46) => { const p = t => [50 + Math.sin(t * Math.PI * 2) *
 let dN = -1, dM = -1, dK = -1, sP = -1, sM = -1, sOn = false;
 function setDash(n, max, k = 0) { n |= 0; max = cl(max | 0, 1, 4); k = Math.round(cl(k, 0, 1) * 24) / 24; if (n === dN && max === dM && k === dK) return; dN = n; dK = k; const g = max > 1 ? .035 : 0; dM = max; D.dash.forEach((p, i) => { const f = i < n ? 1 : i === n ? k : 0, a = i / max + g, b = (i + 1) / max - g; p.style.display = i < max && f > .02 ? '' : 'none'; if (i < max && f > .02) { p.setAttribute('d', arc(a, a + (b - a) * Math.min(f, .999))); p.classList.toggle('full', f === 1); } }); D.b.dash.classList.toggle('empty', n < 1); }
 function setStyle(points, mult = 1, k = 0) { const on = points > 0 && k > 0; if (on !== sOn) { sOn = on; D.sty.classList.toggle('on', on); if (!on) { sP = sM = -1; } } if (!on) return; const p = Math.round(points); if (p !== sP) { sP = p; D.stS.textContent = p; } if (mult !== sM) { if (mult > sM) pop(D.sty); sM = mult; D.stB.textContent = 'x' + (Math.round(mult * 10) / 10 + '').replace('.', ','); D.sty.dataset.l = mult >= 5 ? 3 : mult >= 3 ? 2 : 1; } D.stI.style.transform = `scaleX(${cl(k, 0, 1).toFixed(3)})`; }
-let kK = -1, kI = ''; const SHORT = { ren: 'Таран', yuki: 'Лёд', kai: 'Скачок', kage: 'Тень', ryuga: 'Гнёт', mika: 'Ветер', bruno: 'Удар', amara: 'Хватка', jin: 'Фокус', goro: 'Стена' };
+let refit = null, kK = -1, kI = ''; const SHORT = { ren: 'Таран', yuki: 'Лёд', kai: 'Скачок', kage: 'Тень', ryuga: 'Гнёт', mika: 'Ветер', bruno: 'Удар', amara: 'Хватка', jin: 'Фокус', goro: 'Стена' };
 function setSkill(k, id) { if (id !== kI) { kI = id; put(D.skS, SHORT[id] || ''); } k = Math.round(cl(k, 0, 1) * 50) / 50; if (k === kK) return; const was = kK; kK = k; D.skP.setAttribute('d', arc(0, Math.max(.001, k * .999))); D.b.skill.classList.toggle('rdy', k === 1); if (k === 1 && was >= 0) pop(D.b.skill, 'got'); }
 const label = () => { put($('span', D.b.main), mode !== 'off' ? 'Прыжок' : isDunk ? 'Данк' : 'Бросок'); put($('span', D.b.alt), mode !== 'off' ? 'Отбор' : 'Дрибл'); put($('span', D.b.pass), mode !== 'off' ? 'Смена' : 'Пас'); D.b.main.classList.toggle('dk', isDunk && mode === 'off'); D.match.classList.toggle('def', mode !== 'off'); };
 const hud = {
@@ -200,7 +201,7 @@ export const ui = {
   input, hud,
   get hero() { return pages.hero; }, get rival() { return null; }, tracks: (l, id) => pages.tracks(l, id), get page() { return pages.page; }, get muted() { return muted; }, get screenName() { return cur; },
   init(callbacks = {}) {
-    cb = callbacks; R = $('#ui') || document.body.appendChild(el('<div id="ui"></div>')); R.innerHTML = HTML;
+    cb = callbacks; R = $('#ui') || document.body.appendChild(el('<div id="ui"></div>')); R.innerHTML = HTML; refit = watchFit(R);
     Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r0: $('.r0', R), r1: $('.r1', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R), skill: $('.btn.skill', R) }, skP: $('.btn.skill path', R), skS: $('.btn.skill span', R), marks: $('.marks', R), tgt: $('.tgt', R), tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
     $('.btn.ult em', R).style.clipPath = burst(14, 37); $('.warn', R).style.setProperty('--bs', burst(9, 30));
     pages.init(R); const say = cb._toast; cb._toast = t => { hud.toast(t); say?.(t); };
@@ -220,7 +221,7 @@ export const ui = {
   loadText(t) { put($('.ld-s', R), t); },
   screen(name, data = {}) {
     if (cur === 'match' && name !== 'match') releaseAll(); cur = name; document.body.dataset.screen = name; R.dataset.screen = name;
-    for (const s of R.querySelectorAll('.scr')) { const on = s.classList.contains(name) || (name === 'pause' && s === D.match); s.classList.toggle('show', on); s.inert = !s.classList.contains(name); }
+    for (const s of R.querySelectorAll('.scr')) { const on = s.classList.contains(name) || (name === 'pause' && s === D.match); s.classList.toggle('show', on); s.inert = !s.classList.contains(name); } refit?.();
     if (name === 'menu') { pages.open(data.page); hud.hint(null); } else installHint(false);
     if (name !== 'match' && name !== 'cine' && name !== 'pause') { hud.ring(null); hud.warn(null); hud.hint(null); }
     if (name !== 'match' && name !== 'cine') { hud.target(null); }
