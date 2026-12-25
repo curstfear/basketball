@@ -304,3 +304,13 @@ button.dn { filter: brightness(.86); }
 .mc.big u { font-size: 58px; top: -5px; right: 2px; } .mc u { font-size: 48px; top: -3px; right: 2px; } .bs2 .pk { position: relative; overflow: hidden; } .bs2 .pk u { position: absolute; right: 4px; bottom: 6px; font: 84px/1 var(--display); text-decoration: none; opacity: .13; } .bs2 .pk em { position: relative; }
 .toasts { z-index: 30; } .twb .go2 { padding: 0 8px 3px; } .twr .ro { background: #fff; } .twr p { max-width: 520px; }
 .mc.big u { font-size: 46px; top: 2px; right: 5px; }
+/* settings: six rows always share the height of the screen */
+.se-l { grid-auto-rows: minmax(0, 58px); gap: 7px; min-height: 0; height: 100%; } .rw { min-height: 0; border-width: 3px; } .se { grid-template-rows: minmax(0, 1fr); }
+.mk2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .mk2 .stp, .mk2 .stp > div { min-width: 0; } .mk2 .stp b { min-width: 0; } .wk.big button { min-width: 0; } .wk.big b { font-size: clamp(11px, 1.6vw, 15px); }
+@media (max-width: 840px) { .st.o small { font-size: 10px; letter-spacing: -.02em; } .pk { gap: 3px; padding: 6px 8px; } .pk b { font-size: 12.500px; } .pk span { font-size: 11.500px; } .pk em { padding: 3px 7px 4px; } .myp .tabs button { font-size: 12.500px; } }
+@media (max-width: 720px) { .st.o small { font-size: 9.500px; } .mk2 { gap: 5px 8px; } .mk2 .stp button { width: 26px; padding: 6px; } .mk2 .stp b { font-size: 11.500px; } .myp .tabs button { font-size: 11px; } .mc b { font-size: 14px; } .mc.big b { font-size: 15px; } .mc small { font-size: 10px; } .mc u { font-size: 34px; } .mc.big u { font-size: 38px; } }
+.rw span, .rw b { white-space: nowrap; } .rw span { font-size: 15px; } .rw b { font-size: 13px; } .st.o small { letter-spacing: -.025em; } .mk2 .stp button { width: 28px; padding: 7px; }
+@media (max-width: 720px) { .rw { padding: 0 10px 2px; } .rw span { font-size: 13px; } .rw b { font-size: 11.500px; } .mk2 .stp button { width: 22px; padding: 4px; } .mk2 .stp b { font-size: 10.500px; } }
+.mk2 .stp b { font-size: 12px; letter-spacing: -.02em; } .mk2 .stp button { width: 24px; padding: 5px; }
+@media (max-width: 840px) { .mk2 { row-gap: 4px; } .mk2 .stp > div { height: 32px; } .mk2 .stp button { width: 22px; height: 30px; padding: 4px; } .mk2 .stp b { font-size: 11px; } .myp .ro { font-size: 11.500px; line-height: 1.2; } .fan { gap: 2px; } .dp { font-size: 12px; } }
+@media (max-width: 720px) { .mk2 .stp b { font-size: 10px; } .fp.myp .fp-h h2 { font-size: 17px; } .dp span { display: none; } }
