@@ -11,7 +11,10 @@ import { ui } from './ui.js';
 import { prog } from './prog.js';
 import { dress } from './looks.js';
 import { after as modeAfter, tower } from './modes.js';
+import { arena } from './arena.js';
+import { ladder, daily } from './ladder.js';
 import './modepages.js';
+import './leaguepage.js';
 import './storypage.js';
 import { story, STAGES } from './story.js';
 import './taskpage.js';
@@ -95,5 +98,5 @@ async function boot() {
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER.filter(r => prog.owned(r.id)).slice(0, 5)) { try { await loadHuman(r.id); } catch { } } });
 }
-if (Q.has('manual') || Q.has('dev')) window.DEV = { camera, court, tower, setTheme, story, STAGES, lightSpot, gfxInfo, setGfx, adapt, noScale, ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
+if (Q.has('manual') || Q.has('dev')) window.DEV = { arena, ladder, daily, camera, court, tower, setTheme, story, STAGES, lightSpot, gfxInfo, setGfx, adapt, noScale, ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
 boot().catch(e => { console.error(e); ui.loadText?.('Не загрузилось. Проверь интернет и открой снова'); });

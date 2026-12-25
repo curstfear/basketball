@@ -1,7 +1,7 @@
 // Cel-shaded realistic fighter: loads the prebuilt body (tools/humans.py), solves poses with IK, draws outline, aura, ghosts, shadow, cloth tails
 import * as THREE from 'three';
 import { gunzipSync } from 'fflate';
-import { scene, V, canvasTex, clamp, lerp, smooth } from './gfx.js';
+import { outdoors, dim, FAR as MIR, scene, V, canvasTex, clamp, lerp, smooth } from './gfx.js';
 import { byId } from './roster.js';
 import { Flow } from './flow.js';
 
@@ -90,7 +90,7 @@ function gripBasis(q, d, n) { const y = V().copy(n).addScaledVector(d, -n.dot(d)
 function basis(q, d, n, bi) { bb.crossVectors(d, n); bm.makeBasis(d, n, bb); q.setFromRotationMatrix(bm).multiply(bi); }
 
 // ---------- shading ----------
-export const LIGHT = { dir: { value: V(.45, .8, .5).normalize() }, shade: { value: new THREE.Color('#9a86c8') }, rim: { value: new THREE.Color('#fff4d8') }, time: { value: 0 }, amb: { value: new THREE.Color('#ffffff') }, sky: { value: new THREE.Color('#b9c8ff') }, bounce: { value: new THREE.Color('#c8573a') } };
+export const LIGHT = { dir: { value: V(.45, .8, .5).normalize() }, shade: { value: new THREE.Color('#9a86c8') }, rim: { value: new THREE.Color('#fff4d8') }, time: { value: 0 }, amb: { value: new THREE.Color('#ffffff') }, sky: { value: new THREE.Color('#b9c8ff') }, bounce: { value: new THREE.Color('#c8573a') }, lm: { value: null }, uF: { value: 1 }, lamp: { value: new THREE.Color('#fff') } };
 const CUT = `uniform vec4 uCutA,uCutB; // sx,sy,neckY,neckZ | hem,sock,-,-
 float tank(vec3 p){ float ax=abs(p.x), t=(uCutA.y+.045-p.y)/uCutB.w, c=clamp(t,0.,1.); float xb=t<1.?uCutA.x*(.70-.10*sin(c*3.14159)+.62*c*c*c*c):9.; float fr=smoothstep(-.03,.03,p.z-uCutA.w), ry=.05+.075*fr; float d2=(length(vec2(p.x/.088,min(p.y-uCutA.z-.02,0.)/ry))-1.)*.088; return min(xb-ax,d2); }
 bool gone(float k,vec3 p){ return (k==1.&&tank(p)<0.)||(k==2.&&p.y<uCutB.x); }`;
@@ -117,7 +117,8 @@ void main(){ vUv=uv; vM=aMisc; vK=floor(aMisc.x*12.75+.5);
  ${body}
  vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; ${pre} }`;
 const FS = `precision highp float; varying vec3 vN,vW,vB,vNb; varying vec2 vUv; varying vec4 vM; varying float vK;
-uniform sampler2D uSkin,uCloth,uShoeT,uEyeT,uNum,uCards; uniform vec3 uBrow; uniform vec3 uLightDir,uShade,uRim,uSil,uAmb,uSky,uBounce; uniform float uSilK,uHit,uGlow;
+uniform sampler2D uSkin,uCloth,uShoeT,uEyeT,uNum,uCards; uniform vec3 uBrow; uniform vec3 uLightDir,uShade,uRim,uSil,uAmb,uSky,uBounce; uniform float uSilK,uHit,uGlow; uniform sampler2D uLM; uniform vec4 uLR; uniform vec3 uLampC; uniform float uLF,uLK,uDim;
+vec3 tm(vec3 x){ vec3 e=max(x-.74,0.); return min(x,.74)+.30*(1.-exp(-e*3.1)); }
 uniform vec3 c1,c2,cSh,cShoe,cShoeB,cHair,cHairB,cEye,cBand,cGlow,cSleeve,cLeg; uniform vec4 uSl; uniform vec3 uSlS,uSlD;
 ${CUT}
 float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
@@ -168,14 +169,15 @@ void main(){
  } else if(k==7.){ a=cBand; a*=.95+.05*sin(vB.y*700.); sp=.04; soft=.12; }
  else { a=vec3(.93,.91,.88); ao*=.8; sp=.3; }
  if(!gl_FrontFacing&&k!=5.) N=-N; if(k==5.&&!gl_FrontFacing) N=-N;
- float d=dot(N,uLightDir), h=(d*.5+.5)*mix(.62,1.,ao); float w=sss>.5?.20:soft+.06; float l=smoothstep(.50-w,.50+w,h), l2=smoothstep(.10,.42,h);
+ float sd=0.,lp=0.; if(uLK>.5){ vec3 g=vW-uLightDir*(max(vW.y,0.)/max(uLightDir.y,.25)); vec2 e=uLF>0.?g.xz:vec2(-g.x,27.-g.z), e2=uLF>0.?vW.xz:vec2(-vW.x,27.-vW.z); sd=texture2D(uLM,(e-uLR.xy)*uLR.zw).r; lp=texture2D(uLM,(e2-uLR.xy)*uLR.zw).g; }
+ float d=dot(N,uLightDir), h=(d*.5+.5)*mix(.62,1.,ao)*(1.-.52*sd); float w=sss>.5?.20:soft+.06; float l=smoothstep(.50-w,.50+w,h), l2=smoothstep(.10,.42,h);
  float up=N.y*.5+.5, low=1.-smoothstep(0.,1.5,vW.y); vec3 fill=mix(uShade,uSky*.80+uShade*.28,up*.62)+uBounce*(1.-up)*(.24+.34*low);
- vec3 sh=a*fill; if(sss>.5) sh*=vec3(1.20,1.0,.93);
+ fill*=1.-.12*sd; fill+=uLampC*lp*(.16+.44*max(N.y*.7+.3,0.)); vec3 sh=a*fill; if(sss>.5) sh*=vec3(1.20,1.0,.93);
  vec3 o=mix(mix(sh*vec3(.66,.62,.74),sh,l2),a*uAmb*(.84+.28*clamp(d,0.,1.)),l); if(sss>.5) o+=a*vec3(.42,.09,.035)*(l*(1.-l)*4.)*.34;
  o*=mix(vec3(.50,.42,.52),vec3(1.),smoothstep(.08,.85,ao)); float nh=max(dot(N,H),0.), nv=max(dot(N,Vw),0.), s=pow(nh,gl);
  o+=uAmb*sp*(smoothstep(.25,.75,s)*.55+s*.6)*l; if(sss>.5) o+=uAmb*(pow(nh,58.)*.20+pow(nh,9.)*.055)*l; else if(k<3.) o+=a*uSky*pow(1.-nv,3.)*.30;
  float fr=1.-nv, back=clamp(dot(-Vw,uLightDir)*.5+.62,0.,1.); float rm=smoothstep(.52,.86,fr)*smoothstep(-.35,.35,d+N.y*.3); o=mix(o,mix(uRim,a+uRim*.4,.35),rm*rimK*(.42+.62*back)); o+=uSky*pow(fr,3.5)*.10*(1.-l);
- vec3 ks=mix(uSil,uRim,smoothstep(.68,.74,fr)*step(-.15,d)*.85); o=mix(o,ks,uSilK); gl_FragColor=vec4(mix(o,vec3(1.),uHit),1.); }`;
+ o=tm(o); vec3 ks=mix(uSil,uRim,smoothstep(.68,.74,fr)*step(-.15,d)*.85); o=mix(o,ks,uSilK); gl_FragColor=vec4(mix(o,vec3(1.),uHit),1.); }`;
 
 function skel() { const s = new THREE.Skeleton(Array.from({ length: NB }, () => new THREE.Bone()), Array.from({ length: NB }, () => new THREE.Matrix4())); s.update = () => { }; s.computeBoneTexture(); return s; }
 function mk(geo, mat, sk, order) { const m = new THREE.SkinnedMesh(geo, mat); m.bind(sk, new THREE.Matrix4()); m.frustumCulled = false; m.renderOrder = order; return m; }
@@ -196,7 +198,7 @@ export class Char {
     const base = { uSway: { value: this.sway }, uMin: { value: V(...h.m.min) }, uExt: { value: V(...h.m.ext) }, uMs: { value: h.m.morphScale }, uLegX: { value: Math.abs(h.J[THL].x) * 1.06 }, uMaxS: { value: .055 }, uHeadC: { value: V(...h.m.head) }, uEx: { value: new THREE.Vector4() }, uCutA: { value: new THREE.Vector4(c.sx, c.sy, c.ny, h.m.neckZ) }, uCutB: { value: new THREE.Vector4(c.hem, c.sock, h.J[FTL].y + .062, c.ah || .215) }, uTime: LIGHT.time, uLightDir: LIGHT.dir };
     const uni = o => ({ ...base, uW: { value: 0 }, ...o });
     this.numS = lod > 0; this.num = numTex(s, this.numS); this.u = { uSil: C('#0a0508'), uSilK: { value: 0 }, uHit: { value: 0 }, uGlow: { value: 0 }, uEx: base.uEx };
-    const hair = new THREE.Color(s.hair), look = { ...this.u, uShade: LIGHT.shade, uRim: LIGHT.rim, uAmb: LIGHT.amb, uSky: LIGHT.sky, uBounce: LIGHT.bounce };
+    const hair = new THREE.Color(s.hair), look = { ...this.u, uShade: LIGHT.shade, uRim: LIGHT.rim, uAmb: LIGHT.amb, uSky: LIGHT.sky, uBounce: LIGHT.bounce, uLM: LIGHT.lm, uLR: LIGHT.lr, uLF: LIGHT.uF, uLK: outdoors, uLampC: LIGHT.lamp, uDim: dim };
     const brow = hair.clone().multiplyScalar(s.style === 'pony' ? .62 : .42).lerp(new THREE.Color('#2a1418'), s.style === 'pony' ? .1 : .55);
     this.uNum = { value: this.num }; const bodyU = uni({ ...look, uCards: { value: shared.cards }, uBrow: { value: brow }, uSkin: { value: h.skin }, uCloth: { value: shared.cloth }, uShoeT: { value: shared.shoe }, uEyeT: { value: shared.eye }, uNum: this.uNum, c1: C(s.c1), c2: C(s.c2), cSh: C(s.shorts), cShoe: C(s.shoe), cShoeB: C(s.shoeB), cHair: C(s.hair), cHairB: C(s.hairB), cEye: C(s.eye), cBand: C(s.band || s.c2), cGlow: C(s.aura), cSleeve: C(s.sleeve || '#fff'), cLeg: C(s.leg || '#fff'), uSl: { value: new THREE.Vector4(s.sleeve ? 1 : 0, al * .2, al * .93, s.leg ? 1 : 0) }, uSlS: { value: J[UAR] }, uSlD: { value: arm } });
     this.mats = [null, null]; this.mat = i => this.mats[i] || (this.mats[i] = new THREE.ShaderMaterial({ side: THREE.DoubleSide, stencilWrite: true, stencilRef: 7, stencilZPass: THREE.ReplaceStencilOp, defines: i ? { LITE: 1 } : {}, vertexShader: VS(''), fragmentShader: FS, uniforms: bodyU }));
@@ -214,7 +216,7 @@ export class Char {
     this.add('shadow', h.geo1, shadow, 0, this.bsS); this.add('out', h.geo, out, 1); this.add('body', h.geo, this.mat(lod ? 1 : 0), 2); if (h.cards) this.add('face', h.cards, card, 3); scene.add(this.group);
     this.ghosts = []; this.gi = 0; this.tails = s.band && h.tail ? new Tails(this, s.band) : null; this.setLod(lod); this.solve(); live.add(this);
   }
-  add(k, geo, mat, order, bs = this.bs) { const m = this.meshes[k] = mk(geo, mat, this.skel, order); m.boundingSphere = bs; m.frustumCulled = true; this.group.add(m); return m; }
+  add(k, geo, mat, order, bs = this.bs) { const m = this.meshes[k] = mk(geo, mat, this.skel, order); m.boundingSphere = bs; m.frustumCulled = true; if (k === 'body') m.layers.enable(MIR); this.group.add(m); return m; }
   setLod(n) { // 0 = full mesh for the hero and close-ups, 1 = light one; safe to call every frame
     n = n ? 1 : 0; if (this.lod === n) return; this.lod = n; const h = this.h, m = this.meshes, own = h.geo1 !== h.geo; m.out.geometry = m.body.geometry = n ? h.geo1 : h.geo; m.body.material = this.mat(n && own ? 1 : 0); if (m.face) m.face.visible = !(n && own);
     if (!n && this.numS) { this.numS = false; this.num.dispose(); this.uNum.value = this.num = numTex(this.spec, false); }

@@ -1,6 +1,7 @@
 // Progress: coins, fighters, upgrades, career, tasks, cosmetics. No DOM here, so node can simulate it.
 import { ROSTER, byId } from './roster.js';
 import { TASKS, taskById, advance, FIRST, SLOTS, SWAPS, SWAPMAX, CHEST } from './tasks.js';
+import { cardById, CARDS, START_DECK, DECK, NEED, UPCOST } from './cards.js';
 import { KITS, SHOES, GEAR, HAIR, NUMS, BOOMS, PERKS, SLOT2 } from './looks.js';
 
 const KEY = 'dunk.save', V = 2, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -57,9 +58,16 @@ export const nodeById = id => NODES.find(n => n.id === id);
 const MARGIN = 4;
 export const starGoals = n => ['Победа', `Отрыв ${MARGIN} очка и больше`, n.goal.text];
 // opponents of a node: the boss leads his own match, the rest rotate through the roster
-const RK = { S: 1, SS: 2, SSS: 4 }, byRank = x => ROSTER.find(r => r.id === x).rank; // strong fighters wait in the later districts
+const RK = { C: 1, B: 1, A: 2, S: 4 }, byRank = x => ROSTER.find(r => r.id === x).rank; // strong fighters wait in the later districts
 export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !((RK[byRank(x)] || 0) > d)) out.push(x); } return out; }
 
+// every fighter grows his own way: at these levels one of the two is chosen, and can be changed at any time
+export const TALENTS = [
+  { level: 3, a: ['quick', 'Быстрые руки', 'Навык готов на четверть быстрее'], b: ['charge', 'Заряд', 'Каждый навык добавляет ульте 10%'] },
+  { level: 6, a: ['rush', 'Разгон', 'После навыка 3 секунды бежишь быстрее всех'], b: ['aim', 'Твёрдая рука', 'После навыка первый бросок попасть вдвое легче'] },
+  { level: 10, a: ['twice', 'Двойной навык', 'С шансом 30% навык сразу готов снова'], b: ['calm', 'Долгий поток', 'Поток держится в полтора раза дольше'] },
+  { level: 15, a: ['crown', 'Коронный удар', 'Ульта даёт ещё одно очко'], b: ['lead', 'Вожак', 'Вся команда бежит быстрее'] },
+];
 // ---------- save ----------
 let S = null; export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold
 const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', base: null, perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], tv: 0, swaps: SWAPS, chest: 0, plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
@@ -124,6 +132,18 @@ export const prog = {
     if (L.length && Math.random() < .25) { const w = L[Math.random() * L.length | 0]; S.cosOwn.push(w.it.id); save(); return w; }
     const r = Math.random(), coins = r < .5 ? 60 : r < .85 ? 100 : 200; S.coins += coins; S.earned += coins; save(); return { coins };
   },
+  // cards: a collection, eight of them go to a match
+  cards() { if (!S.cards || !S.deck || !S.packs) { S.cards = Object.fromEntries(START_DECK.map(id => [id, { n: 1, l: 1 }])); S.deck = [...START_DECK]; S.packs = S.plays > 5 ? [1, 1, 2] : []; save(); } return S.cards; },
+  deckCards() { const c = this.cards(); return S.deck.filter(id => c[id]).map(id => ({ ...cardById(id), l: c[id].l })); },
+  deckTap(id) { const c = this.cards(), i = S.deck.indexOf(id); if (!c[id]) return ''; if (i >= 0) { if (S.deck.length <= 5) return 'few'; S.deck.splice(i, 1); } else { if (S.deck.length >= DECK) return 'full'; S.deck.push(id); } save(); return i >= 0 ? 'out' : 'in'; },
+  cardUp(id) { const c = this.cards()[id]; if (!c || c.l > 2) return null; return { need: NEED[c.l], n: c.n - 1, cost: UPCOST[c.l], can: c.n - 1 >= NEED[c.l], ok: c.n - 1 >= NEED[c.l] && S.coins >= UPCOST[c.l] }; },
+  upCard(id) { const u = this.cardUp(id); if (!u?.ok) return false; spend(u.cost); S.cards[id].l++; S.cards[id].n -= u.need; save(); return true; },
+  get packs() { this.cards(); return S.packs; }, addPack(k = 1, n = 1) { this.cards(); while (n--) S.packs.push(k); save(); },
+  openPack() { // three cards; a golden pack always holds something rare
+    const k = this.packs.shift(); if (!k) return null; const out = []; for (let i = 0; i < 3; i++) { const r = Math.random(), rar = k > 1 && !i ? (r < .22 ? 3 : 2) : r < .04 * k ? 3 : r < .27 + .1 * (k - 1) ? 2 : 1; let L = CARDS.filter(c => c.rar === rar && !out.some(q => q.id === c.id)); const nw = L.filter(c => !S.cards[c.id]); if (nw.length && Math.random() < .55) L = nw; const c = L[Math.random() * L.length | 0], h = S.cards[c.id]; if (!h) { S.cards[c.id] = { n: 1, l: 1 }; if (S.deck.length < DECK) S.deck.push(c.id); out.push({ id: c.id, fresh: true }); } else if (h.l > 2) { const v = [0, 40, 90, 250][c.rar]; S.coins += v; S.earned += v; out.push({ id: c.id, coins: v }); } else { h.n++; out.push({ id: c.id }); } } save(); return out; },
+  newCards() { const c = this.cards(); return S.packs.length + Object.keys(c).filter(id => this.cardUp(id)?.ok).length; },
+  // mastery: a fighter's way of using his skill, one of two at every step
+  tal(id) { return S.tal?.[id] || []; }, talSet(id, i, v) { if (this.level(id) < TALENTS[i].level) return false; ((S.tal ||= {})[id] ||= [])[i] = v; save(); return true; }, talFree(id) { return this.owned(id) ? TALENTS.filter((t, i) => this.level(id) >= t.level && this.tal(id)[i] === undefined || this.level(id) >= t.level && this.tal(id)[i] === null).length : 0; },
   // match over
   end({ cfg = {}, win = false, score = [0, 0], hero = S.hero, st = {}, style = 0 } = {}) {
     const n = k => Math.max(0, Number(st[k]) || 0), size = cfg.size || 1, diff = clamp(cfg.diff ?? .3, 0, 1), long = clamp((cfg.target || 11) / 11, 1, 1.7), parts = [], add = (label, value) => { value = Math.round(value); if (value > 0) parts.push({ label, value }); };

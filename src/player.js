@@ -7,6 +7,7 @@ import { COURT, BALL_R, RIM } from './const.js';
 import { hoop } from './court.js';
 const GRIP = .45;
 import { A } from './audio.js';
+import { spdC } from './rules.js';
 import { burst } from './fx.js';
 import { NONE, UP, roleOf } from './roles.js';
 import { lifeMove, lifeAir, lifeHang } from './life.js';
@@ -15,7 +16,7 @@ import { Anim, KEY, AIR, dribBall } from './anim.js';
 // d: seconds, v: dash speed, b: seconds of speed boost afterwards
 export const MOVES = { cross: { d: .3, v: 7.4, b: .35 }, legs: { d: .32, v: 2.2, b: .3 }, behind: { d: .34, v: 7, b: .4 }, spin: { d: .42, v: 7.2, b: .4 }, step: { d: .4, v: 7.8, b: 0 }, hesi: { d: .36, v: 8.6, b: .75 }, snatch: { d: .4, v: 7.8, b: .1 }, doublecross: { d: .44, v: 6.6, b: .45 }, shamgod: { d: .44, v: 7.4, b: .5 } };
 const DRD = { cross: .34, legs: .36, behind: .38, spin: .46, step: .46, hesi: .4, snatch: .44, doublecross: .48, shamgod: .48 };
-const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast', 'beat', 'mag', 'hop', 'parry', 'fly', 'lock', 'curse'];
+const FXT = ['assist', 'skT', 'slowT', 'fooled', 'ram', 'safe', 'focus', 'wall', 'haste', 'mega', 'beast', 'beat', 'mag', 'hop', 'parry', 'fly', 'lock', 'curse', 'cold', 'slip'];
 const mvb = new Float32Array(PN), buf = new Float32Array(PN), HOOP = V(0, 0, 0), tv = V(), tv2 = V(), tv3 = V(), db = {}, SIDE = (yaw, a) => Math.cos(yaw - a) >= 0 ? 1 : -1; // which way the left hand is, seen from the ring
 const TOP = 7.4, GRIPA = 32; // metres a second, metres a second squared
 const FLY = new Set(['dunk', 'hang', 'shoot', 'block']);
@@ -28,7 +29,7 @@ export class Player {
   get pos() { return this.ch.pos; }
   set(state, fade = .1) { this.an.switch(clamp(fade * 1.8, .08, .3)); if (state !== 'skill') this.vault = null; this.state = state; this.st = 0; }
   tune() { const s = this.sk; this.spd = (3.5 + s.spd * .75 + this.R.spd * .8) * UP.spd.v(this.up.spd); this.dashM = this.dashN = this.up.dash >= 5 ? 3 : 2; this.dashR = UP.dash.rate(this.up.dash) / lerp(3.2, 1.9, clamp(s.dash || 0)); this.stam = this.R.sprint * UP.spd.stam(this.up.spd); }
-  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = this.hop = this.parry = this.fly = this.lock = this.curse = this.float = 0; this.ric = this.spot = null; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
+  calm() { this.slowT = this.fooled = this.ram = this.safe = this.focus = this.wall = this.haste = this.mega = this.beast = this.frozen = this.hop = this.parry = this.fly = this.lock = this.curse = this.cold = this.slip = this.float = 0; this.ric = this.spot = null; this.vault = null; this.ch.sil(0); } // skill effects end with the possession
   busy() { return this.state !== 'move'; }
   airborne() { return this.state === 'block' && this.st > .13 && this.st < .62; }
   place(x, z, yaw) { this.grabK = null; this.pos.set(x, 0, z); this.v.set(0, 0, 0); this.ch.yaw = yaw; this.ch.pitch = this.ch.roll = 0; this.ch.sq = 1; this.y = 0; this.state = 'move'; this.st = 0; this.catchT = 0; this.lag = 0; this.exposed = 0; this.combo = 0; this.boost = this.sep = 0; this.en = 1; this.wind = 1; this.runK = 0; this.ch.last.copy(this.pos); }
@@ -42,14 +43,14 @@ export class Player {
     if (this.float > 0) this.float -= dt; const up = this.cine || ['fall', 'hang', 'dunk'].includes(this.state) ? 0 : this.float > 0 ? 1.25 + Math.sin(this.float * 4 + this.n) * .15 : this.fly > 0 && this.state !== 'shoot' ? 1.75 : 0; this.lift = up || this.lift > .01 ? damp(this.lift, up, up ? 5 : 9, dt) : 0; if (this.lift > .01 && !this.cine) this.pos.y = this.y + this.lift; }
   update(dt, rdt, foe, ball) {
     if (this.frozen > 0) { this.frozen -= dt; if (!this.cine) this.ch.sil(this.frozen > 0 ? .5 : 0, this.float > 0 ? '#a06aff' : '#93a4c8'); this.rise(dt); if (this.float > 0 && !this.cine) this.ch.yaw += dt * 1.4; if (!this.cine && this.state !== 'dunk' && this.state !== 'hang') { this.ch.solve(); return; } } // his time stands still
-    const c = this.ch; this.st += dt * (this.state === 'fall' ? this.upR || 1 : 1); this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
+    const c = this.ch; this.st += dt * (this.state === 'fall' ? this.upR || 1 : 1); this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR * (this.dashK || 1)); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
     let sq = 1; c.ik.L.w = c.ik.R.w = 0;
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
     else {
       if (this.lastF === undefined || (this.windT = Math.max(0, (this.windT || 0) - dt)) <= 0) this.wind = clamp(this.wind + dt * (this.has ? (this.run ? .07 : .14) : .3) * (this.flowT > 0 ? 1.6 : 1)); // breath for dribbling comes back between moves
-      const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 * this.stam : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.22 : 1) * (this.haste > 0 ? 1.16 : 1) * (this.flowT > 0 ? 1.07 : 1), ax = 0, az = 0; max = Math.min(max, TOP) * (this.slowT > 0 ? .2 : 1);
+      const ox = this.v.x, oz = this.v.z; const go = this.state === 'move' && Math.hypot(this.mx, this.mz) > .5, run = this.sprint && go && this.en > 0 && !this.tired; this.run = run; this.en = clamp(this.en + dt * (run ? -.2 * this.stam : go ? .16 : .3)); if (this.en <= 0) this.tired = true; else if (this.en > .3) this.tired = false; this.runK = damp(this.runK, run ? 1 : 0, 8, dt); let max = this.spd * (this.has ? .94 : 1) * (run ? 1.46 : 1) * (this.boost > 0 ? 1.22 : 1) * (this.haste > 0 ? 1.16 : 1) * (this.flowT > 0 ? 1.07 : 1) * spdC(this), ax = 0, az = 0; max = Math.min(max, TOP * (this.cSpd || 1)) * (this.slowT > 0 ? .2 : 1);
       const st = this.state;
-      if (st === 'move') { const l = Math.hypot(this.mx, this.mz), k = l > 1 ? 1 / l : 1; if (this.lag > 0) max *= .35; ax = this.mx * k * max; az = this.mz * k * max; const acc = run ? 6 : 9; let dx = damp(this.v.x, ax, acc, dt) - this.v.x, dz = damp(this.v.z, az, acc, dt) - this.v.z; const q = Math.hypot(dx, dz), lim = GRIPA * dt; if (q > lim && q > 0) { dx *= lim / q; dz *= lim / q; } this.v.x += dx; this.v.z += dz; } // shoes grip only so much: no turning on the spot at full speed
+      if (st === 'move') { const l = Math.hypot(this.mx, this.mz), k = l > 1 ? 1 / l : 1; if (this.lag > 0) max *= .35; ax = this.mx * k * max; az = this.mz * k * max; const acc = (run ? 6 : 9) * (this.slip > 0 ? .13 : 1); let dx = damp(this.v.x, ax, acc, dt) - this.v.x, dz = damp(this.v.z, az, acc, dt) - this.v.z; const q = Math.hypot(dx, dz), lim = GRIPA * dt; if (q > lim && q > 0) { dx *= lim / q; dz *= lim / q; } this.v.x += dx; this.v.z += dz; } // shoes grip only so much: no turning on the spot at full speed
       else if (st === 'feint') { const m = MOVES[this.kind], k = this.kind === 'hesi' ? smooth(.2, .3, this.st) : 1 - smooth(m.d * .55, m.d, this.st), c0 = this.kind === 'hesi' ? .15 * (1 - k) : 1 - k; this.v.x = this.fx * m.v * k + this.mx * this.spd * c0; this.v.z = this.fz * m.v * k + this.mz * this.spd * c0; if (this.st > m.d) { this.boost = m.b; this.set('move', .1); } }
       else if (st === 'dash') { const D = this.ram > 0 ? .42 : .26, k = 1 - smooth(D * .55, D, this.st), v = (this.ram > 0 ? 12 : 10.5) * UP.dash.len(this.up.dash) + (this.sk.dash || 0) * 2; this.v.x = this.fx * v * k + this.mx * this.spd * 1.3 * (1 - k); this.v.z = this.fz * v * k + this.mz * this.spd * 1.3 * (1 - k); if (this.st > D) { this.boost = .45; this.set('move', .1); } }
       else if (st === 'pass') { this.v.multiplyScalar(Math.exp(-4 * dt)); if (this.st > .42) this.set('move', .14); }

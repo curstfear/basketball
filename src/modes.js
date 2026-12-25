@@ -5,12 +5,13 @@ import { SKILLS } from './skilldata.js';
 import { HAIR, KITS, PERKS } from './looks.js';
 import { prog } from './prog.js';
 import { story } from './story.js';
+import { ladder, daily } from './ladder.js';
 
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x), rnd = n => Math.random() * n | 0, any = L => L[rnd(L.length)], ids = ROSTER.map(r => r.id);
 const mix = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
 const S = () => prog._save, COURTS = ['kai', 'ren', 'yuki', 'kage', 'ryuga', 'sakura', 'beach', 'volcano', 'sky', 'moon'];
 export const TEAMS = [['Асфальт', '#5a6072'], ['Гроза', '#e0b400'], ['Лисы', '#e8622a'], ['Полночь', '#3a2a8a'], ['Маяк', '#1b8dff'], ['Акулы', '#0f8f9a'], ['Вороны', '#22222c'], ['Кобры', '#2f9a3a'], ['Метеор', '#d81e5a'], ['Тигры', '#e88a00'], ['Призраки', '#8a5ad8'], ['Драконы', '#c81a1a'], ['Волки', '#6a7a94'], ['Сакура', '#ff6aa8']];
-const RK = { R: 0, S: 1, SS: 2, SSS: 4 }, rk = id => RK[byId(id).rank]; // the strongest fighters wait in the high leagues
+const RK = { D: 0, C: 1, B: 1, A: 2, S: 4 }, rk = id => RK[byId(id).rank]; // the strongest fighters wait in the high leagues
 const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !not.includes(i) && rk(i) <= max), o = []; for (let i = 0; o.length < n; i++) { const x = L[(seed * 3 + i * (1 + seed % 3)) % L.length]; if (!o.includes(x)) o.push(x); else if (i > 40) o.push(L.find(q => !o.includes(q))); } return o; };
 
 // ---------- my career ----------
@@ -32,7 +33,7 @@ export function sync(draft) { const m = draft || S().my; setCustom(m ? mySpec(m)
 const season = () => ({ wl: [], opp: mix(TEAMS.map((_, i) => i)).slice(0, 8), week: null, deal: null });
 export const my = {
   get on() { return S().my; },
-  draft: () => ({ name: any(NAMES), body: any(ids), role: any(ids.filter(i => byId(i).rank === 'R')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
+  draft: () => ({ name: any(NAMES), body: any(ids), role: any(ids.filter(i => byId(i).rank === 'D')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
   create(d) { S().my = { ...d, at: { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0 }, dp: 3, fans: 0, sp: 0, lg: 0, cups: 0, years: 1, ...season() }; prog.commit(); sync(); this.deal(); },
   look(d) { Object.assign(S().my, d); prog.commit(); sync(); },
   ovr: (m = S().my) => 60 + Math.floor(Object.values(m.at || {}).reduce((q, x) => q + x, 0) / (AMAX * 5) * 39),
@@ -107,5 +108,5 @@ export const tower = {
     prog.commit(); return out;
   },
 };
-export const after = (cfg, win, score, st, style) => { const o = cfg.ctx === 'story' ? story.after(win, score, st, cfg) : { my, club, tower }[cfg.ctx]?.after(win, score, st, style) || null; return o; };
+export const after = (cfg, win, score, st, style) => { const o = cfg.ctx === 'story' ? story.after(win, score, st, cfg) : { my, club, tower, ladder, daily }[cfg.ctx]?.after(win, score, st, style, cfg) || null; return o; };
 sync();

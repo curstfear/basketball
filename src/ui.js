@@ -1,7 +1,7 @@
 // DOM shell: menu, HUD, touch + keyboard input, result and edit screens
 import { ROSTER, byId } from './roster.js';
 import { prog } from './prog.js';
-import { pages, result, turn } from './pages.js';
+import { hooks, pages, result, turn } from './pages.js';
 import { watchFit } from './fit.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -65,6 +65,8 @@ const HTML = `
 </div>
 
 <section class="scr pause"><div class="pp"><h2>Пауза</h2><button class="bt a" data-a="resume">Продолжить</button><button class="bt" data-a="rematch">Начать заново</button><button class="bt snd" data-a="mute"></button><button class="bt" data-a="quit">В меню</button></div></section>
+
+<section class="scr table"></section>
 
 <section class="scr result"></section>
 
@@ -188,6 +190,7 @@ const hud = {
   round(r) { D.me.dataset.w = r ? '●'.repeat(r.wins[0]) : ''; D.op.dataset.w = r ? '●'.repeat(r.wins[1]) : ''; if (r) put(D.goal, r.gold ? 'Золотой' : 'Раунд ' + r.n); },
   clock(s) { const n = Math.max(0, Math.ceil(s)); if (n === D.ckn) return; D.ckn = n; put(D.ckb, '' + n); D.ck.classList.toggle('low', n <= 5); },
   zone(a, b) { D.za.style.transform = `scaleX(${cl(a, 0, 1)})`; D.zb.style.transform = `scaleX(${cl(b, 0, 1)})`; D.me.classList.toggle('full', a >= 1); D.op.classList.toggle('full', b >= 1); const r = a >= 1; if (r !== ultReady) { ultReady = r; D.b.ult.classList.toggle('rdy', r); } },
+  cards(two) { two.forEach((L, t) => { const n = t ? D.op : D.me; let b = $('.hcd', n); if (!b) n.append(b = el('<div class="hcd" aria-hidden="true"></div>')); b.innerHTML = L.map(q => `<i style="--s:${q.c}"${q.l > 1 ? ` data-l="${q.l}"` : ''}>${q.k}</i>`).join(''); }); },
   mode(m) { if (m !== mode) { mode = m; label(); } }, dunk(d) { if (!!d !== isDunk) { isDunk = !!d; label(); } },
   ring(o) { if (!o) { if (ringOn) { ringOn = false; D.ring.classList.remove('on', 'ok'); } return; } if (!ringOn) { ringOn = true; D.ring.classList.add('on'); }
     D.ring.style.transform = `translate(${o.x - 100}px,${o.y - 100}px)`; const tg = o.target || .8, r = cl(o.t < tg ? 36 + (1 - o.t / tg) * 56 : 36 - (o.t - tg) / Math.max(.05, 1 - tg) * 26, 4, 96); D.r2.setAttribute('r', r); D.r3.setAttribute('r', r); if (o.w !== undefined) { const w = cl(o.w, 5, 40); if (Math.abs(w - (D.rw || 0)) > .5) { D.rw = w; D.r1.style.strokeWidth = w; D.r0.style.strokeWidth = w + 7; } } D.ring.classList.toggle('ok', Math.abs(r - 36) < (D.rw || 10) / 2); },
@@ -217,6 +220,7 @@ export const ui = {
     document.addEventListener('visibilitychange', () => { if (document.hidden && cur === 'match') { releaseAll(); call('pause'); } });
     bindInput(); setMute(!!LS.get('mute', false)); label(); sw(); ui.screen('load');
   },
+  pick(o) { hooks.pickTable($('.table', R), o); ui.screen('table'); },
   gap: () => pages.gap(),
   progress(k) { const v = cl(k, 0, 1); $('.ld-bar i', R).style.transform = `scaleX(${v})`; $('.ld-bar', R).setAttribute('aria-valuenow', Math.round(v * 100)); },
   loadText(t) { put($('.ld-s', R), t); },

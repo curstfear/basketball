@@ -1,4 +1,5 @@
 // Signature skills: effects, and when a computer player uses them
+import { has } from './rules.js';
 import { S, V, slow, hitstop, kick, clamp, lerp, d2, dir2 } from './core.js';
 import { rand, inkHit, flash } from './gfx.js';
 import { M, B, ankles, stolen, nearest, style, tip } from './game.js';
@@ -6,6 +7,7 @@ import { COURT } from './const.js';
 import { SKILLS } from './skilldata.js';
 import { ball, burst, ring, crack, bolt, word, web, gate, pillar } from './fx.js';
 import { A } from './audio.js';
+import { ui } from './ui.js';
 const tv = V(), tw = V(), CLIP = { ren: 'skillTaunt', yuki: 'skillFreeze', kai: 'skillBlink', kage: 'skillClone', ryuga: 'skillRoar', mika: 'skillWhirl', bruno: 'skillStomp', amara: 'skillGrab', jin: 'skillFocus', goro: 'skillWall', taro: 'flip', nana: 'skillWhirl', tetsu: 'skillGrab', dan: 'skillTaunt', riko: 'skillRoar', noa: 'skillClone', rei: 'skillFreeze', zero: 'skillRoar', bit: 'skillTaunt', aiko: 'skillStomp', hiro: 'skillClone', gin: 'skillWall', sena: 'skillStomp', vlad: 'skillGrab', jay: 'skillGrab', lola: 'skillBlink', nami: 'skillWhirl', lei: 'skillFocus', anj: 'skillFreeze', rex: 'skillWall', astra: 'skillWhirl', akuma: 'skillRoar' };
 const floor = (p, r, col) => ring(tv.set(p.pos.x, .04, p.pos.z), { col, r, life: .5, axis: 'y', width: .18 });
 const down = (p, f) => { p.fx = Math.sign(p.pos.x - f.pos.x) || 1; p.fz = 0; ankles(p, f, true, true); };
@@ -59,8 +61,9 @@ const FX = {
   akuma(p) { const T = p.team && M.teams[0].length === 1 ? 4.5 : 6; p.curse = T; pose(p, .5); A.sfx('sCurse'); A.sfx('roar', { v: .5, rate: .75 }); if (p.has) { p.beast = 4.5; p.haste = 4.5; } else p.haste = 3; p.en = p.wind = 1; p.tired = false; flash('#0a1a06', .6); kick(.9, .04, .1, .6); for (let i = 0; i < 3; i++) M.later(i * .09, () => floor(p, 2.5 + i * 2.5, i % 2 ? '#0a1408' : p.spec.aura)); for (let i = 0; i < T * 2; i++) M.later(.2 + i * .5, () => { if (p.curse > 0 && S.mode === 'play') for (const f of p.opps) { f.ch.headPos(tw); tw.y += .15; burst('smoke', tw, { n: 3, col: '#0a1a08', col2: p.spec.aura, spd: .7, size: .32, life: .6 }); } }); },
   goro(p) { p.wall = 4.5; pose(p, .4); A.sfx('sStone'); kick(.4, .02); floor(p, 3.6, p.spec.aura); },
 };
+const NOT = {};
 export function skill(p) {
-  if (p.skT > 0 || !M.live || !['move', 'feint', 'dash'].includes(p.state)) return false; const s = SKILLS[p.spec.id]; p.skT = p.skM = s.cd * (p.team === 1 ? lerp(1.35, .9, M.diff) : 1); p.ch.auraK = 1.2; p.stat.skill = (p.stat.skill || 0) + 1; FX[p.spec.kin || p.spec.id](p); if (p.team === 0) style(80, null, p);
+  if (p.skT > 0 || !M.live || !['move', 'feint', 'dash'].includes(p.state)) return false; const s = SKILLS[p.spec.id]; p.skT = p.skM = s.cd * (p.team === 1 ? lerp(1.35, .9, M.diff) : 1) * (has(p.team, 'over') || 1); p.ch.auraK = 1.2; p.stat.skill = (p.stat.skill || 0) + 1; const tl = p.tal || NOT; if (tl.quick) p.skT = p.skM = p.skM * .75; if (tl.charge) p.zone = Math.min(1, p.zone + .1); if (tl.rush) p.haste = Math.max(p.haste, 3); if (tl.aim) p.sure2 = true; if (tl.twice && Math.random() < .3) { p.skT = .4; if (p === M.hero) ui.hud.toast('Навык снова готов', { col: p.spec.c2 }); } FX[p.spec.kin || p.spec.id](p); if (p.team === 0) style(80, null, p);
   const nm = p.spec.kin === 'noa' || p.spec.id === 'noa' ? SKILLS[mirror(p)].name : s.name;
   word(nm.toUpperCase(), { font: 'dela', size: .42, y: .5, rot: -.05, col: p.spec.auraB, stroke: p.spec.ink, dur: .6, anim: 'slam' }); return true;
 }

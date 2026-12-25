@@ -22,6 +22,8 @@ export const overlay = new THREE.Scene();    // screen space quads, goes through
 export const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
 export const camera = new THREE.PerspectiveCamera(60, 1, 0.08, 400);
 
+export const FAR = 3; // layer: what the wet floor mirrors
+export const mir = { tex: { value: null }, m: { value: new THREE.Matrix4() }, k: { value: 0 } }, outdoors = { value: 0 }, dim = { value: 1 };
 export let renderer, rt;
 const postU = {
   tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
@@ -29,7 +31,7 @@ const postU = {
   uBars: { value: 0 }, uVig: { value: .2 }, uSat: { value: 1.08 }, uCenter: { value: new THREE.Vector2(.5, .5) },
   uLineCol: { value: new THREE.Color('#fff') }, uInkA: { value: new THREE.Color('#0a0508') }, uInkB: { value: new THREE.Color('#fff') },
   uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTear: { value: 0 },
-  tGlow: { value: null }, uBloom: { value: .5 }, uCon: { value: .28 }, uSh: { value: new THREE.Color('#1a1238') }, uHi: { value: new THREE.Color('#fff0d8') }, uSun: { value: new THREE.Vector3(.5, .5, 0) }, uSunC: { value: new THREE.Color('#ffe0b0') }, uSunK: { value: 1 },
+  tGlow: { value: null }, uBloom: { value: .5 }, uCon: { value: .28 }, uSh: { value: new THREE.Color('#1a1238') }, uHi: { value: new THREE.Color('#fff0d8') }, uSun: { value: new THREE.Vector3(.5, .5, 0) }, uSunC: { value: new THREE.Color('#ffe0b0') }, uSunK: { value: 1 }, uShaft: { value: .5 },
 };
 export const post = postU;
 
@@ -41,7 +43,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tScene; uniform vec2 uRes,uCenter;
 uniform float uTime,uChroma,uZoom,uLines,uInk,uInkTh,uBars,uVig,uSat,uTear;
-uniform vec3 uLineCol,uInkA,uInkB,uSh,uHi,uSun,uSunC; uniform vec4 uFlash; uniform sampler2D tGlow; uniform float uBloom,uCon;
+uniform vec3 uLineCol,uInkA,uInkB,uSh,uHi,uSun,uSunC; uniform vec4 uFlash; uniform sampler2D tGlow; uniform float uBloom,uCon,uShaft;
 float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
 float speed(vec2 p,float amt){
   float a=atan(p.y,p.x)/6.2831853, r=length(p), s=0., tk=floor(uTime*16.);
@@ -73,7 +75,7 @@ void main(){
   else c=edge(uv);
   float l=dot(c,vec3(.299,.587,.114));
   if(uInk<.5){ vec3 gl=texture2D(tGlow,uv).rgb; c+=gl*uBloom*(1.-c*.65);
-    if(uSun.z>.01){ vec2 q=(uv-uSun.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q); c+=uSunC*uSun.z*(.30*exp(-r*2.6)+.10*exp(-r*r*.9)); }
+    if(uSun.z>.01){ if(uShaft>.01){ vec2 st=(uSun.xy-uv)*.075; vec2 su=uv+st*h1(dot(gl_FragCoord.xy,vec2(.0671,.0437))); float a=0.,w=1.; for(int i=0;i<11;i++){ a+=dot(texture2D(tGlow,su).rgb,vec3(.4,.4,.2))*w; w*=.90; su+=st; } c+=uSunC*uSun.z*uShaft*max(a/6.9-.10,0.)*(1.-c*.75); } vec2 q=(uv-uSun.xy)*vec2(uRes.x/uRes.y,1.); float r=length(q); c+=uSunC*uSun.z*(.30*exp(-r*2.6)+.10*exp(-r*r*.9)); }
     l=dot(c,vec3(.299,.587,.114)); vec3 k=clamp(c,0.,1.3); k=k*(1.+uCon*.16*k)/(1.+uCon*.16); k=mix(k,k*k*(3.-2.*min(k,1.)),uCon*step(k,vec3(1.))); k+=uSh*.10*(1.-smoothstep(0.,.45,l)); k*=mix(vec3(1.),uHi,smoothstep(.45,1.,l)*.55); c=k; l=dot(c,vec3(.299,.587,.114)); }
   c=mix(vec3(l),c,uSat);
   vec2 p=d*asp;
@@ -151,7 +153,7 @@ export const inVoid = () => voidMesh.visible;
 
 // ---- sizing with dynamic resolution
 // what the player picked: q auto | low | mid | high | max, glow, full (detailed models for everybody), shake
-export const gset = { q: 'auto', glow: true, full: false, shake: true };
+export const gset = { q: 'auto', glow: true, mirror: true, full: false, shake: true };
 const DENS = { low: 1, mid: 1.5, high: 2, max: 3 }, AUTO = [1, .86, .74]; let auto = 0, W = 1, H = 1, dark = false;
 function density() { const d = devicePixelRatio || 1; if (gset.q === 'auto') return Math.min(d, 2) * AUTO[auto]; const k = DENS[gset.q]; return d < 1.5 ? d * { low: .7, mid: .85, high: 1, max: 1.5 }[gset.q] : Math.min(d, k); }
 export function setGfx(o) { Object.assign(gset, o); if (!DENS[gset.q]) gset.q = 'auto'; Object.assign(ad, { t: 0, n: 0, bad: 0, was: 0, good: 0, hold: 0, wait: 30, up: 0, need: 8 }); auto = 0; if (renderer) resize(); }
@@ -161,7 +163,7 @@ export function initGfx(canvas) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.autoClear = false;
   rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, stencilBuffer: true, depthBuffer: true });
-  postU.tScene.value = rt.texture; gA = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); gB = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+  postU.tScene.value = rt.texture; gA = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); gB = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); rM = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true, stencilBuffer: false }); mir.tex.value = rM.texture;
   resize(); addEventListener('resize', resize);
 }
 export let aspect = 1;
@@ -170,7 +172,7 @@ export function resize() {
   const pr = density(); if (rt.samples !== (pr > 2 ? 2 : 4)) { rt.dispose(); rt.samples = pr > 2 ? 2 : 4; } dark = false; // very dense pixels need less smoothing
   renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
   const w = Math.round(W * pr), h = Math.round(H * pr);
-  rt.setSize(w, h); gA.setSize(w >> 2, h >> 2); gB.setSize(w >> 2, h >> 2); postU.uRes.value.set(w, h);
+  rt.setSize(w, h); gA.setSize(w >> 2, h >> 2); gB.setSize(w >> 2, h >> 2); const mk = Math.min(.5, 620 / w); rM.setSize(Math.round(w * mk), Math.round(h * mk)); postU.uRes.value.set(w, h);
   camera.aspect = aspect; camera.updateProjectionMatrix();
   ocam.left = -aspect; ocam.right = aspect; ocam.updateProjectionMatrix();
 }
@@ -186,7 +188,15 @@ export function adapt(dt) {
   if (bad > .6) { ad.good = 0; if (auto < AUTO.length - 1 && ad.hold <= 0) { if (ad.up) { ad.up = 0; ad.need = Math.min(120, (ad.need || 8) * 2); } ad.was = avg; go(auto + 1); } }
   else if (bad < .1 && avg < 1 / 52 && auto > 0) { if (++ad.good >= (ad.need || 8)) { ad.good = 0; ad.up = 1; go(auto - 1); } }
 }
+// the court mirrored in the floor: the same picture seen from under it, small, only the big things
+let rM; const mCam = new THREE.PerspectiveCamera(); mCam.layers.set(FAR); mCam.matrixAutoUpdate = true; const mP = new THREE.Vector3(), mF = new THREE.Vector3(), mU = new THREE.Vector3(), mC = new THREE.Color();
+function mirror() {
+  const on = gset.mirror && gset.q !== 'low' && auto < 2 && world.visible && !voidMesh.visible && camera.position.y > .05; mir.k.value = on ? 1 : 0; outdoors.value = world.visible && !voidMesh.visible ? 1 : 0; if (!on) return;
+  camera.updateMatrixWorld(); mP.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(mF); mU.setFromMatrixColumn(camera.matrixWorld, 1); mCam.position.set(mP.x, -mP.y, mP.z); mCam.up.set(mU.x, -mU.y, mU.z); mCam.lookAt(mP.x + mF.x, -mP.y - mF.y, mP.z + mF.z); mCam.projectionMatrix.copy(camera.projectionMatrix); mCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); mCam.updateMatrixWorld();
+  mir.m.value.multiplyMatrices(mCam.projectionMatrix, mCam.matrixWorldInverse); renderer.getClearColor(mC); const a = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(rM); renderer.clear(); renderer.render(scene, mCam); renderer.setClearColor(mC, a);
+}
 export function render() {
+  mirror();
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
   renderer.clearDepth(); renderer.render(overlay, ocam);
   const vo = voidMesh.visible, on = world.visible && !vo; camera.getWorldDirection(sf); const fd = sf.dot(sunDir); sv.copy(camera.position).addScaledVector(sunDir, 50).project(camera); postU.uSun.value.set(sv.x * .5 + .5, sv.y * .5 + .5, on && fd > 0 ? postU.uSunK.value * smooth(.35, .95, fd) : 0);
