@@ -150,6 +150,7 @@ def make():
     import sfx2; S.update(sfx2.make2(dict(boom=boom, whoosh=whoosh, bell=bell, crowd=crowd, squeak=squeak, claps=claps, cur=cur, ex=ex))); LEVEL.update(sfx2.LEVEL2)
     import sfx3; S.update(sfx3.make3(dict(boom=boom, whoosh=whoosh, bell=bell, squeak=squeak, cur=cur, ex=ex))); LEVEL.update(sfx3.LEVEL3)
     import sfx4; S.update(sfx4.make4(dict(boom=boom, whoosh=whoosh, bell=bell, squeak=squeak, cur=cur, ex=ex, crowd=crowd, claps=claps, ah=ah, oh=oh))); LEVEL.update(sfx4.LEVEL4)
+    import sfx5; S.update(sfx5.make5(S, dict(ex=ex, whoosh=whoosh))); LEVEL.update(sfx5.LEVEL5)
     return S
 # target loudness per effect (short term K level, dB) - keeps the mix consistent at v=1
 LEVEL = dict(bounce=-21, swish=-19, rim=-17, board=-18, slam=-9, whoosh=-21, whooshBig=-15, don=-11, impact=-8.5, riser=-15, reverse=-18, squeak=-25, click=-25, select=-18, cheer=-17, aww=-18, thunder=-10, zap=-15, ice=-16, shatter=-14, fire=-13, roar=-10.5, heartbeat=-15, teleport=-15, charge=-15, perfect=-16, tick=-25, whistle=-18, buzzer=-15, block=-11.5, steal=-16, fall=-16, dash=-17, drop=-10)
@@ -162,7 +163,7 @@ def louden(x, lv):
         if d < .3 or g > 2.6: break
         g *= db(d * .9)
     return y
-PHONE_GAP = dict(don=8, drop=8, heartbeat=13, bounce=6, fall=7, board=6, block=5, roar=4.5)
+PHONE_GAP = dict(don=8, drop=6, heartbeat=13, bounce=6, fall=7, board=6, block=5, roar=4.5, slam=3.8, impact=4, reveal=4, levelup=2.5, swat=4)
 def presence(x, lv, gap):  # distortion harmonics so that sub heavy hits still read on a phone speaker
     want = lv - gap; have = klevel(hp(x, 350, 4))
     if have >= want: return x
