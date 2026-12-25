@@ -2,9 +2,9 @@
 import MAP from './audio-map.json';
 const BANK = typeof __SFX__ === 'string' ? '?v=' + __SFX__ : '', DIR = 'assets/audio/', BEAT = 60 / MAP.bpm, now = () => performance.now() / 1000;
 // heavy hits push the music down for a moment, like a mastered edit
-const HIT = { slam: [.3, .22], impact: [.35, .25], swat: [.6, .12], pure: [.6, .3], don: [.4, .22], drop: [.3, .5], thunder: [.4, .4], block: [.45, .15], roar: [.45, .6], perfect: [.6, .25], targetPerfect: [.3, .3], targetHit: [.6, .12], dodge: [.4, .5], reveal: [.35, 1.3], levelup: [.55, .6], crowdBig: [.75, .8] };
-const HEAVY = { impact: 1, slam: 1, don: 1, drop: 1, thunder: 1, roar: 1, block: 1 }; let heavyAt = -9;
-const VARY = { mvCross: .06, mvLegs: .07, mvBehind: .06, mvSpin: .06, mvStep: .07, mvHesi: .08, load: .08, launch: .07, snatch: .06, swat: .04, slip: .05, land: .08, pure: .0, impact: .05, whooshBig: .06, sFire: .06, sIce: .02, sVolt: .07, sShade: .05, sStone: .07, sWind: .06, sChain: .06, sBlade: .02, sGlass: .06, sBeast: .06, sPop: .05, bounce: .06, swish: .06, rim: .04, board: .05, whoosh: .1, dash: .07, squeak: .1, fall: .05, steal: .05, block: .03, zap: .08, teleport: .05, slam: .025, click: .02, cheer: .03, pass: .07, catch: .07, rebound: .05, coin: .03, targetHit: .03, tick2: .02, crowdBig: .03, crowdOoh: .04, alley: .03 };
+const HIT = { slam: [.3, .22], impact: [.35, .25], swat: [.6, .12], pure: [.6, .3], don: [.4, .22], drop: [.3, .5], thunder: [.4, .4], block: [.45, .15], roar: [.45, .6], perfect: [.6, .25], targetPerfect: [.3, .3], targetHit: [.6, .12], dodge: [.4, .5], reveal: [.35, 1.3], chestItem: [.4, .9], chestCoins: [.5, .7], levelup: [.55, .6], crowdBig: [.75, .8] };
+const HEAVY = { impact: 1, don: 1, drop: 1, thunder: 1, roar: 1, block: 1 }; let heavyAt = -9;
+const VARY = { stamp: 0, cardIn: .08, chestRock: .05, hype: .02, mvCross: .06, mvLegs: .07, mvBehind: .06, mvSpin: .06, mvStep: .07, mvHesi: .08, load: .08, launch: .07, snatch: .06, swat: .04, slip: .05, land: .08, pure: .0, impact: .05, whooshBig: .06, sFire: .06, sIce: .02, sVolt: .07, sShade: .05, sStone: .07, sWind: .06, sChain: .06, sBlade: .02, sGlass: .06, sBeast: .06, sPop: .05, bounce: .06, swish: .06, rim: .04, board: .05, whoosh: .1, dash: .07, squeak: .1, fall: .05, steal: .05, block: .03, zap: .08, teleport: .05, slam: .025, click: .02, cheer: .03, pass: .07, catch: .07, rebound: .05, coin: .03, targetHit: .03, tick2: .02, crowdBig: .03, crowdOoh: .04, alley: .03 };
 let ctx = null, sfxBus, musLP, musDuck, musGain, mute, limiter, dest = null, sfxBuf = null, sfxOff = 0, muted = false, hiddenAt = 0;
 try { muted = localStorage.getItem('dunk.mute') === '1'; } catch (e) { }
 const raw = {}, bufs = {}, last = {}, bag = {}; let voices = 0;
@@ -69,7 +69,7 @@ export const A = {
   sfx(name, { v = 1, rate = 1, pan = 0, delay = 0, vary = true } = {}) {
     if (A.hush) return;
     try {
-      if (!ctx || !sfxBuf || ctx.state !== 'running') return null; const list = MAP.sfx[name]; if (!list || voices > 26) return null; const t = ctx.currentTime + Math.max(0, delay); if (HEAVY[name] && A.calm) { if (t - heavyAt < 1.1) v *= .4; else heavyAt = t; } // one big hit at a time while the game is on if (last[name] !== undefined && Math.abs(t - last[name]) < .028) return null; last[name] = t;
+      if (!ctx || !sfxBuf || ctx.state !== 'running') return null; const list = MAP.sfx[name]; if (!list || voices > 26) return null; const t = ctx.currentTime + Math.max(0, delay); if (HEAVY[name] && A.calm) { if (t - heavyAt < 1.1) v *= .4; else heavyAt = t; } /* one big hit at a time while the game is on */ if (last[name] !== undefined && Math.abs(t - last[name]) < .028) return null; last[name] = t;
       let q = bag[name]; if (!q || !q.length) { const prev = bag[name + '#']; q = bag[name] = list.map((_, i) => i).sort(() => Math.random() - .5); if (q.length > 1 && q[q.length - 1] === prev) q.unshift(q.pop()); } const i = bag[name + '#'] = q.pop(), [at, dur] = list[i];
       const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sfxBuf; s.playbackRate.value = rate * (vary ? 1 + (Math.random() * 2 - 1) * (VARY[name] || 0) : 1); g.gain.value = v; s.connect(g);
       if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus);

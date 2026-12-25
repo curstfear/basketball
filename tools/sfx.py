@@ -149,6 +149,7 @@ def make():
     S['aww'] = [aww()]
     import sfx2; S.update(sfx2.make2(dict(boom=boom, whoosh=whoosh, bell=bell, crowd=crowd, squeak=squeak, claps=claps, cur=cur, ex=ex))); LEVEL.update(sfx2.LEVEL2)
     import sfx3; S.update(sfx3.make3(dict(boom=boom, whoosh=whoosh, bell=bell, squeak=squeak, cur=cur, ex=ex))); LEVEL.update(sfx3.LEVEL3)
+    import sfx4; S.update(sfx4.make4(dict(boom=boom, whoosh=whoosh, bell=bell, squeak=squeak, cur=cur, ex=ex, crowd=crowd, claps=claps, ah=ah, oh=oh))); LEVEL.update(sfx4.LEVEL4)
     return S
 # target loudness per effect (short term K level, dB) - keeps the mix consistent at v=1
 LEVEL = dict(bounce=-21, swish=-19, rim=-17, board=-18, slam=-9, whoosh=-21, whooshBig=-15, don=-11, impact=-8.5, riser=-15, reverse=-18, squeak=-25, click=-25, select=-18, cheer=-17, aww=-18, thunder=-10, zap=-15, ice=-16, shatter=-14, fire=-13, roar=-10.5, heartbeat=-15, teleport=-15, charge=-15, perfect=-16, tick=-25, whistle=-18, buzzer=-15, block=-11.5, steal=-16, fall=-16, dash=-17, drop=-10)

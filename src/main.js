@@ -1,6 +1,6 @@
 import { S, V, timeStep, runCam, shot, camSet, fit, fx, clamp, lerp, damp, camBase } from './core.js';
 import { initGfx, render, updateFx, setVoid, adapt, camera, flash, noScale, post, resize, sunDir } from './gfx.js';
-import { Char, LIGHT, loadHuman, loadShared } from './char.js';
+import { Char, LIGHT, loadHuman, loadShared, P } from './char.js';
 import * as PO from './poses.js';
 import { ROSTER, byId } from './roster.js';
 import { ball, updateFx3d, clearFx, burst } from './fx.js';
@@ -81,5 +81,5 @@ async function boot() {
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER) if (prog.owned(r.id)) { try { await loadHuman(r.id); } catch { } } });
 }
-if (Q.has('manual') || Q.has('dev')) window.DEV = { ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid };
+if (Q.has('manual') || Q.has('dev')) window.DEV = { ballPos: () => ball.pos, TASKS, PO, S, game, get B() { return G_B; }, step, get M() { return M; }, play, Edit, Rec, Cine, ui, A, press, release, flick, watchEdit, toMenu, prog, tap, get menu() { return menu; }, startUlt: p => import('./game.js').then(g => g.startUlt(p)), fx, camBase, setVoid, P };
 boot().catch(e => { console.error(e); ui.loadText?.('Не загрузилось. Проверь интернет и открой снова'); });

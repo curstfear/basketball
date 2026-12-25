@@ -27,7 +27,7 @@ const refresh = () => { const f = $('.tk-f', P), c = $('.chs', P); if (f) f.inne
 const purse = n => { const b = $('.purse b', P); if (b) put(b, num(n)); };
 function fill(c, t, late) { // the bar runs from what was seen last time to the present
   const bar = $('.br i', c), n = $('.tr-b b', c), d = t.k - t.was; if (d <= 0) return; if (calm) { bar.style.transform = `scaleX(${t.k / t.n})`; return; } put(n, `${num(t.was)} из ${num(t.n)}`);
-  setTimeout(() => { if (!c.isConnected) return; bar.style.transition = 'transform .7s cubic-bezier(.2, .8, .2, 1)'; bar.style.transform = `scaleX(${t.k / t.n})`; c.classList.add('run'); const t0 = performance.now(), f = now => { if (!c.isConnected) return; const k = Math.min(1, (now - t0) / 650); put(n, `${num(Math.round(t.was + d * k))} из ${num(t.n)}`); if (k < 1) requestAnimationFrame(f); else { c.classList.remove('run'); if (t.done) { pop(c, 'hit'); sfx('targetHit'); } } }; requestAnimationFrame(f); }, late);
+  setTimeout(() => { if (!c.isConnected) return; bar.style.transition = 'transform .7s cubic-bezier(.2, .8, .2, 1)'; bar.style.transform = `scaleX(${t.k / t.n})`; c.classList.add('run'); const t0 = performance.now(), f = now => { if (!c.isConnected) return; const k = Math.min(1, (now - t0) / 650); put(n, `${num(Math.round(t.was + d * k))} из ${num(t.n)}`); if (k < 1) requestAnimationFrame(f); else { c.classList.remove('run'); if (t.done) { pop(c, 'hit'); sfx('taskFull'); } } }; requestAnimationFrame(f); }, late);
 }
 LIVE.tasks = () => { busy.clear(); gold = 0; const T = prog.tasks(); for (const c of P.querySelectorAll('.tc')) { const t = T[+c.dataset.i]; fill(c, t, 320 + t.i * 90); } prog.seen(); };
 
@@ -43,12 +43,12 @@ function rain(from, sum, n = 10) {
   }));
 }
 function swapCard(old) { // the next task falls into the free place
-  const c = el(card(prog.tasks()[+old.dataset.i])); old.replaceWith(c); fill(c, prog.tasks()[+c.dataset.i], 300); sfx('swap'); return go(c, [{ transform: 'perspective(500px) rotateX(-95deg)', opacity: 0 }, { transform: 'perspective(500px) rotateX(14deg)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], 380, { fill: 'none' });
+  const c = el(card(prog.tasks()[+old.dataset.i])); old.replaceWith(c); fill(c, prog.tasks()[+c.dataset.i], 300); sfx('cardIn'); return go(c, [{ transform: 'perspective(500px) rotateX(-95deg)', opacity: 0 }, { transform: 'perspective(500px) rotateX(14deg)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], 380, { fill: 'none' });
 }
 const cardAt = i => $(`.tc[data-i="${i}"]`, P);
 async function take(i) {
   const c = cardAt(i); if (!c || busy.has(i)) return; const b = $('.go2', c), at = b ? mid(b) : mid(c), n = prog.claim(i); if (!n) return; busy.add(i); c.classList.add('paid');
-  const m = el('<b class="stmp"></b>'); m.textContent = '勝'; c.append(m); sfx('impact', { v: .55, rate: 1.25 }); refresh(); pop($('.chs', P), 'hit'); const fly = rain(at, n); go(c, [{ transform: 'none' }, { transform: 'translate(3px, 4px) scale(.96)', offset: .3 }, { transform: 'none' }], 180, { fill: 'none' });
+  const m = el('<b class="stmp"></b>'); m.textContent = '勝'; c.append(m); sfx('stamp'); refresh(); pop($('.chs', P), 'hit'); const fly = rain(at, n); go(c, [{ transform: 'none' }, { transform: 'translate(3px, 4px) scale(.96)', offset: .3 }, { transform: 'none' }], 180, { fill: 'none' });
   await wait(430); if (c.isConnected) { sfx('whoosh', { v: .5 }); await go(c, [{ transform: 'none', opacity: 1 }, { transform: 'translate(-14px, 0) rotate(-2deg)', opacity: 1, offset: .25 }, { transform: `translate(${c.dataset.i % 2 ? 130 : -130}%, -30px) rotate(${c.dataset.i % 2 ? 14 : -14}deg)`, opacity: 1 }], 330, { easing: 'cubic-bezier(.6, 0, .9, .6)' }); }
   if (c.isConnected) await swapCard(c); busy.delete(i); prog.seen(); await fly;
 }
@@ -62,8 +62,8 @@ Object.assign(ACT, {
   async chest() {
     const c = $('.chs', P); if ($('.cho', P)) return; const r = prog.openChest(); if (!r) { pop(c, 'no'); sfx('click'); ui_toast(`Забери ещё наград: ${prog.chestMax - prog.chest}`); return; } if (r.coins) { gold += r.coins; purse(prog.coins - gold); }
     const o = el('<button class="cho"></button>'), item = r.it; o.setAttribute('aria-label', 'Закрыть'); o.innerHTML = `<div class="cho-r"></div>${BOX}<h2>${item ? (r.kind === 'num' ? item.name : `${KIND[r.kind]} «${item.name}»`) : `${coin}+${r.coins}`}</h2><p>${item ? 'Лежит в магазине, надень бесплатно' : 'В сундуке было золото'}</p>`; P.firstChild.append(o); const x = $('.box', o); sfx('whoosh');
-    await go(x, [{ transform: 'translateY(-300px) rotate(-14deg)' }, { transform: 'translateY(0) scale(1.15, .8)', offset: .6 }, { transform: 'none' }], 380); if (!o.isConnected) return; sfx('impact', { v: .6 });
-    for (const [a, ms] of [[5, 210], [9, 210], [14, 230]]) { sfx('tick'); await go(x, [{ transform: 'none' }, { transform: `rotate(${-a}deg)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .7 }, { transform: 'none' }], ms, { easing: 'linear' }); }
-    if (!o.isConnected) return; o.classList.add('open'); sfx('reveal'); refresh(); if (r.coins) { gold -= r.coins; const f = rain(mid(x), r.coins, 18); await f; } else await wait(500); let t = 0; const end = () => { clearTimeout(t); o.remove(); }; o.addEventListener('click', end); t = setTimeout(end, 2600);
+    await go(x, [{ transform: 'translateY(-300px) rotate(-14deg)' }, { transform: 'translateY(0) scale(1.15, .8)', offset: .6 }, { transform: 'none' }], 380); if (!o.isConnected) return; sfx('chestLand');
+    for (const [a, ms] of [[5, 210], [9, 210], [14, 230]]) { sfx('chestRock'); await go(x, [{ transform: 'none' }, { transform: `rotate(${-a}deg)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .7 }, { transform: 'none' }], ms, { easing: 'linear' }); }
+    if (!o.isConnected) return; o.classList.add('open'); sfx(item ? 'chestItem' : 'chestCoins'); refresh(); if (r.coins) { gold -= r.coins; const f = rain(mid(x), r.coins, 18); await f; } else await wait(500); let t = 0; const end = () => { clearTimeout(t); o.remove(); }; o.addEventListener('click', end); t = setTimeout(end, 2600);
   },
 });
