@@ -22,7 +22,7 @@ const price = (n, c = '') => `<span class="pr ${c}">${coin}${num(n)}</span>`;
 const sfx = n => call('sfx', n);
 
 // ---------- teams ----------
-const goal = () => (pick.size > 1 && !pick.target ? 11 : pick.target); // timed rounds are for one on one
+const goal = () => pick.target; // 0: timed rounds, for any team size
 function savePick() { LS.set('pick', pick); }
 function team(n, ban = []) { const t = (pick.me[n] || []).filter((id, i, a) => byId(id) && a.indexOf(id) === i && (!i || !ban.includes(id))); if (!t.length || !prog.owned(t[0])) { const h = prog.hero, i = t.indexOf(h); if (i >= 0) t.splice(i, 1); t.unshift(h); } for (const id of [...ids.filter(x => prog.owned(x)), ...ids]) if (t.length < n && !t.includes(id) && !ban.includes(id)) t.push(id); return t.slice(0, n); }
 function rivals(n, me) { let t = (pick.opp[n] || []).filter((id, i, a) => byId(id) && a.indexOf(id) === i && !me.includes(id)); const rest = ids.filter(id => !me.includes(id) && !t.includes(id)).map(id => [Math.random() + (prog.plays < 3 && RANK[byId(id).rank] === 2 ? 1 : 0), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); while (t.length < n) t.push(rest.shift()); return t.slice(0, n); }
@@ -45,7 +45,7 @@ const PAGES = {
     <div class="hm-t">${purse()}<button class="ico" data-do="go:settings" aria-label="Настройки">${G.gear}</button></div>
     <button class="me-p" data-do="fighter:${s.id}" aria-label="${s.name}, уровень ${x.level}">${tile(s.id)}<span><b>${s.name}</b><small>Уровень ${x.level}</small>${bar(x.k)}</span></button>
     <nav class="hm"><button class="slab big" data-do="quick"><span><b>Играть</b><small>${n}х${n}, ${goal() ? `до ${goal()} очков` : 'на время'}</small></span></button>
-    <div class="slab2"><button class="slab" data-do="rounds"><span><b>Раунды</b><small>1х1 на время</small></span></button><button class="slab" data-do="career"><span><b>Карьера</b><small>${nx ? `${nx.district.name}, ${nx.boss ? 'босс' : `${nx.size}х${nx.size}`}` : 'Пройдена'}</small></span><em>${star(true)}${prog.allStars()}</em></button></div>
+    <div class="slab2"><button class="slab" data-do="rounds"><span><b>Раунды</b><small>${n}х${n} на время</small></span></button><button class="slab" data-do="career"><span><b>Карьера</b><small>${nx ? `${nx.district.name}, ${nx.boss ? 'босс' : `${nx.size}х${nx.size}`}` : 'Пройдена'}</small></span><em>${star(true)}${prog.allStars()}</em></button></div>
     <div class="slabs"><button class="slab sm${can ? ' dot' : ''}" data-do="fighter:${s.id}"><span>${G.crew}<b>Бойцы</b></span></button><button class="slab sm" data-do="go:shop"><span>${G.shop}<b>Магазин</b></span></button><button class="slab sm${ready ? ' dot' : ''}" data-do="go:tasks"><span>${G.tasks}<b>Задания</b></span></button></div></nav>`;
   },
   play() {
@@ -110,7 +110,7 @@ const ACT = {
   put(id) { // swaps when the fighter already stands somewhere, so nobody is doubled
     const { n, me, opp } = squad(), arr = slot < 5 ? me : opp, i = slot % 5, old = arr[i], a = me.indexOf(id), b = opp.indexOf(id); if (slot === 0 && !prog.owned(id)) return; if (node && b >= 0) return;
     if (a === 0 && !prog.owned(old)) return ui_toast('За закрытого бойца играть нельзя'); if (a >= 0) me[a] = old; else if (b >= 0) opp[b] = old; arr[i] = id; pick.me[n] = me; if (!node) { pick.opp[n] = opp; if (slot >= 5) pick.pin = true; } leader(me[0]); sfx('swap'); slot = null; draw(); },
-  court(d) { pick.court = CK[(CK.indexOf(pick.court) + +d + CK.length) % CK.length]; sfx('click'); savePick(); draw(); }, diff(d) { pick.diff = (pick.diff + +d + DIFF.length) % DIFF.length; sfx('click'); savePick(); draw(); }, mode(k) { if (k === 'rd') { if (pick.size !== 1) { pick.size = 1; slot = null; } if (pick.target) pick.pts = pick.target; pick.target = 0; } else if (!pick.target) pick.target = pick.pts || 11; sfx('click'); savePick(); draw(); }, target(d) { const L = TARGETS.slice(0, 3); pick.target = L[(L.indexOf(goal()) + +d + L.length) % L.length]; sfx('click'); savePick(); draw(); },
+  court(d) { pick.court = CK[(CK.indexOf(pick.court) + +d + CK.length) % CK.length]; sfx('click'); savePick(); draw(); }, diff(d) { pick.diff = (pick.diff + +d + DIFF.length) % DIFF.length; sfx('click'); savePick(); draw(); }, mode(k) { if (k === 'rd') { if (pick.target) pick.pts = pick.target; pick.target = 0; } else if (!pick.target) pick.target = pick.pts || 11; sfx('click'); savePick(); draw(); }, target(d) { const L = TARGETS.slice(0, 3); pick.target = L[(L.indexOf(goal()) + +d + L.length) % L.length]; sfx('click'); savePick(); draw(); },
   dice() { pick.opp[pick.size] = []; pick.pin = false; sfx('swap'); draw(); }, start: play,
   fighter(id) { const d = Math.sign(ids.indexOf(id) - ids.indexOf(view)); view = id; sfx('swap'); if (page === 'fighters') { draw(); show(d); } else go('fighters'); },
   use() { leader(view); sfx('click'); draw(); },
@@ -157,7 +157,7 @@ export function result(n, { cfg = {}, win = true, score = [0, 0], stats = [], re
   const m = $('.rs-m b', n), t0 = performance.now(), T = 500 + lines.length * 160; let last = 0; put(m, num(w.coins)); m.parentNode.style.minWidth = m.parentNode.offsetWidth + 'px'; put(m, '0'); const f = now => { if (!n.classList.contains('show')) { put(m, num(w.coins)); return; } const q = cl((now - t0 - 250) / T, 0, 1), v = Math.round(w.coins * q); put(m, num(v)); if (v && now - last > 90 && q < 1) { last = now; sfx('tick2'); } if (q < 1) ct = requestAnimationFrame(f); else { if (w.coins) sfx('coin'); pop(m.parentNode); if (w.up) sfx('levelup'); } }; ct = requestAnimationFrame(f);
   w.stars?.got.forEach((g, i) => g && setTimeout(() => n.classList.contains('show') && sfx('star'), 250 + i * 160));
 }
-Object.assign(ACT, { rounds() { pick.size = 1; if (pick.target) pick.pts = pick.target; pick.target = 0; savePick(); ACT.quick(); }, toMenu() { sfx('click'); if (back === 'career') { const nx = prog.next(); node = nx || node; if (node) dist = CAREER.indexOf(node.district); page = node ? 'career' : 'home'; } else page = 'home'; call('quit'); }, toFighter(id) { view = id; page = 'fighters'; call('quit'); } });
+Object.assign(ACT, { rounds() { if (pick.target) pick.pts = pick.target; pick.target = 0; savePick(); ACT.quick(); }, toMenu() { sfx('click'); if (back === 'career') { const nx = prog.next(); node = nx || node; if (node) dist = CAREER.indexOf(node.district); page = node ? 'career' : 'home'; } else page = 'home'; call('quit'); }, toFighter(id) { view = id; page = 'fighters'; call('quit'); } });
 
 const VER = typeof __BUILD__ === 'string' ? new Date(__BUILD__).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'тест';
 let gapW = 0, gapV = .34;

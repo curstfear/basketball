@@ -208,6 +208,7 @@ export const ui = {
     $('.cine', R).addEventListener('pointerdown', e => { e.preventDefault(); if (!tg) tapCine(); });
     $('.edit', R).addEventListener('pointerdown', e => { if (e.target === e.currentTarget && editSt === 'play') D.edit?.classList.toggle('peek'); }); D.edit = $('.edit', R);
     for (const t of ['gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(t, e => e.preventDefault());
+    if (!location.search.includes('noguard')) addEventListener('scroll', e => { const t = e.target === document ? document.scrollingElement : e.target; if (!t.closest?.('.scroll') && (t.scrollTop || t.scrollLeft)) t.scrollTop = t.scrollLeft = 0; }, true); // nothing but the lists may move
     document.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     document.addEventListener('visibilitychange', () => { if (document.hidden && cur === 'match') { releaseAll(); call('pause'); } });
     bindInput(); setMute(!!LS.get('mute', false)); label(); sw(); ui.screen('load');
