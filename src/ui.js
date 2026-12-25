@@ -220,7 +220,8 @@ export const ui = {
   progress(k) { const v = cl(k, 0, 1); $('.ld-bar i', R).style.transform = `scaleX(${v})`; $('.ld-bar', R).setAttribute('aria-valuenow', Math.round(v * 100)); },
   loadText(t) { put($('.ld-s', R), t); },
   screen(name, data = {}) {
-    if (cur === 'match' && name !== 'match') releaseAll(); cur = name; document.body.dataset.screen = name; R.dataset.screen = name;
+    if (cur === 'match' && name !== 'match') releaseAll(); cur = name; $('.sk', R).hidden = !!data.keep; // an ultimate cannot be skipped, so it must not offer it
+    document.body.dataset.screen = name; R.dataset.screen = name;
     for (const s of R.querySelectorAll('.scr')) { const on = s.classList.contains(name) || (name === 'pause' && s === D.match); s.classList.toggle('show', on); s.inert = !s.classList.contains(name); } refit?.();
     if (name === 'menu') { pages.open(data.page); hud.hint(null); } else installHint(false);
     if (name !== 'match' && name !== 'cine' && name !== 'pause') { hud.ring(null); hud.warn(null); hud.hint(null); }

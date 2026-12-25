@@ -23,7 +23,10 @@ const flaSet = P({ sp: [-.3, .1, .1], hd: [.12, 0, 0], rf: [.18, .6, .26], rp: .
 const formSet = P({ hy: -.05, sp: [-.1, -.75, .35], ch: [-.1, -.45, .1], hd: [-.05, .8, 0], rh: [.95, .1, -.4], re: [.3, -.8, -.4], rt: PI, rb: -.6, lh: [.35, .3, .7], lf: [.18, .35, .2], rf: [.2, .1, -.3], rp: .9 });
 const formRel = P({ hy: 0, sp: [-.05, .4, .4], ch: [0, .3, .15], hd: [-.1, -.45, 0], rh: [.35, .82, .5], re: [.6, -.6, -.2], rt: PI, rb: .9, lh: [.8, -.2, -.3], lf: [.2, .5, .1], rf: [.16, .25, -.4], rp: .9 });
 // sky cannon: huge two hand arc
-const cannSet = P({ hy: -.34, sp: [-.15, 0, 0], ch: [-.2, 0, 0], hd: [-.35, 0, 0], rh: [-.12, .55, -.1], re: [.9, .3, .6], rt: PI, rb: -1.2, lh: [-.12, .55, -.1], le: [.9, .3, .6], lt: PI, lb: -1.2, lf: [.2, 0, .1], rf: [.2, 0, -.1] });
+// jumper on the run: one knee up, both arms go high
+const runSet = P({ hy: .02, sp: [-.06, -.08, .1], ch: [-.1, 0, 0], hd: [-.16, 0, 0], rh: [-.13, .66, .36], lh: [-.22, .62, .38], lf: [.11, .38, .24], lp: .45, rf: [.1, .02, -.18], rp: .9 }, shSet);
+const runRel = P({ sp: [-.1, -.08, .06], hd: [-.24, .06, 0], rh: [-.1, .98, .26], lh: [.06, .84, .3], lf: [.12, .26, .06], lp: .6, rf: [.1, .08, -.3], rp: .95 }, shRel);
+const cannSet = P({ hy: -.2, sp: [-.1, 0, 0], ch: [-.14, 0, 0], hd: [-.3, 0, 0], rh: [-.12, .74, .16], re: [.9, .2, .5], rt: PI, rb: -1.2, lh: [-.12, .74, .16], le: [.9, .2, .5], lt: PI, lb: -1.2, lf: [.2, 0, .1], rf: [.2, 0, -.1] });
 const cannRel = P({ hy: .05, sp: [-.12, 0, 0], ch: [-.12, 0, 0], hd: [-.4, 0, 0], rh: [.12, .97, .12], rb: 1.1, rt: PI, lh: [.12, .97, .12], lb: 1.1, lt: PI, lf: [.09, .0, -.02], lp: 1, rf: [.09, .02, -.08], rp: 1 });
 export const land = P({ hy: -.34, sp: [.45, 0, 0], ch: [.15, 0, 0], hd: [-.45, 0, 0], lh: [.62, -.55, .22], rh: [.62, -.55, .22], lt: 1, rt: 1, lf: [.24, 0, .1], rf: [.24, 0, -.1], lk: [.4, 0, 1], rk: [.4, 0, 1] });
 export const blockUp = P({ hy: .04, sp: [-.1, -.1, .08], ch: [-.1, -.15, .1], hd: [-.35, 0, 0], rh: [.12, .98, .2], rt: PI, rb: -.4, lh: [.75, .15, .3], lf: [.12, .32, .1], lp: .5, rf: [.12, .05, -.25], rp: .9 });
@@ -84,6 +87,7 @@ export const C = {
   fade: [[0, drib], [.13, shDip, E.out], [.32, fadeSet, E.io], [.5, fadeSet, E.lin], [.58, fadeRel, E.back], [.95, fadeRel, E.lin], [1.12, land, E.out], [1.4, idle, E.io]],
   flamingo: [[0, drib], [.13, shDip, E.out], [.32, flaSet, E.io], [.5, flaSet, E.lin], [.58, flaRel, E.back], [.95, flaRel, E.lin], [1.12, land, E.out], [1.4, idle, E.io]],
   formless: [[0, drib], [.12, shDip, E.out], [.32, formSet, E.io], [.5, formSet, E.lin], [.57, formRel, E.snap], [.95, formRel, E.lin], [1.12, land, E.out], [1.4, idle, E.io]],
+  runner: [[0, drib], [.12, shDip, E.out], [.3, runSet, E.io], [.5, runSet, E.lin], [.58, runRel, E.back], [.95, runRel, E.lin], [1.12, land, E.out], [1.4, idle, E.io]],
   cannon: [[0, drib], [.14, shDip, E.out], [.34, cannSet, E.io], [.5, cannSet, E.lin], [.57, cannRel, E.snap], [1.0, cannRel, E.lin], [1.15, land, E.out], [1.4, idle, E.io]],
   block: [[0, ready], [.09, blockCrouch, E.out], [.24, blockUp, E.snap], [.55, blockUp, E.lin], [.75, land, E.io], [.95, ready, E.io]],
   swat: [[0, blockUp], [.08, swat, E.snap], [.4, swat, E.lin], [.6, land, E.io], [.85, ready, E.io]],

@@ -8,7 +8,7 @@ import { prog, START, STATS, STEPS, TRAILS, COS, CAREER, nodeById, nodeOpp, star
 import { $, el, I, LS, put, pop, call, colours, accent, onAccent, cl, installHint } from './ui.js';
 
 export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм' };
-const CK = Object.keys(COURTS), DIFF = [['Легко', .28], ['Норма', .6], ['Жёстко', .85], ['Безумие', 1]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { R: 0, S: 1, SS: 2, SSS: 3 };
+const CK = Object.keys(COURTS), DIFF = [['Легко', .42], ['Норма', .9], ['Жёстко', 1.32], ['Безумие', 1.5]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { R: 0, S: 1, SS: 2, SSS: 3 };
 const ids = ROSTER.map(r => r.id);
 export const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const plural = (n, a, b, c) => { const d = n % 10, h = n % 100; return h > 10 && h < 15 ? c : d === 1 ? a : d > 1 && d < 5 ? b : c; };
@@ -44,10 +44,10 @@ export const bar = (k, c = '') => `<span class="br ${c}"><i style="transform:sca
 
 const FEM = ['yuki', 'mika', 'amara'], her = id => (FEM.includes(id) || byId(id).fem ? 'неё' : 'него');
 // the special move and the ult: two plates with their own names, never one run of text
-const abil = (id, own) => `<dl class="ab2${own ? ' own' : ''}"><div><dt>Навык</dt><dd><b>${SKILLS[id].name}</b><span>${SKILLS[id].text}</span></dd></div><div class="u"><dt>Ульта</dt><dd><b>${byId(id).ult}</b></dd></div></dl>`;
+const abil = id => `<dl class="ab2"><div><dt>Навык</dt><dd><b>${SKILLS[id].name}</b><span>${SKILLS[id].text}</span></dd></div><div class="u"><dt>Ульта</dt><dd><b>${byId(id).ult}</b></dd></div></dl>`;
 // buying: what is missing on the left with the savings filling up behind it, the price in its own black tag
 const buyBtn = (act, t, p) => { const ok = prog.coins >= p; return `<button class="go2 buyb ${ok ? 'y' : 'poor'}" data-do="${act}" aria-label="${ok ? `${t} за ${p}` : `Не хватает ${p - prog.coins}, цена ${p}`}"><span class="bb-l">${ok ? '' : `<i style="transform:scaleX(${cl(prog.coins / p, 0, 1).toFixed(3)})"></i>`}<b>${ok ? t : `Ещё ${num(p - prog.coins)}`}</b></span>${price(p)}</button>`; };
-let fRank = '', fType = ''; const typeOf = t => TYPES.find(q => q[0] === t)[2];
+let fTab = 'up', fRank = '', fType = ''; const typeOf = t => TYPES.find(q => q[0] === t)[2];
 const listed = () => ROSTER.filter(r => (!fRank || r.rank === fRank) && (!fType || typeOf(fType).includes(r.id))).sort((a, b) => RANK[a.rank] - RANK[b.rank] || a.price - b.price).map(r => r.id);
 function refilter() { const L = listed(); sfx('click'); if (!L.includes(view)) view = L[0]; draw(); show(1); }
 
@@ -78,13 +78,13 @@ export const PAGES = {
     <div class="mp"><div class="sky" style="background-image:url(assets/world/sky-${d.court}.webp)"></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${path}" class="a"/><path d="M${path}" class="b"/></svg>${nodes}</div><div class="cr-p">${right}</div></div>`;
   },
   fighters() {
-    const s = byId(view), own = prog.owned(view), x = prog.xp(view), v = prog.stats(view), b = prog.base(view), rows = STATS.filter(q => own || q.id !== 'dash').map(q => { const i = prog.upInfo(view, q.id), k = q.id === 'dash' ? v.dash : v[q.id] / 1.3, b0 = q.id === 'dash' ? 0 : (b[q.id] || 0) / 1.3; return `<div class="st${own ? ' o' : ''}"><span>${q.name}</span><span class="br"><i style="transform:scaleX(${k.toFixed(3)})"></i>${own ? `<u style="transform:scaleX(${b0.toFixed(3)})"></u>` : ''}</span>${own ? `<small>${i.max ? UP[q.id].max : i.n === 4 ? 'Дальше: ' + UP[q.id].max.toLowerCase() : i.n ? UP[q.id].text(i.n) : 'Даст: ' + UP[q.id].text(1).toLowerCase()}</small>` : ''}${own ? i.max ? '<b class="mx">Макс</b>' : !i.lvlOk ? `<b class="mx">с ${i.level} ур.</b>` : `<button data-do="up:${q.id}" ${i.ok ? '' : 'class="poor"'} aria-label="${q.name}: улучшить за ${i.cost}">${price(i.cost)}</button>` : ''}</div>`; }).join('');
+    const s = byId(view), own = prog.owned(view), x = prog.xp(view), v = prog.stats(view), b = prog.base(view), rows = STATS.filter(q => own || q.id !== 'dash').map(q => { const i = prog.upInfo(view, q.id), k = q.id === 'dash' ? v.dash : v[q.id] / 1.3, b0 = q.id === 'dash' ? 0 : (b[q.id] || 0) / 1.3; return `<div class="st${own ? ' o' : ''}"><span>${q.name}</span><span class="br"><i style="transform:scaleX(${k.toFixed(3)})"></i>${own ? `<u style="transform:scaleX(${b0.toFixed(3)})"></u>` : ''}</span>${own ? `<small>${i.max || i.n === 4 ? UP[q.id].max : UP[q.id].text(i.n || 1).split(', ')[0]}</small>` : ''}${own ? i.max ? '<b class="mx">Макс</b>' : !i.lvlOk ? `<b class="mx">с ${i.level} ур.</b>` : `<button data-do="up:${q.id}" ${i.ok ? '' : 'class="poor"'} aria-label="${q.name}: улучшить за ${i.cost}">${price(i.cost)}</button>` : ''}</div>`; }).join('');
     const L = listed(), has = (r, t) => ROSTER.some(f => (!r || f.rank === r) && (!t || typeOf(t).includes(f.id))), tb = (k, on, v, t, ok) => `<button role="tab" aria-selected="${on}" data-do="${k}:${v}" ${ok ? '' : 'disabled'}>${t}</button>`;
-    return `${top('Бойцы', `<div class="rks" role="tablist" aria-label="Ранг">${['', ...Object.keys(RANK).filter(r => has(r))].map(r => tb('rank', fRank === r, r, r || 'Все', has(r, fType))).join('')}</div>`)}<div class="swipe low"></div>
+    return `${top('Бойцы', `<div class="rks" role="tablist" aria-label="Ранг">${['', ...Object.keys(RANK).filter(r => has(r))].map(r => tb('rank', fRank === r, r, r || 'Все', has(r, fType))).join('')}</div>`)}<div class="swipe low"></div><div class="shelf"></div>
     <div class="tys" role="tablist" aria-label="Тип">${TYPES.map(([k, t]) => tb('type', fType === k, k, t, has(fRank, k))).join('')}</div>
     <div class="fl fg scroll" role="radiogroup" aria-label="Боец">${L.map(id => { const r = byId(id), o = prog.owned(id), c = !o && prog.canBuy(id); return `<button role="radio" aria-checked="${id === view}" class="fc${o ? '' : c ? ' can' : ' no'}" style="${col(r)}" data-do="fighter:${id}" aria-label="${r.name}, ранг ${r.rank}${o ? '' : c ? ', можно открыть' : ', закрыт'}"><i>${r.kanji}</i><small>${r.name}</small><em class="rk" data-r="${r.rank}">${r.rank}</em>${o ? '' : c ? `<u>${coin}</u>` : I.lock}</button>`; }).join('')}</div>
-    <div class="fp${own ? ' mine' : ''}"><div class="fp-h"><h2>${s.name}</h2><i class="rk" data-r="${s.rank}">${s.rank}</i></div><p class="ro"><b>${ROLES[view].name}</b> ${ROLES[view].plus}. <i>Минус: ${ROLES[view].minus}.</i></p>${own ? `<div class="xp"><span>Уровень ${x.level}</span>${bar(x.k)}<small>${x.left ? `ещё ${x.left}` : 'максимум'}</small></div>` : ''}<div class="sts">${rows}</div>${abil(view, own)}
-    ${own ? `<button class="go2" data-do="use" ${prog.hero === view ? 'disabled' : ''}>${prog.hero === view ? 'Уже в игре' : `Играть за ${her(view)}`}</button>` : buyBtn('buy', 'Открыть', prog.price(view))}</div>`;
+    <div class="fp${own ? ' mine' : ''}"><div class="fp-h"><h2>${s.name}</h2><i class="rk" data-r="${s.rank}">${s.rank}</i></div>${own ? `<div class="ftb" role="tablist">${[['up', 'Прокачка'], ['sk', 'Умения']].map(([k, t]) => `<button role="tab" aria-selected="${fTab === k}" data-do="ftab:${k}">${t}</button>`).join('')}</div>` : ''}${own && fTab === 'up' ? `<div class="xp"><span>Уровень ${x.level}</span>${bar(x.k)}</div><div class="sts">${rows}</div>` : `<p class="ro"><b>${ROLES[view].name}</b> ${ROLES[view].plus}. <i>Минус: ${ROLES[view].minus}.</i></p>${own ? '' : `<div class="sts">${rows}</div>`}${abil(view)}`}
+    ${!own ? buyBtn('buy', 'Открыть', prog.price(view)) : prog.hero === view ? `<p class="now">Сейчас играешь за ${her(view)}</p>` : `<button class="go2" data-do="use">Играть за ${her(view)}</button>`}</div>`;
   },
   shop() {
     const L = COS[shopTab], cur = prog.cos(), it = L.find(q => q.id === shopSel) || L[0], own = prog.cosOwned(it.id), on = cur[shopTab].id === it.id;
@@ -135,7 +135,7 @@ export const ACT = {
     if (a === 0 && !prog.owned(old)) return ui_toast('За закрытого бойца играть нельзя'); if (a >= 0) me[a] = old; else if (b >= 0) opp[b] = old; arr[i] = id; pick.me[n] = me; if (!node) { pick.opp[n] = opp; if (slot >= 5) pick.pin = true; } leader(me[0]); sfx('swap'); slot = null; draw(); },
   court(d) { pick.court = CK[(CK.indexOf(pick.court) + +d + CK.length) % CK.length]; sfx('click'); savePick(); draw(); }, diff(d) { pick.diff = (pick.diff + +d + DIFF.length) % DIFF.length; sfx('click'); savePick(); draw(); }, mode(k) { if (k === 'rd') { if (pick.target) pick.pts = pick.target; pick.target = 0; } else if (!pick.target) pick.target = pick.pts || 11; sfx('click'); savePick(); draw(); }, target(d) { const L = TARGETS.slice(0, 3); pick.target = L[(L.indexOf(goal()) + +d + L.length) % L.length]; sfx('click'); savePick(); draw(); },
   dice() { pick.opp[pick.size] = []; pick.pin = false; sfx('swap'); draw(); }, start: play,
-  rank(r) { fRank = r; refilter(); }, type(t) { fType = fType === t ? '' : t; refilter(); },
+  ftab(k) { fTab = k; sfx('click'); draw(); }, rank(r) { fRank = r; refilter(); }, type(t) { fType = fType === t ? '' : t; refilter(); },
   fighter(id) { const L = listed(), d = Math.sign(L.indexOf(id) - L.indexOf(view)); if (page !== 'fighters') fRank = fType = ''; view = id; sfx('swap'); if (page === 'fighters') { draw(); show(d); } else go('fighters'); },
   use() { leader(view); sfx('click'); draw(); },
   up(k) { if (prog.up(view, k)) { sfx('levelup'); draw(); pop(P.querySelectorAll('.st')[STATS.findIndex(q => q.id === k)], 'hit'); pop($('.purse', P)); } else { sfx('deny'); pop($('.purse', P), 'no'); } },

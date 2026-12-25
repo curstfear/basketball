@@ -19,7 +19,7 @@ export function assignMarks(def) { // greedy man to man, the ball first
 const go = (p, x, z, k = 1, slow = .5) => { tv.set(x - p.pos.x, 0, z - p.pos.z); const L = tv.length(); if (L < .12) { p.mx = p.mz = 0; return L; } const q = Math.min(1, L / slow) * k / L; p.mx = tv.x * q; p.mz = tv.z * q; return L; };
 
 export function think(p, dt) {
-  const a = p.ai, holder = M.holder, df = p.team ? M.diff : .55; p.mx = p.mz = 0; p.sprint = false;
+  const a = p.ai, holder = M.holder, df = p.team ? Math.min(1.25, M.diff) : .55; p.mx = p.mz = 0; p.sprint = false;
   if (p.state === 'wind') { if (p.st > lerp(.52, .36, df)) { const h = holder; if (h && h.team !== p.team) { p.set('steal', .03); dir2(p.pos, h.pos, tv); p.fx = tv.x; p.fz = tv.z; p.cdS = 1.2; M.later(.11, () => { if (h.has && h.state === 'move' && d2(p.pos, h.pos) < 1.7) stolen(p, h); }); } else p.set('move'); } return; }
   if (p.busy() || p.frozen > 0) return; if (p.fooled > 0 && p.decoy) { go(p, p.decoy.x, p.decoy.z, .6, .4); return; }
   if (p.skT <= 0 && Math.random() < dt * lerp(.5, 2.4, df) && wants(p) && skill(p)) return;
@@ -37,7 +37,7 @@ function chase(p, df) {
 
 function handler(r, a, df, dt) {
   const h = r.foe, D = d2(r.pos, h.pos), dr = Math.hypot(r.pos.x, r.pos.z); if (dr < 10) a.t -= dt;
-  if (!a.plan) { const s = r.sk, w = [['three', s.shot * r.R.a3], ['mid', .5 * r.R.am], ['drive', s.dunk * lerp(1.5, 2.4, df) * r.R.ad]]; let t = Math.random() * w.reduce((q, y) => q + y[1], 0); a.plan = w.find(y => (t -= y[1]) <= 0)?.[0] || 'drive'; const an = rand(-1, 1), R = a.plan === 'three' ? 7.4 : 3.6; a.x = Math.sin(an) * R; a.z = Math.cos(an) * R; a.w = rand(6); a.tm = 0; a.hold = 0; a.pump = Math.random() < df * .5; }
+  if (!a.plan) { const s = r.sk, w = [['three', s.shot * r.R.a3], ['mid', .5 * r.R.am], ['drive', s.dunk * lerp(1.5, 2.7, df) * r.R.ad]]; let t = Math.random() * w.reduce((q, y) => q + y[1], 0); a.plan = w.find(y => (t -= y[1]) <= 0)?.[0] || 'drive'; const an = rand(-1, 1), R = a.plan === 'three' ? 7.4 : 3.6; a.x = Math.sin(an) * R; a.z = Math.cos(an) * R; a.w = rand(6); a.tm = 0; a.hold = 0; a.pump = Math.random() < df * .5; }
   a.tm += dt; a.hold += dt; if (r.zone >= 1 && a.tm > .6 && dr < 10 && r.team === 1) { startUlt(r); return; }
   // passing: under pressure, or somebody is alone closer to the rim
   if (M.size > 1 && a.hold > .7 && Math.random() < dt * (D < 1.6 ? 1.7 : .8) * r.R.ap * (r.exposed > 0 ? .3 : 1)) { let best = null, bs = .9; for (const m of r.mates) { if (m.busy()) continue; const o = nearest(m, r.opps), open = d2(m.pos, o.pos), dm = Math.hypot(m.pos.x, m.pos.z); if (lane(r, m) < .7) continue; const s = open * .5 + clamp((dr - dm) / 6, -1, 1) * .7 + (m.ai.cutting > 0 ? .8 : 0) + rand(0, .5) - (D > 2.2 ? .6 : 0); if (s > bs) { bs = s; best = m; } } if (best) { a.plan = null; pass(r, best); return; } }
@@ -67,11 +67,13 @@ function defend(p, a, df, dt) {
   const dh0 = Math.hypot(h.pos.x, h.pos.z); if (M.size > 1 && m !== h && dh0 < 5 && h.mark && (h.mark.state === 'fall' || d2(h.mark.pos, h.pos) > 1.9 || Math.hypot(h.mark.pos.x, h.mark.pos.z) > dh0 + .4)) { const mine = d2(p.pos, h.pos) / p.R.help; if (!M.teams[p.team].some(q => q !== p && q !== h.mark && q !== M.hero && d2(q.pos, h.pos) / q.R.help < mine)) m = h; }
   if (m !== h) { const b = ball.pos, dm = Math.hypot(m.pos.x, m.pos.z) || 1, sag = clamp(d2(m.pos, b) / 14 * p.R.help, .12, .5), x = lerp(m.pos.x, 0, sag) + (b.x - m.pos.x) * .1, z = lerp(m.pos.z, 0, sag) + (b.z - m.pos.z) * .06; const L = go(p, x, z, lerp(.85, 1, df), .7); p.sprint = L > 2.2 || (p.pos.z > dm + 1 && L > 1.2); return; }
   const l = lerp(4.5, 9, df); a.px = damp(a.px, h.pos.x, l, dt); a.pz = damp(a.pz, h.pos.z, l, dt); if (Math.abs(a.px - h.pos.x) + Math.abs(a.pz - h.pos.z) > 5) { a.px = h.pos.x; a.pz = h.pos.z; }
-  const L0 = d2(p.pos, h.pos) - 1.6, dh = Math.hypot(a.px, a.pz) || 1, gap = Math.max(Math.min(dh * .5, h.state === 'dunk' ? .6 : lerp(1.55, 1.15, df)), dh - 9.4); p.sprint = Math.hypot(p.pos.x, p.pos.z) > dh + .3 || L0 > 2.2; tv.set(a.px - a.px / dh * gap - p.pos.x, 0, a.pz - a.pz / dh * gap - p.pos.z); const L = tv.length(); if (L > .08) { const k = clamp(L * 2.2) / L * lerp(.84, 1, df); p.mx = tv.x * k; p.mz = tv.z * k; }
-  const D = d2(p.pos, h.pos); if (L0 > 1.4 && p.dashN > 0 && Math.random() < dt * df * 1.2) { dash(p); return; }
-  if ((h.state === 'shoot' || h.state === 'dunk') && a.seen !== h.state + M.poss) { a.seen = h.state + M.poss; const q = h.focus > 0 ? 0 : h.state === 'dunk' ? lerp(.4, .95, df) : lerp(.35, .9, df); if (Math.random() < q * p.R.aj && D < 2.7 + p.R.block * .5) a.jump = h.state === 'dunk' ? rand(.28, .46) : rand(.2, lerp(.4, .3, df)); }
+  // a handler who just stands gets pressed wherever he is: the defender walks up, sways in front of him and goes for the ball
+  a.lazy = h.state === 'move' && Math.hypot(h.v.x, h.v.z) < 1.6 ? Math.min(3, (a.lazy || 0) + dt) : Math.max(0, (a.lazy || 0) - dt * 1.5); const press = clamp((a.lazy - lerp(.8, .3, df)) / .7);
+  const L0 = d2(p.pos, h.pos) - 1.6, dh = Math.hypot(a.px, a.pz) || 1, near = Math.min(dh * .5, h.state === 'dunk' ? .6 : lerp(lerp(1.55, 1.15, df), 1.12, press)), gap = lerp(Math.max(near, dh - lerp(9.8, 11, df)), near, press); p.sprint = Math.hypot(p.pos.x, p.pos.z) > dh + .3 || L0 > 2.2; const sw = press * (gap < 3 ? .42 : .8) * Math.sin(M.t * 2.6 + a.w); tv.set(a.px - a.px / dh * gap - a.pz / dh * sw - p.pos.x, 0, a.pz - a.pz / dh * gap + a.px / dh * sw - p.pos.z); const L = tv.length(); if (L > .08) { const k = clamp(L * 2.2) / L * lerp(.84, 1, df); p.mx = tv.x * k; p.mz = tv.z * k; }
+  const D = d2(p.pos, h.pos); if (L0 > 1.4 && p.dashN > 0 && Math.random() < dt * (df * 1.2 + Math.max(0, df - .6) * 5)) { dash(p); return; }
+  if ((h.state === 'shoot' || h.state === 'dunk') && a.seen !== h.state + M.poss) { a.seen = h.state + M.poss; const q = h.focus > 0 ? 0 : h.state === 'dunk' ? lerp(.4, .95, df) : lerp(.35, .9, df); if (Math.random() < q * Math.max(p.R.aj, df - .1) && D < 2.6 + p.R.block * .5 + df * .5) a.jump = h.state === 'dunk' ? rand(.28, .46) : rand(.2, lerp(.4, .3, df)); }
   if (h.state === 'move') a.seen = null; if (a.jump > 0) { a.jump -= dt; if (a.jump <= 0) block(p); }
-  a.steal -= dt; if (h.state === 'move' && a.steal < 0 && !(h.safe > 0) && D < 1.75 && M.live) { a.steal = lerp(rand(2.2, 3.8), rand(.9, 1.8), df) * (M.size > 1 ? 1.3 : 1) / p.R.as; if (h.team === 1) { if (Math.random() < .3) steal(p); return; } p.set('wind', .06); A.sfx('tick', { v: .7 }); p.ch.auraK = .7; tip('dodge', 'Вспышка? Сразу «Рывок» или финт, и он упадёт'); }
+  if (press > 0 !== !!a.prs) { a.prs = press > 0; if (a.prs) a.steal = Math.max(a.steal, lerp(1.7, .5, df)); } a.steal -= dt * (1 + press * df); if (h.state === 'move' && a.steal < 0 && !(h.safe > 0) && D < 1.75 && M.live) { a.steal = Math.max(.6, lerp(rand(2.2, 3.8), rand(.9, 1.8), df)) * (M.size > 1 ? 1.3 : 1) / p.R.as; if (h.team === 1) { if (Math.random() < .3) steal(p); return; } p.set('wind', .06); A.sfx('tick', { v: .7 }); p.ch.auraK = .7; tip('dodge', 'Вспышка? Сразу «Рывок» или финт, и он упадёт'); }
 }
 
 let aim = 0;

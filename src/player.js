@@ -38,7 +38,7 @@ export class Player {
   }
   update(dt, rdt, foe, ball) {
     if (this.frozen > 0) { this.frozen -= dt; if (!this.cine) this.ch.sil(this.frozen > 0 ? .5 : 0, '#93a4c8'); if (!this.cine && this.state !== 'dunk' && this.state !== 'hang') { this.ch.solve(); return; } } // his time stands still
-    const c = this.ch; this.st += dt; this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
+    const c = this.ch; this.st += dt * (this.state === 'fall' ? this.upR || 1 : 1); this.catchT -= dt; this.dashN = Math.min(this.dashM, this.dashN + dt * this.dashR); for (const k of FXT) if (this[k] > 0) this[k] -= dt; this.cdF -= dt; this.cdS -= dt; this.cdJ -= dt; this.lag -= dt; this.exposed -= dt; this.comboT -= dt; this.boost -= dt; this.sep -= dt; if (this.comboT < 0) this.combo = 0;
     let sq = 1; c.ik.L.w = c.ik.R.w = 0;
     if (this.cine) { this.cine.t += dt * this.cine.rate; if (this.cine.clip instanceof Float32Array) buf.set(this.cine.clip); else PO.sample(this.cine.clip, this.cine.t, buf); }
     else {
@@ -70,7 +70,7 @@ export class Player {
       else if (st === 'pass') { this.an.clip(this.pk || 'passChest', this.st, buf); if (this.pk !== 'passNoLook') c.yaw += angDiff(c.yaw, this.pdir) * (1 - Math.exp(-22 * dt)); }
       else if (st === 'pump') { PO.sample(PO.C.shoot, this.st < .26 ? this.st : Math.max(0, .52 - this.st), buf); if (this.st > .5) this.set('move', .1); }
       else if (st === 'dunk') this.dunkPose(dt, toHoop);
-      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.3); c.pitch = -.34 * sw; this.gUp = lifeHang(this, buf, this.st, this.hangD); if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
+      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.3); c.pitch = -.34 * sw; this.gUp = lifeHang(this, buf, this.st, this.hangD); if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('land'); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
       else if (st === 'land') { this.an.clip(this.hard ? 'landHard' : 'landSoft', this.st, buf); c.pitch = 0; if (this.st > (this.hard ? .56 : .28)) { this.hard = false; this.set('move', .2); } }
       else if (st === 'block') { this.an.clip(this.swat ? 'swat' : 'block', this.swat ? this.st - this.swat : this.st, buf); const u = clamp((this.st - .1) / .56); lifeAir(this, buf, u, .8); this.y = 4 * u * (1 - u) * 1.05; }
       else if (st === 'steal') this.an.clip('steal', this.st, buf);

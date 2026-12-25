@@ -15,7 +15,7 @@ def job(n):
         for k, v in S.items():
             mp[k] = []
             for x in v: mp[k].append([round((at - MARK) / SR, 5), round(len(x) / SR, 4)]); g = np.zeros((int(.05 * SR), 2)); parts += [x, g]; at += len(x) + len(g)
-        sz = enc('sfx', np.concatenate(parts), ['-b:a', '128k', '-joint_stereo', '1']); return n, mp, sz
+        sz = enc('sfx', np.concatenate(parts), ['-b:a', '112k', '-joint_stereo', '1']); return n, mp, sz
     import tracks; x = tracks.TR[n](); L = len(x); loop0 = tracks.BEAT if n == 'edit' else 0
     # wrap audio around both loop points so interpolation / codec blocks never see an edge
     pre = np.zeros((LEAD, 2)) + head(); w = int(.06 * SR)

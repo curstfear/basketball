@@ -14,7 +14,7 @@ const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !not.include
 
 // ---------- my career ----------
 export const NAMES = ['Рей', 'Тору', 'Хиро', 'Акира', 'Сора', 'Рио', 'Юто', 'Нао', 'Кен', 'Мей', 'Алекс', 'Макс', 'Дэн', 'Ник', 'Лео', 'Саша', 'Зен', 'Ария', 'Ника', 'Тео'];
-export const LEAGUES = [{ name: 'Двор', diff: .14, boss: 'kai', court: 'kai', prize: 150 }, { name: 'Город', diff: .34, boss: 'ren', court: 'ren', prize: 300 }, { name: 'Страна', diff: .54, boss: 'yuki', court: 'yuki', prize: 500 }, { name: 'Мир', diff: .74, boss: 'kage', court: 'kage', prize: 800 }, { name: 'Легенды', diff: .92, boss: 'ryuga', court: 'ryuga', prize: 1500 }];
+export const LEAGUES = [{ name: 'Двор', diff: .28, boss: 'kai', court: 'kai', prize: 150 }, { name: 'Город', diff: .5, boss: 'ren', court: 'ren', prize: 300 }, { name: 'Страна', diff: .72, boss: 'yuki', court: 'yuki', prize: 500 }, { name: 'Мир', diff: .94, boss: 'kage', court: 'kage', prize: 800 }, { name: 'Легенды', diff: 1.16, boss: 'ryuga', court: 'ryuga', prize: 1500 }];
 const SIZES = [1, 3, 1, 2, 1, 3], PLAY = 6, NEED = 3; // six games, then a semi-final and a final for those with three wins
 export const ATTR = [['shot', 'Бросок'], ['dunk', 'Данк'], ['spd', 'Скорость'], ['def', 'Защита'], ['dash', 'Рывок']], AMAX = 10;
 const aCost = n => 1 + n;
@@ -43,7 +43,7 @@ export const my = {
   deal() { const m = S().my, g = this.game(); if (!m.deal) { m.deal = mix(Object.keys(WEEK).filter(k => g.size > 1 || !WEEK[k].team)).slice(0, 3); m.week = null; prog.commit(); } return m.deal; },
   pickWeek(k) { const m = S().my; if (m.week === k || !m.deal?.includes(k)) return false; m.week = k; prog.commit(); return true; },
   fans(n) { const m = S().my; m.fans += n; let c = 0; while (m.sp < FANS.length && m.fans >= FANS[m.sp]) c += SPONSOR[m.sp++]; if (c) prog.earn(c); return c; },
-  cfg() { const g = this.game(), k = S().my.week; return { size: g.size, me: g.me, opp: g.opp, court: g.court, target: 11, diff: cl(g.diff - (k === 'scout' ? .14 : 0), .05, 1), mode: 'points', ctx: 'my', kits: null, buff: { zone: k === 'rest' ? .5 : 0, lead: k === 'lead' ? 2 : 0, mate: k === 'team' ? 1.4 : 1 } }; },
+  cfg() { const g = this.game(), k = S().my.week; return { size: g.size, me: g.me, opp: g.opp, court: g.court, target: 11, diff: cl(g.diff - (k === 'scout' ? .14 : 0), .05, 1.3), mode: 'points', ctx: 'my', kits: null, buff: { zone: k === 'rest' ? .5 : 0, lead: k === 'lead' ? 2 : 0, mate: k === 'team' ? 1.4 : 1 } }; },
   after(win, score, st, style) {
     const m = S().my, r = this.round(), L = LEAGUES[m.lg], bet = m.week === 'bet', v = (st.pts || 0) + (st.block || 0) * 2 + (st.steal || 0) * 2 + (st.ankle || 0) + (st.pass || 0) + (st.perfect || 0) + (win ? 8 : 0), gi = v >= 32 ? 0 : v >= 24 ? 1 : v >= 16 ? 2 : v >= 9 ? 3 : 4, dp = [5, 4, 3, 2, 1][gi] * (bet ? (win ? 2 : 0) : 1) + (m.week === 'train' ? 2 : 0), fans = Math.round((60 + v * 9 + Math.min(300, style / 8)) * (win ? 1 : .4) * (1 + m.lg * .7)) + (m.week === 'meet' ? 250 : 0); m.dp += dp; if (m.week === 'ad') prog.earn(35); const sp = this.fans(fans), out = { grade: 'SABCD'[gi], lines: [`Оценка ${'SABCD'[gi]}`, `Развитие +${dp}`, `Фанаты +${fans}`], text: '', coins: 0 }; if (m.week === 'ad') out.lines.push('Реклама +35 монет'); if (sp) out.lines.push(`Спонсор +${sp} монет`);
     m.wl.push(win ? 1 : 0); m.deal = m.week = null; const w = m.wl.length;
@@ -59,7 +59,7 @@ export const my = {
 // ---------- my club ----------
 export const CLUBS = ['Комета', 'Титаны', 'Ястребы', 'Буря', 'Север', 'Искра', 'Короли', 'Пантеры', 'Рассвет', 'Молот', 'Космос', 'Фениксы'], CCOL = ['#e3261b', '#1b8dff', '#19a86a', '#7a3fe0', '#f08a00', '#15151c', '#ff5aa8', '#0f8f9a'];
 export const BASE = [{ id: 'gym', name: 'Зал', text: n => `Напарники сильнее на ${n * 8}%` }, { id: 'coach', name: 'Тренер', text: n => `Соперники в лиге слабее на ${n * 4}%` }, { id: 'arena', name: 'Арена', text: n => `+${n * 12} монет за победу клуба` }, { id: 'shop', name: 'Фан-шоп', text: n => `+${n * 3} монеты за любой матч` }];
-export const BCOST = [150, 300, 600, 1100, 2000]; const DDIF = [0, .92, .74, .55, .36, .16], DPRIZE = [0, 500, 330, 220, 150, 100];
+export const BCOST = [150, 300, 600, 1100, 2000]; const DDIF = [0, 1.16, .95, .73, .52, .32], DPRIZE = [0, 500, 330, 220, 150, 100];
 export const contract = id => Math.max(120, Math.round(prog.price(id) * .025) * 10);
 const table = d => mix(TEAMS.map((_, i) => i)).slice(0, 7).map((t, i) => ({ t, p: 0, w: 0, s: .25 + i * .08 })); // s: how strong inside the division
 export const club = {
@@ -75,7 +75,7 @@ export const club = {
   place() { return this.rows().findIndex(r => r.me) + 1; },
   size(d) { const c = S().club, L = [2, 3, 5].filter(n => n <= this.squad().length); c.size = L[(Math.max(0, L.indexOf(c.size)) + d + L.length) % L.length]; prog.commit(); },
   get n() { return Math.min(S().club.size, this.squad().length); },
-  game() { const c = S().club, r = c.tb[c.md], me = this.squad().slice(0, this.n); return { team: TEAMS[r.t], me, opp: foes(me.length, me.length > 4 ? [] : me, r.t + c.year, 6 - c.div), court: COURTS[(r.t + c.div) % 5], diff: cl(DDIF[c.div] + (r.s - .5) * .24 - c.b.coach * .04, .05, 1) }; },
+  game() { const c = S().club, r = c.tb[c.md], me = this.squad().slice(0, this.n); return { team: TEAMS[r.t], me, opp: foes(me.length, me.length > 4 ? [] : me, r.t + c.year, 6 - c.div), court: COURTS[(r.t + c.div) % 5], diff: cl(DDIF[c.div] + (r.s - .5) * .24 - c.b.coach * .04, .05, 1.3) }; },
   cfg() { const g = this.game(); return { size: g.me.length, me: g.me, opp: g.opp, court: g.court, diff: g.diff, target: 11, mode: 'points', ctx: 'club', kits: null, buff: { mate: 1 + S().club.b.gym * .08 } }; },
   after(win) {
     const c = S().club, r = c.tb[c.md], out = { lines: [], text: '', coins: 0 }; if (win) { c.p += 3; c.w++; const a = c.b.arena * 12; if (a) { prog.earn(a); out.lines.push(`Арена +${a} монет`); } } else { r.p += 3; r.w++; }
@@ -93,7 +93,7 @@ export const tower = {
   get run() { return S().tw; }, get best() { return S().twBest || 0; },
   start(hero) { S().tw = { hero: prog.owned(hero) ? hero : prog.hero, fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids).sort((a, b) => Math.max(1, rk(a)) - Math.max(1, rk(b))) }; prog.commit(); },
   boss: f => f % 5 === 0,
-  game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) { const L = ['kage', 'riko', 'ryuga', 'rei', 'zero', 'goro'].filter(x => x !== r.hero); o = L[(f / 5 - 1) % L.length]; } return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 5) % 5], diff: cl(.1 + (f - 1) * .058 + (bs ? .1 : 0), 0, 1), target: bs ? 7 : 5, pay: 6 + f * 2 + (bs ? 25 + f * 2 : 0) }; },
+  game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) { const L = ['kage', 'riko', 'ryuga', 'rei', 'zero', 'goro'].filter(x => x !== r.hero); o = L[(f / 5 - 1) % L.length]; } return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 5) % 5], diff: cl(.24 + (f - 1) * .062 + (bs ? .1 : 0), 0, 1.3), target: bs ? 7 : 5, pay: 6 + f * 2 + (bs ? 25 + f * 2 : 0) }; },
   count(k) { return S().tw.buff.filter(x => x === k).length; },
   take(k) { const r = S().tw; if (!r?.deal?.includes(k)) return false; r.deal = null; if (k === 'life') r.life++; else r.buff.push(k); prog.commit(); return true; },
   cfg() { const r = S().tw, g = this.game(), up = {}; for (const k of ['shot', 'dunk', 'spd', 'def', 'dash']) up[k] = this.count(k) * 2; return { size: 1, me: [r.hero], opp: [g.opp], court: g.court, diff: g.diff, target: g.target, mode: 'points', ctx: 'tower', boss: g.bs, kits: null, buff: { pk: r.buff.filter(x => x.startsWith('p_')), up, lead: this.count('lead'), zone: this.count('zone') * .34 } }; },
