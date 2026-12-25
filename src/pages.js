@@ -5,7 +5,7 @@ import { prog, STATS, STEPS, BALLS, TRAILS, CAREER, nodeById, nodeOpp, starGoals
 import { $, el, I, LS, put, pop, call, colours, accent, onAccent, cl, installHint } from './ui.js';
 
 export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм' };
-const CK = Object.keys(COURTS), DIFF = [['Легко', .28], ['Норма', .55], ['Жёстко', .8], ['Безумие', 1]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { R: 0, S: 1, SS: 2 };
+const CK = Object.keys(COURTS), DIFF = [['Легко', .28], ['Норма', .6], ['Жёстко', .85], ['Безумие', 1]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { R: 0, S: 1, SS: 2 };
 const ids = ROSTER.map(r => r.id), num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const plural = (n, a, b, c) => { const d = n % 10, h = n % 100; return h > 10 && h < 15 ? c : d === 1 ? a : d > 1 && d < 5 ? b : c; };
 const coin = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#0b0709"/><circle cx="12" cy="12" r="8.200" fill="#ffd400"/><path d="M12 6.500 15.200 12 12 17.500 8.800 12z" fill="#0b0709"/></svg>';

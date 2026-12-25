@@ -36,7 +36,7 @@ function chase(p, df) {
 
 function handler(r, a, df, dt) {
   const h = r.foe, D = d2(r.pos, h.pos), dr = Math.hypot(r.pos.x, r.pos.z); if (dr < 10) a.t -= dt;
-  if (!a.plan) { const s = r.sk, w = [['three', s.shot], ['mid', .5], ['drive', s.dunk * 1.5]]; let t = Math.random() * w.reduce((q, y) => q + y[1], 0); a.plan = w.find(y => (t -= y[1]) <= 0)?.[0] || 'drive'; const an = rand(-1, 1), R = a.plan === 'three' ? 7 : 3.6; a.x = Math.sin(an) * R; a.z = Math.cos(an) * R; a.w = rand(6); a.tm = 0; a.hold = 0; a.pump = Math.random() < df * .5; }
+  if (!a.plan) { const s = r.sk, w = [['three', s.shot], ['mid', .5], ['drive', s.dunk * lerp(1.5, 2.4, df)]]; let t = Math.random() * w.reduce((q, y) => q + y[1], 0); a.plan = w.find(y => (t -= y[1]) <= 0)?.[0] || 'drive'; const an = rand(-1, 1), R = a.plan === 'three' ? 7 : 3.6; a.x = Math.sin(an) * R; a.z = Math.cos(an) * R; a.w = rand(6); a.tm = 0; a.hold = 0; a.pump = Math.random() < df * .5; }
   a.tm += dt; a.hold += dt; if (r.zone >= 1 && a.tm > .6 && dr < 10 && r.team === 1) { startUlt(r); return; }
   // passing: under pressure, or somebody is alone closer to the rim
   if (M.size > 1 && a.hold > .7 && Math.random() < dt * (D < 1.6 ? 1.7 : .8) * (r.exposed > 0 ? .3 : 1)) { let best = null, bs = .9; for (const m of r.mates) { if (m.busy()) continue; const o = nearest(m, r.opps), open = d2(m.pos, o.pos), dm = Math.hypot(m.pos.x, m.pos.z); if (lane(r, m) < .7) continue; const s = open * .5 + clamp((dr - dm) / 6, -1, 1) * .7 + (m.ai.cutting > 0 ? .8 : 0) + rand(0, .5) - (D > 2.2 ? .6 : 0); if (s > bs) { bs = s; best = m; } } if (best) { a.plan = null; pass(r, best); return; } }
@@ -46,7 +46,7 @@ function handler(r, a, df, dt) {
   if (h.state === 'steal' && D < 2.4 && r.cdF < 0 && Math.random() < dt * lerp(2, 9, df)) { Math.random() < .4 && r.dashN > 0 ? dash(r) : feint(r); return; }
   if (D < 1.7 && r.cdF < 0 && a.t < 0 && Math.random() < dt * lerp(1.8, 5.2, df) * (.6 + r.sk.spd * .6)) { const s = Math.random() < .5 ? -1 : 1, hx = -r.pos.x / (dr || 1), hz = -r.pos.z / (dr || 1), kd = pick(a.plan === 'drive' ? ['cross', 'behind', 'spin', 'hesi', 'cross'] : ['cross', 'step', 'behind', 'step']); if (kd === 'hesi') feint(r, kd, hx, hz); else if (kd === 'step') feint(r, kd, -hx, -hz); else feint(r, kd, -hz * s + hx * .35, hx * s + hz * .35); r.exposed = .8 - df * .3; r.cdF = lerp(1.1, .6, df); return; }
   const open = D > 1.5 || ['fall', 'steal'].includes(h.state) || (h.state === 'block' && h.st > .55), canD = inDunk(r) && dr < 4.4, crowd = r.opps.filter(o => o.state !== 'fall' && d2(o.pos, r.pos) < 1.5).length;
-  if (a.t < 0 && ((canD && a.plan === 'drive' && crowd < 2) || (L < .9 && (open || a.tm > 2.4)) || M.clock < 1.2 || (h.state === 'fall' && dr < 7))) {
+  if (a.t < 0 && ((canD && a.plan === 'drive' && crowd < (r.foe.airborne() ? 1 : 2)) || (L < .9 && (open || a.tm > 2.4)) || M.clock < 1.2 || (h.state === 'fall' && dr < 7))) {
     if (a.pump && !canD) { a.pump = false; r.set('pump', .06); r.cdF = .6; return; } const x = Math.random(), q = x < (canD ? lerp(.2, .8, df) : lerp(.16, .7, df) * (.6 + r.sk.shot * .5)) ? 2 : x < lerp(.8, .97, df) ? 1 : 0; shoot(r, q); }
 }
 
