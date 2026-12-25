@@ -7,7 +7,7 @@ import { sync as syncMy } from './modes.js';
 import { prog, START, STATS, STEPS, TRAILS, COS, CAREER, nodeById, nodeOpp, starGoals } from './prog.js';
 import { $, el, I, LS, put, pop, call, colours, accent, onAccent, cl, installHint } from './ui.js';
 
-export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм' };
+export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм', sakura: 'Сакура', beach: 'Остров', volcano: 'Вулкан', sky: 'Небеса', moon: 'Луна' };
 const CK = Object.keys(COURTS), DIFF = [['Легко', .42], ['Норма', .9], ['Жёстко', 1.32], ['Безумие', 1.5]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { R: 0, S: 1, SS: 2, SSS: 3 };
 const ids = ROSTER.map(r => r.id);
 export const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');

@@ -22,3 +22,32 @@ Terms, from `READMEFIRST.txt` in that repository: "CMU places no restrictions on
 mocap.cs.cmu.edu: "This data is free for use in research and commercial projects worldwide."
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF
 EIA-0196217.
+
+## Music (`audio/t_*.mp3`)
+By the authors below, from OpenGameArt. Changed for the game by `tools/tunes.py`: cut to a loop, set to one loudness, re-encoded.
+Licences: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ , CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ,
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+
+- No Time, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/huge-loop-box-2-heavy-bass-music-for-action-racing-fighting-rpg-adventure-and-cutscenes
+- What We Do, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/huge-loop-box-2-heavy-bass-music-for-action-racing-fighting-rpg-adventure-and-cutscenes
+- Wraghstep, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/huge-loop-box-2-heavy-bass-music-for-action-racing-fighting-rpg-adventure-and-cutscenes
+- Time Flies, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/huge-loop-box-2-heavy-bass-music-for-action-racing-fighting-rpg-adventure-and-cutscenes
+- Frankenstein, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/huge-loop-box-2-heavy-bass-music-for-action-racing-fighting-rpg-adventure-and-cutscenes
+- Vengeance Electro, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/funky-house-bass-heavy-dnb-orchestral-dreamy-pads-hard-electro-loop-box-4
+- Summer House, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/funky-house-bass-heavy-dnb-orchestral-dreamy-pads-hard-electro-loop-box-4
+- Friendly Trap, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/loop-box-1-beats-for-rpg-platformers-visual-novels-adventure-puzzle-games-simulators-menu
+- Unruly Beat, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/loop-box-1-beats-for-rpg-platformers-visual-novels-adventure-puzzle-games-simulators-menu
+- Ganxta, Of Far Different Nature, CC BY 4.0: https://opengameart.org/content/loop-box-1-beats-for-rpg-platformers-visual-novels-adventure-puzzle-games-simulators-menu
+- Awake!, cynicmusic, CC0: https://opengameart.org/content/awake-megawall-10
+- Hyper Ultra-Racing, cynicmusic, CC0: https://opengameart.org/content/hyper-ultra-racing
+- Black Diamond, Joth, CC0: https://opengameart.org/content/black-diamond
+- Determination, HydroGene, CC0: https://opengameart.org/content/determination-anime-style-music
+- Epic Rock Battle, HydroGene, CC0: https://opengameart.org/content/jrpg-epic-rock-battle-theme-1
+- Achilles, Zane Little Music, CC0: https://opengameart.org/content/achilles
+- Gang$tazz, Alexandr Zhelanov, CC BY 4.0: https://opengameart.org/content/gangtazz
+- Orbital Colossus, Matthew Pablo, CC BY 3.0: https://opengameart.org/content/space-boss-battle-theme
+- Chill Lofi Inspired, omfgdude, CC0: https://opengameart.org/content/chill-lofi-inspired
+- Offline, Cleyton Kauffman, CC0: https://opengameart.org/content/pause-menu-music
+
+`m_drift.mp3`, `m_redzone.mp3`, `match.mp3`, `boss.mp3`, `menu.mp3` and `edit.mp3` are made for this game (`tools/songs.py`, `tools/tracks.py`).
+The skies (`world/sky-*.webp`) are drawn by `tools/skybake.mjs`.

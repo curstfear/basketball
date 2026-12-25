@@ -29,7 +29,7 @@ export const TASKS = [
   // where to play
   T('team', 'team', 2, 'Сыграй 2 командных матча', 45, e => +(e.size > 1)), T('five', 'team', 1, 'Сыграй матч 5х5', 50, e => +(e.size === 5)), T('duo', 'team', 1, 'Победи в матче 2х2', 45, e => +(e.win && e.size === 2)), T('trio', 'team', 2, 'Победи дважды в матчах 3х3', 65, e => +(e.win && e.size === 3)),
   T('rounds', 'mode', 1, 'Выиграй матч по раундам', 50, e => +(e.win && e.cfg.mode === 'time')), T('long', 'mode', 1, 'Выиграй матч до 21 очка', 65, e => +(e.win && e.cfg.target >= 21)),
-  T('m_my', 'mode', 2, 'Сыграй 2 матча в «Моей карьере»', 50, e => +(e.cfg.ctx === 'my')), T('m_club', 'mode', 2, 'Сыграй 2 матча за «Мой клуб»', 50, e => +(e.cfg.ctx === 'club')), T('m_tower', 'mode', 3, 'Победи 3 раза в «Башне»', 60, e => +(e.win && e.cfg.ctx === 'tower')),
+  T('m_my', 'mode', 2, 'Сыграй 2 матча в «Моей карьере»', 50, e => +(e.cfg.ctx === 'my')), T('m_club', 'mode', 2, 'Сыграй 2 матча за «Мой клуб»', 50, e => +(e.cfg.ctx === 'club')), T('m_tower', 'mode', 2, 'Победи 2 раза в «Башне»', 60, e => +(e.win && e.cfg.ctx === 'tower')),
   T('stars', 'mode', 3, 'Собери 3 звезды на «Улицах»', 65, e => e.fresh, 'sum', p => p.allStars() < 72), T('courts', 'mode', 3, 'Сыграй на 3 площадках', 50, e => e.cfg.court, 'set'), T('heroes', 'foe', 2, 'Победи двумя разными бойцами', 60, e => (e.win ? e.hero : null), 'set', p => p.crew > 1),
   // outside of matches
   T('up1', 'up', 1, 'Прокачай бойца один раз', 45, null, 'up', p => p.plays > 3), T('spend', 'money', 300, 'Потрать 300 монет', 45, null, 'spend', p => p.plays > 3),
