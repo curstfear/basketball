@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { gunzipSync } from 'fflate';
 import { scene, V, canvasTex, clamp, lerp, smooth } from './gfx.js';
 import { byId } from './roster.js';
+import { Flow } from './flow.js';
 
 export const HIPS = 0, SPINE = 1, CHEST = 2, HEAD = 3, UAL = 4, FAL = 5, HAL = 6, UAR = 7, FAR = 8, HAR = 9, THL = 10, SHL = 11, FTL = 12, THR = 13, SHR = 14, FTR = 15,
   NECK = 16, CLL = 17, CLR = 18, F1L = 19, F2L = 20, F1R = 21, F2R = 22, TOL = 23, TOR = 24, TWL = 25, TWR = 26, NB = 27;
@@ -200,6 +201,7 @@ export class Char {
     this.mkAura = () => new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 7, stencilZPass: THREE.ReplaceStencilOp, uniforms: uni({ uW: this.uAura, uC: C(s.aura), uD: C(s.auraB) }),
       vertexShader: VS(`float n1=sin(w.y*13.-uTime*17.+w.x*9.)*.5+sin(w.y*29.-uTime*26.+w.z*17.)*.3+.55; w.xyz+=vN*uW*(.04+.06*max(n1,0.)); w.y+=uW*max(vN.y+.35,0.)*(.04+.11*max(n1,0.));`),
       fragmentShader: `${noCut} uniform vec3 uC,uD; uniform float uW,uTime; varying vec3 vN,vW; void main(){ if(gone(floor(vK+.5),vB)) discard; float b=step(.35,fract(vW.y*3.-uTime*2.6+sin(vW.x*8.)*.3)); float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor=vec4(mix(uC,uD,b*.6),min(uW,1.)*.38*(.18+.82*smoothstep(.15,.75,r))); }` });
+    this.flowTo = 0; this.flowN = 1; this.mkFlow = () => new Flow(this, { HIPS, CHEST, HEAD, UAL, FAL, HAL, UAR, FAR, HAR, THL, SHL, FTL, THR, SHR, FTR, time: LIGHT.time });
     const shadow = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: uni({}), vertexShader: VS('float hh=max(w.y,0.); w.xz-=uLightDir.xz/uLightDir.y*hh; w.y=.012;'), fragmentShader: `${noCut} void main(){ if(gone(floor(vK+.5),vB)) discard; gl_FragColor=vec4(.09,.04,.2,.42); }` });
     this.mkGhost = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: uni({ uSway: { value: V() }, uC: C(s.aura), uA: { value: 0 } }), vertexShader: VS(''), fragmentShader: `${noCut} uniform vec3 uC; uniform float uA; varying vec3 vN,vW; void main(){ if(gone(floor(vK+.5),vB)) discard; float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor=vec4(uC*(.7+r*.8),uA*(.35+.65*step(.35,r))); }` });
     this.bs = new THREE.Sphere(V(), 1.7 * s.scale); this.bsS = new THREE.Sphere(V(), 2.6 * s.scale); this.group = new THREE.Group(); this.meshes = {};
@@ -213,8 +215,8 @@ export class Char {
   }
   aura() { return this.meshes.aura || this.add('aura', this.h.geo1, this.mkAura(), 4); }
   newGhost() { const g = mk(this.h.geo1, this.mkGhost(), skel(), 5); g.visible = false; g.life = 0; g.rate = 3; this.ghosts.push(g); scene.add(g); return g; }
-  warm() { this.mat(0); this.mat(1); this.aura().visible = false; if (!this.ghosts.length) this.newGhost(); } // call on one fighter, then renderer.compile(scene, camera): nothing compiles mid-match
-  dispose() { scene.remove(this.group); this.ghosts.forEach(g => { scene.remove(g); g.material.dispose(); g.skeleton.dispose(); }); if (this.tails) { scene.remove(this.tails.mesh); this.tails.mesh.geometry.dispose(); this.tails.mesh.material.dispose(); } Object.values(this.meshes).forEach(m => m.material.dispose()); this.mats.forEach(m => m?.dispose()); this.num.dispose(); this.skel.dispose(); }
+  warm() { this.mat(0); this.mat(1); this.aura().visible = false; (this.flow ||= this.mkFlow()).show(false); if (!this.ghosts.length) this.newGhost(); } // call on one fighter, then renderer.compile(scene, camera): nothing compiles mid-match
+  dispose() { scene.remove(this.group); this.flow?.dispose(); this.ghosts.forEach(g => { scene.remove(g); g.material.dispose(); g.skeleton.dispose(); }); if (this.tails) { scene.remove(this.tails.mesh); this.tails.mesh.geometry.dispose(); this.tails.mesh.material.dispose(); } Object.values(this.meshes).forEach(m => m.material.dispose()); this.mats.forEach(m => m?.dispose()); this.num.dispose(); this.skel.dispose(); }
   face(i) { const t = this.exT; t[0] = i === 1 ? 1 : 0; t[1] = i === 2 ? 1 : 0; t[2] = i === 3 ? 1 : 0; this.glowT = i === 1 ? 1 : 0; if (!this._seen) { this._seen = 1; this.expr(1); } }
   expr(k) { for (let i = 0; i < 4; i++) this.ex[i] += (this.exT[i] - this.ex[i]) * k; this.u.uEx.value.fromArray(this.ex); this.u.uGlow.value += (Math.max(this.glowT, this.eyeK) - this.u.uGlow.value) * k; }
   sil(k, col) { this.u.uSilK.value = k; if (col) this.u.uSil.value.set(col); }
@@ -282,6 +284,7 @@ export class Char {
     this.bound(); this.chestPos(v1); if (dt > 0) { v2.copy(v1).sub(this.last).multiplyScalar(1 / Math.max(dt, .004)); if (!this._l || v2.length() > 30) { v2.set(0, 0, 0); this._l = 1; } this.vel.lerp(v2, 1 - Math.exp(-14 * dt)); this.last.copy(v1);
       v3.copy(this.vel).multiplyScalar(-.06).clampLength(0, .42); this.swv.addScaledVector(v3.sub(this.sway), dt * 200).multiplyScalar(Math.exp(-11 * dt)); this.sway.addScaledVector(this.swv, dt).clampLength(0, .5); }
     this.auraK = lerp(this.auraK, this.auraTo, 1 - Math.exp(-8 * rdt)); this.uAura.value = this.auraK; if (this.auraK > .03 && this.visible) this.aura().visible = true; else if (this.meshes.aura) this.meshes.aura.visible = false;
+    if (this.flowTo > .03 && !this.flow) this.flow = this.mkFlow(); if (this.flow) { this.flow.n = this.flowN; this.flow.update(rdt, this.flowTo); }
     for (const g of this.ghosts) if (g.visible) { g.life -= rdt * g.rate; if (g.life <= 0) g.visible = false; else g.material.uniforms.uA.value = g.life * g.a; }
     this.blinkT -= rdt; const calm = this.exT[0] + this.exT[1] + this.exT[2] === 0; this.exT[3] = calm && this.blinkT < .09 ? 1 : 0; if (this.blinkT < 0) this.blinkT = 1.2 + Math.random() * 3.5; this.expr(1 - Math.exp(-26 * rdt));
     this.group.visible = this.visible; this.tails?.update(dt); this.u.uHit.value *= Math.exp(-14 * rdt);

@@ -48,7 +48,7 @@ function handler(r, a, df, dt) {
   if (D < 1.7 && r.cdF < 0 && a.t < 0 && Math.random() < dt * lerp(1.8, 5.2, df) * (.6 + r.sk.spd * .6) * r.R.af) { const s = Math.random() < .5 ? -1 : 1, hx = -r.pos.x / (dr || 1), hz = -r.pos.z / (dr || 1), kd = r.R.moves ? pick(r.R.moves) : pick(a.plan === 'drive' ? ['cross', 'behind', 'spin', 'hesi', 'cross'] : ['cross', 'step', 'behind', 'step']); if (kd === 'hesi') feint(r, kd, hx, hz); else if (kd === 'step') feint(r, kd, -hx, -hz); else feint(r, kd, -hz * s + hx * .35, hx * s + hz * .35); r.exposed = .8 - df * .3; r.cdF = lerp(1.1, .6, df); return; }
   const open = D > 1.5 || ['fall', 'steal'].includes(h.state) || (h.state === 'block' && h.st > .55), canD = inDunk(r) && dr < 4.4 + r.R.take * .8, crowd = r.opps.filter(o => o.state !== 'fall' && d2(o.pos, r.pos) < 1.5).length;
   if (a.t < 0 && ((canD && a.plan === 'drive' && crowd < (r.foe.airborne() ? 1 : 2) + (r.R.thru > .3 ? 1 : 0)) || (L < .9 && (open || a.tm > 2.4)) || M.clock < 1.2 || (h.state === 'fall' && dr < 7))) {
-    if (a.pump && !canD) { a.pump = false; r.set('pump', .06); r.cdF = .6; return; } const x = Math.random(), q = x < (canD ? lerp(.2, .8, df) : lerp(.16, .7, df) * (.6 + r.sk.shot * .5) * clamp(winK(r, dr > COURT.arc), .5, 1.35)) ? 2 : x < lerp(.8, .97, df) ? 1 : 0; shoot(r, q); }
+    if (a.pump && !canD) { a.pump = false; r.set('pump', .06); r.cdF = .6; return; } const x = Math.random(), q = x < (canD ? lerp(.2, .8, df) : lerp(.16, .7, df) * (.6 + r.sk.shot * .5) * clamp(winK(r, dr > COURT.arc), .5, 1.35)) ? 2 : x < lerp(.8, .97, df) ? 1 : 0; shoot(r, q === 1 && r.flowT > 0 && Math.random() < .2 ? 2 : q); }
 }
 
 function offBall(p, a, df, dt) {

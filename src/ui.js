@@ -184,6 +184,7 @@ const hud = {
   size(n) { size = n; D.match.dataset.size = n; }, target: setTarget, dash: setDash, style: setStyle, marks: setMarks,
   score(a, b, who) { put(D.sa, '' + a); put(D.sb, '' + b); const w = who === 'hero' || who === 0 || who === 'a' ? D.me : who === 'rival' || who === 1 || who === 'b' ? D.op : null; if (w) pop(w); },
   skill: setSkill,
+  flow(mask) { [D.me, D.op].forEach((n, t) => { n.classList.toggle('flw', size === 1 && !!(mask >> t * 5 & 1)); [...$('.tm', n).children].forEach((q, i) => q.classList.toggle('flw', !!(mask >> i + t * 5 & 1))); }); },
   round(r) { D.me.dataset.w = r ? '●'.repeat(r.wins[0]) : ''; D.op.dataset.w = r ? '●'.repeat(r.wins[1]) : ''; if (r) put(D.goal, r.gold ? 'Золотой' : 'Раунд ' + r.n); },
   clock(s) { const n = Math.max(0, Math.ceil(s)); if (n === D.ckn) return; D.ckn = n; put(D.ckb, '' + n); D.ck.classList.toggle('low', n <= 5); },
   zone(a, b) { D.za.style.transform = `scaleX(${cl(a, 0, 1)})`; D.zb.style.transform = `scaleX(${cl(b, 0, 1)})`; D.me.classList.toggle('full', a >= 1); D.op.classList.toggle('full', b >= 1); const r = a >= 1; if (r !== ultReady) { ultReady = r; D.b.ult.classList.toggle('rdy', r); } },
