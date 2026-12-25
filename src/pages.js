@@ -4,7 +4,7 @@ import { ROLES, UP } from './roles.js';
 import { PERKS, SLOT2, dress } from './looks.js';
 import { ROSTER, byId } from './roster.js';
 import { sync as syncMy } from './modes.js';
-import { prog, STATS, STEPS, TRAILS, COS, CAREER, nodeById, nodeOpp, starGoals } from './prog.js';
+import { prog, START, STATS, STEPS, TRAILS, COS, CAREER, nodeById, nodeOpp, starGoals } from './prog.js';
 import { $, el, I, LS, put, pop, call, colours, accent, onAccent, cl, installHint } from './ui.js';
 
 export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм' };
@@ -41,7 +41,14 @@ const purse = () => `<button class="purse" data-do="go:shop" aria-label="Мон�
 export const step = (k, label, v) => `<div class="stp"><span>${label}</span><div><button data-do="${k}:-1" aria-label="${label}: назад">${I.prev}</button><b>${v}</b><button data-do="${k}:1" aria-label="${label}: вперёд">${I.next}</button></div></div>`;
 export const bar = (k, c = '') => `<span class="br ${c}"><i style="transform:scaleX(${cl(k, 0, 1).toFixed(3)})"></i></span>`;
 
+let pk = 'ren';
 export const PAGES = {
+  pick() { // the very first screen: one free fighter out of three
+    const s = byId(pk), b = prog.base(pk);
+    return `<header class="tb"><div class="bk"><b>Выбери бойца</b></div></header><div class="swipe low"></div><div class="fl st3" role="radiogroup" aria-label="Боец">${START.map(id => { const r = byId(id); return `<button role="radio" aria-checked="${id === pk}" class="fc" style="${col(r)}" data-do="pk:${id}" aria-label="${r.name}"><i>${r.kanji}</i><small>${r.name}</small></button>`; }).join('')}</div>
+    <div class="fp"><div class="fp-h"><h2>${s.name}</h2></div><p class="ro"><b>${ROLES[pk].name}</b> ${ROLES[pk].plus}. <i>Минус: ${ROLES[pk].minus}.</i></p><div class="sts">${STATS.filter(q => q.id !== 'dash').map(q => `<div class="st"><span>${q.name}</span><span class="br"><i style="transform:scaleX(${((b[q.id] || 0) / 1.3).toFixed(3)})"></i></span></div>`).join('')}</div><p class="ul sk1"><span>${SKILLS[pk].name}</span><b>${SKILLS[pk].text}</b></p><p class="ul"><span>Ульта</span><b>${s.ult}</b></p><p class="pk-n">Играть будешь только этим бойцом. Остальных откроешь за монеты.</p>
+    <button class="go2" data-do="choose">${pk === 'yuki' ? 'Играть за неё' : 'Играть за него'}</button></div>`;
+  },
   play() {
     const { n, me, opp } = squad(), sl = (id, i, side) => { const s = byId(id), k = side + i, lock = !side && !prog.owned(id), ed = !node || !side; return `<button class="sl${slot === k ? ' sel' : ''}" style="${col(s)}" ${ed ? `data-do="slot:${k}"` : 'disabled'} aria-label="${side ? 'Соперник' : i ? 'Напарник' : 'Ты'}: ${s.name}"><i>${s.kanji}</i><b>${s.name}</b>${n < 3 ? `<small>${ROLES[id].name}</small>` : ''}${!side && !i ? '<u>Ты</u>' : lock ? `<u class="lk">${I.lock}</u>` : ''}</button>`; };
     const tabs = node ? `<b class="nd-t">${node.district.name}, ${n}х${n}</b>` : `<div class="tabs" role="tablist">${SIZES.map(q => `<button role="tab" aria-selected="${q === n}" data-do="size:${q}">${q}х${q}</button>`).join('')}</div>`;
@@ -91,18 +98,19 @@ async function offline() { // how much of the game already lives on the phone
   let t = 'Нужен сайт'; try { const ks = await caches.keys(), n = async q => { const k = ks.filter(x => x.startsWith(q)); return k.length ? (await (await caches.open(k[k.length - 1])).keys()).length : 0; }, a = await n('dunk-'), m = await n('dunkm-'), T = tracks.length || 1; t = !a ? 'Ещё не скачано' : m >= T ? 'Всё скачано' : a > 30 ? `Работает, музыка ${m} из ${T}` : 'Качается'; } catch { /* no caches */ } const q = $('.offl', P); if (q) { put(q, t); if (t !== 'Всё скачано') setTimeout(() => page === 'settings' && offline(), 2000); }
 }
 export const PARENT = { play: () => (node ? 'career' : 'home'), help: () => 'settings', about: () => 'settings' };
-export const STAGE = { home: 'menu', fighters: 'fighter', shop: 'fighter', reveal: 'reveal' };
+export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'fighter', shop: 'fighter', reveal: 'reveal' };
 
-const who = () => (page === 'fighters' || page === 'reveal' ? view : page === 'my' ? 'my' : prog.hero);
+const who = () => (page === 'fighters' || page === 'reveal' ? view : page === 'my' ? 'my' : page === 'pick' ? pk : prog.hero);
 export function draw(anim) {
   const s = byId(who()) || byId(prog.hero), top0 = $('.scroll', P)?.scrollTop || 0; colours(P, page === 'career' && node?.boss ? byId(node.district.boss) : s); P.dataset.p = page; P.innerHTML = `<div class="pg pg-${page}${STAGE[page] ? '' : ' full'}">${PAGES[page]()}</div>`; if (anim) pop(P.firstChild, 'in'); else if ($('.scroll', P)) $('.scroll', P).scrollTop = top0;
   cancelAnimationFrame(raf); if (page === 'shop') shopLoop(); if (page === 'settings') offline(); bindSwipe(); installHint(page === 'home');
 }
-export function show(dir = 0, force) { const id = who(), k = id + prog.owned(id); if (!STAGE[page] || (k === shown && !force)) return; shown = k; call('show', id, { locked: !prog.owned(id), dir }); }
-export function go(p, dir = 0) { if (p !== 'settings') wipe = 0; if (p !== 'play') slot = null; if (p === 'home') node = null; if (page === 'shop' && p !== 'shop') call('wear', null); if (p === 'shop') shopSel = prog.cos()[shopTab].id; page = p; draw(true); call('stage', STAGE[p] || 'none'); show(dir); }
+export function show(dir = 0, force) { const id = who(), k = id + prog.owned(id); if (!STAGE[page] || (k === shown && !force)) return; shown = k; call('show', id, { locked: page !== 'pick' && !prog.owned(id), dir }); }
+export function go(p, dir = 0) { if (prog.first) p = 'pick'; if (p !== 'settings') wipe = 0; if (p !== 'play') slot = null; if (p === 'home') node = null; if (page === 'shop' && p !== 'shop') call('wear', null); if (p === 'shop') shopSel = prog.cos()[shopTab].id; page = p; draw(true); call('stage', STAGE[p] || 'none'); show(dir); }
 
 export const ACT = {
   go(p) { sfx('click'); if (p === 'shop' && page === 'shop') return; go(p); }, back() { sfx('back'); if (slot !== null) { slot = null; return draw(); } go(PARENT[page]?.() || 'home'); },
+  pk(id) { const d = Math.sign(START.indexOf(id) - START.indexOf(pk)); if (!d) return; pk = id; sfx('swap'); draw(); show(d); }, choose() { if (!prog.choose(pk)) return; leader(pk); view = pk; sfx('reveal'); go('home'); },
   quick() { sfx('click'); node = null; go('play'); },
   career() { sfx('click'); const n = prog.next() || nodeById('temple-5'); node = n; dist = CAREER.indexOf(n.district); go('career'); },
   dist(i) { sfx('click'); dist = +i; const d = CAREER[dist]; node = d.nodes.filter(n => prog.open(n.id)).find(n => !prog.stars(n.id)) || (prog.open(d.nodes[0].id) ? d.nodes[4] : null); if (node) node = nodeById(node.id); draw(); }, node(id) { sfx('click'); node = nodeById(id); draw(); },
@@ -126,7 +134,7 @@ export const ui_toast = t => call('_toast', t);
 function loadPick() { pick = { size: 1, me: {}, opp: {}, court: 'kai', diff: 0, target: 11, pin: false, ...LS.get('pick', {}) }; if (!SIZES.includes(pick.size)) pick.size = 1; if (!COURTS[pick.court]) pick.court = 'kai'; if (!DIFF[pick.diff]) pick.diff = 0; if (!TARGETS.includes(pick.target)) pick.target = 11; }
 
 function bindSwipe() { const z = $('.swipe', P); if (!z) return; let x0 = null; z.addEventListener('pointerdown', e => { x0 = e.clientX; try { z.setPointerCapture(e.pointerId); } catch { /* gone */ } }); z.addEventListener('pointermove', e => { if (x0 === null) return; const d = e.clientX - x0; call('drag', d); if (Math.abs(d) > 56) { x0 = null; call('drag', 0); turn(d < 0 ? 1 : -1); } }); for (const t of ['pointerup', 'pointercancel']) z.addEventListener(t, () => { x0 = null; call('drag', 0); }); }
-export function turn(d) { if (page === 'home') { const L = ids.filter(i => prog.owned(i)); view = L[(L.indexOf(prog.hero) + d + L.length) % L.length]; sfx('swap'); ACT.use(); show(d); } else if (page === 'fighters') { view = ids[(ids.indexOf(view) + d + ids.length) % ids.length]; sfx('swap'); draw(); show(d); } }
+export function turn(d) { if (page === 'pick') return ACT.pk(START[(START.indexOf(pk) + d + 3) % 3]); if (page === 'home') { const L = ids.filter(i => prog.owned(i)); view = L[(L.indexOf(prog.hero) + d + L.length) % L.length]; sfx('swap'); ACT.use(); show(d); } else if (page === 'fighters') { view = ids[(ids.indexOf(view) + d + ids.length) % ids.length]; sfx('swap'); draw(); show(d); } }
 
 // ---------- shop preview ----------
 function drawBall(g, x, y, r, b, a = 0) {

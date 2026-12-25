@@ -63,11 +63,11 @@ export const contract = id => Math.max(120, Math.round(prog.price(id) * .025) * 
 const table = d => mix(TEAMS.map((_, i) => i)).slice(0, 7).map((t, i) => ({ t, p: 0, w: 0, s: .25 + i * .08 })); // s: how strong inside the division
 export const club = {
   get on() { return S().club; },
-  create(name, col) { S().club = { name, col, div: 5, year: 1, md: 0, w: 0, p: 0, tb: table(5), sq: ['ren', 'yuki', 'kai'], sign: [], b: { gym: 0, coach: 0, arena: 0, shop: 0 }, cups: 0, size: 3 }; const c = S().club; if (S().my) c.sq = ['my', 'ren', 'yuki', 'kai']; prog.commit(); },
+  create(name, col) { S().club = { name, col, div: 5, year: 1, md: 0, w: 0, p: 0, tb: table(5), sq: [prog.hero, 'ren', 'yuki', 'kai'], sign: ['ren', 'yuki', 'kai'].filter(x => !prog.owned(x)), b: { gym: 0, coach: 0, arena: 0, shop: 0 }, cups: 0, size: 3 }; const c = S().club; if (S().my) c.sq = ['my', ...c.sq]; prog.commit(); },
   has(id) { return id === 'my' ? !!S().my : prog.owned(id) || S().club.sign.includes(id); },
   pool() { return (S().my ? ['my'] : []).concat(ids); },
-  squad() { const c = S().club, L = c.sq.filter((x, i, a) => this.has(x) && a.indexOf(x) === i); if (!prog.owned(L[0])) { const i = L.findIndex(x => prog.owned(x)); if (i > 0) L.unshift(L.splice(i, 1)[0]); } for (const x of this.pool()) if (L.length < 5 && this.has(x) && !L.includes(x)) L.push(x); return L.slice(0, 5); },
-  put(i, id) { const c = S().club, L = this.squad(), j = L.indexOf(id); if (!this.has(id) || i === 0 && !prog.owned(id)) return false; if (j >= 0) { if (j === 0 && !prog.owned(L[i])) return false; L[j] = L[i]; } L[i] = id; c.sq = L.filter(Boolean); prog.commit(); return true; },
+  squad() { const c = S().club, L = c.sq.filter((x, i, a) => this.has(x) && a.indexOf(x) === i); if (L[0] !== 'my' && !prog.owned(L[0])) { const i = L.findIndex(x => x === 'my' || prog.owned(x)); if (i > 0) L.unshift(L.splice(i, 1)[0]); } for (const x of this.pool()) if (L.length < 5 && this.has(x) && !L.includes(x)) L.push(x); return L.slice(0, 5); },
+  put(i, id) { const c = S().club, L = this.squad(), j = L.indexOf(id); if (!this.has(id) || i === 0 && id !== 'my' && !prog.owned(id)) return false; if (j >= 0) { if (j === 0 && L[i] !== 'my' && !prog.owned(L[i])) return false; L[j] = L[i]; } L[i] = id; c.sq = L.filter(Boolean); prog.commit(); return true; },
   signUp(id) { const p = contract(id); if (this.has(id) || !prog.pay(p)) return false; S().club.sign.push(id); prog.commit(); return true; },
   build(k) { const b = S().club.b, n = b[k]; if (n >= 5 || !prog.pay(BCOST[n])) return false; b[k]++; prog.commit(); return true; },
   rows() { const c = S().club; return [{ me: true, name: c.name, col: c.col, p: c.p, w: c.w }, ...c.tb.map(t => ({ name: TEAMS[t.t][0], col: TEAMS[t.t][1], p: t.p, w: t.w }))].sort((a, b) => b.p - a.p || (b.me ? 1 : 0) - (a.me ? 1 : 0)); },
@@ -90,7 +90,7 @@ export const BUFFS = { ...Object.fromEntries(PK.map(p => [p.id, { name: p.name, 
 const TROOM = ['kai', 'ren', 'yuki', 'kage', 'ryuga'];
 export const tower = {
   get run() { return S().tw; }, get best() { return S().twBest || 0; },
-  start(hero) { S().tw = { hero: prog.owned(hero) ? hero : 'ren', fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids) }; prog.commit(); },
+  start(hero) { S().tw = { hero: prog.owned(hero) ? hero : prog.hero, fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids) }; prog.commit(); },
   boss: f => f % 5 === 0,
   game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) o = [...new Set(['kage', 'ryuga', 'goro', 'amara'])].filter(x => x !== r.hero)[(f / 5 - 1) % 3]; return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 5) % 5], diff: cl(.1 + (f - 1) * .058 + (bs ? .1 : 0), 0, 1), target: bs ? 7 : 5, pay: 6 + f * 2 + (bs ? 25 + f * 2 : 0) }; },
   count(k) { return S().tw.buff.filter(x => x === k).length; },

@@ -7,6 +7,7 @@ import { COURT, BALL_R } from './const.js';
 import { A } from './audio.js';
 import { burst } from './fx.js';
 import { NONE, UP, roleOf } from './roles.js';
+import { lifeMove, lifeAir, lifeHang } from './life.js';
 import { Anim, KEY, AIR, dribBall } from './anim.js';
 
 // d: seconds, v: dash speed, b: seconds of speed boost afterwards
@@ -58,7 +59,7 @@ export class Player {
       if (st === 'move') { let want; if (this.has) { want = toHoop; if (sp > 1.2 && (this.run || Math.hypot(this.pos.x, this.pos.z) > 9.5)) want = Math.atan2(this.v.x, this.v.z); else if (sp > 1.2) { const mv = Math.atan2(this.v.x, this.v.z); want = toHoop + clamp(angDiff(toHoop, mv), -1.9, 1.9) * .8; } } else want = foe ? (foe.has || S.loose !== true ? Math.atan2(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) : Math.atan2(ball.pos.x - this.pos.x, ball.pos.z - this.pos.z)) : toHoop; c.yaw += angDiff(c.yaw, want) * (1 - Math.exp(-11 * dt)); }
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), mz = sp > .1 ? (this.v.x * fx + this.v.z * fz) / sp : 0, mx = sp > .1 ? (this.v.x * fz - this.v.z * fx) / sp : 0;
       if (st === 'move' || st === 'feint' || st === 'dash') {
-        const def = !this.has && foe && (foe.has || foe.state === 'shoot') && Math.hypot(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) < 5; this.an.move(buf, dt, { mx, mz, sp, run: this.runK, has: this.has, hand: this.hand, def });
+        const def = !this.has && foe && (foe.has || foe.state === 'shoot') && Math.hypot(foe.pos.x - this.pos.x, foe.pos.z - this.pos.z) < 5; this.an.move(buf, dt, { mx, mz, sp, run: this.runK, has: this.has, hand: this.hand, def }); lifeMove(this, buf, dt, { mx, mz, sp, def, foe, ball });
         if (st === 'dash') { this.an.clip(this.has ? 'dashOff' : 'dashDef', this.st, mvb); if (this.has && this.hand > 0) mvb.set(PO.mirror(mvb)); PO.mixPose(buf, buf, mvb, Math.min(1, Math.sin(clamp(this.st / .28) * Math.PI) * 1.5)); }
         if (this.has) { this.dph += dt * (st === 'feint' ? 1 / MOVES[this.kind].d : this.an.rate || 1.9 + sp * .1); if (this.dph >= 1) this.dph -= 1; const was = this._b; this._b = this.dph > .5; if (this._b && !was) { A.sfx('bounce', { v: .55, rate: rand(.95, 1.06) }); if (sp > 3) burst('dust', tv.set(ball.pos.x, .03, ball.pos.z), { n: 2, spd: .8, size: .16, life: .3 }); } this.dribPos(tv); const H = this.hand < 0 ? c.ik.R : c.ik.L, s = c.scale; tv2.copy(tv); tv2.y = Math.max(tv.y + .15 * s, .8 * s); c.toBody(tv2, H.p); H.w = st === 'feint' ? .5 : .95; }
         if (st === 'feint') { const m = MOVES[this.kind], u = clamp(this.st / m.d), cl = PO.DR[this.kind]; if (cl) { PO.sample(cl, u * DRD[this.kind], mvb); if (this.from0 > 0) mvb.set(PO.mirror(mvb)); PO.mixPose(buf, buf, mvb, Math.min(1, Math.sin(u * Math.PI) * 1.6)); } else buf[0] -= Math.sin(u * Math.PI) * .16; buf[8] -= mx * .4 * Math.sin(u * Math.PI); if (this.kind === 'spin') c.yaw = this.y0 + PO.E.io(u) * Math.PI * 2 * this.fs; }
@@ -66,20 +67,20 @@ export class Player {
       else if (st === 'pass') { this.an.clip(this.pk || 'passChest', this.st, buf); if (this.pk !== 'passNoLook') c.yaw += angDiff(c.yaw, this.pdir) * (1 - Math.exp(-22 * dt)); }
       else if (st === 'pump') { PO.sample(PO.C.shoot, this.st < .26 ? this.st : Math.max(0, .52 - this.st), buf); if (this.st > .5) this.set('move', .1); }
       else if (st === 'dunk') this.dunkPose(dt, toHoop);
-      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.6); c.pitch = -.28 * sw; if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
-      else if (st === 'land') { buf.set(PO.land); c.pitch = 0; if (this.st > .28) this.set('move', .2); }
-      else if (st === 'block') { PO.sample(this.swat ? PO.C.swat : PO.C.block, this.swat ? this.st - this.swat : this.st, buf); const u = clamp((this.st - .1) / .56); this.y = 4 * u * (1 - u) * 1.05; }
-      else if (st === 'steal') PO.sample(PO.C.steal, this.st, buf);
+      else if (st === 'hang') { buf.set(this.hangP || PO.hang); const sw = Math.sin(this.st * 7) * Math.exp(-this.st * 1.3); c.pitch = -.34 * sw; if (this.st - dt <= 0) this.hy0 = this.y; const up = lifeHang(this, buf, this.st, this.hangD); if (this.st <= this.hangD) this.y = this.hy0 + up; if (this.st > this.hangD) { this.y = Math.max(0, this.y - (this.st - this.hangD) * 9 * dt * 3); c.pitch = damp(c.pitch, 0, 10, dt); if (this.y <= 0) { this.set('land', .06); A.sfx('bounce', { v: .5, rate: .6 }); burst('dust', this.pos, { n: 8, spd: 2, size: .35 }); } } }
+      else if (st === 'land') { this.an.clip(this.hard ? 'landHard' : 'landSoft', this.st, buf); c.pitch = 0; if (this.st > (this.hard ? .56 : .28)) { this.hard = false; this.set('move', .2); } }
+      else if (st === 'block') { this.an.clip(this.swat ? 'swat' : 'block', this.swat ? this.st - this.swat : this.st, buf); const u = clamp((this.st - .1) / .56); lifeAir(this, buf, u, .8); this.y = 4 * u * (1 - u) * 1.05; }
+      else if (st === 'steal') this.an.clip('steal', this.st, buf);
       else if (st === 'wind') { PO.sample(PO.C.wind, this.st, buf); }
-      else if (st === 'fall') { PO.sample(PO.C.fall, this.st, buf); if (this.st > 1.72) this.set('move', .15); }
-      else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; PO.sample(PO.C[n], this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
+      else if (st === 'fall') { this.an.fall(this.fallK || 0, this.st, buf); if (this.st > 1.72) this.set('move', .15); }
+      else if (st === 'skill' || st === 'grab') { const n = st === 'grab' ? 'skillGrab' : this.skClip; if (this.st - dt <= 0) this.y0 = c.yaw; this.an.clip(n, this.st, buf); c.yaw = this.y0 + this.an.turn(n, this.st); if (this.st > (st === 'grab' ? .42 : this.skD)) this.set('move', .14); }
       else if (st === 'emote') { if (this.emote instanceof Float32Array) buf.set(this.emote); else PO.sample(this.emote, this.st, buf); if (this.st > this.emD) this.set('move', .2); }
       this.pos.y = this.y; if (st === 'move' || st === 'fall' || st === 'feint' || st === 'steal') { this.y = Math.max(0, this.y - 6 * dt); }
     }
     this.an.plant = !this.cine; this.an.blend(c.pose, buf, dt); this.an.post(c.pose, dt, this.cine ? null : this.has ? (foe && this.state === 'move' && this.runK < .4 ? foe.ch.headPos(look) : null) : this.state === 'fall' ? null : ball.pos); c.solve();
   }
   dunkPose(dt, toHoop) {
-    const c = this.ch, d = this.dk; d.u += dt / d.dur; const u = d.u; PO.sample(d.clip, Math.min(u, .999), buf);
+    const c = this.ch, d = this.dk; d.u += dt / d.dur; const u = d.u; this.an.clip(d.name || 'tomahawk', Math.min(u, .999), buf); if (!d.df.flip) lifeAir(this, buf, clamp((u - .12) / .52), d.name === 'jumpman' ? .35 : 1);
     const k = smooth(.08, PO.SLAM - .03, u), s = c.scale, slamY = 3.2 - 2.18 * s + (d.df.lift || 0); this.pos.x = lerp(d.x0, d.x1, k); this.pos.z = lerp(d.z0, d.z1, k);
     const a = clamp((u - .1) / (.5 - .1)); this.y = u < .5 ? (d.peak) * (1 - (1 - a) ** 2) : lerp(d.peak, slamY, smooth(.5, PO.SLAM, u)); if (u < .1) this.y = 0;
     let yw = Math.atan2(d.x1 - d.x0, d.z1 - d.z0); if (d.d < .5) yw = toHoop; c.yaw += angDiff(c.yaw, yw) * .3; c.spin = 0; c.pitch = 0;

@@ -54,6 +54,11 @@ unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 def sm(a, b, x): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
 def yawq(y): return R.from_euler('Y', np.atleast_1d(y)[:, None])
 def euler(q): e = q.as_euler('YXZ'); return np.stack([e[:, 1], e[:, 0], e[:, 2]], 1)   # x, y, z of a three.js 'YXZ' euler
+def smooth_euler(e): # past 90 degrees of pitch (falls) keep turning instead of flipping to the other solution
+    e = e.copy(); tw = lambda x, r: r + (x - r + np.pi) % (2 * np.pi) - np.pi
+    for i in range(1, len(e)):
+        r = e[i - 1]; a = tw(e[i], r); b = tw(np.array([np.pi - e[i, 0], e[i, 1] + np.pi, e[i, 2] + np.pi]), r); e[i] = a if np.abs(a - r).sum() <= np.abs(b - r).sum() else b
+    return e
 cache = {}
 def get(d, name):
     if name not in cache:
@@ -71,7 +76,7 @@ def pose(m, idx, root, head, lift=None):
     def pt(a): p = gf(m['P'][a], sig, axis=0); q = np.stack([np.interp(idx, i0, p[:, c]) for c in range(3)], 1); q[:, 0] -= root[:, 0]; q[:, 2] -= root[:, 1]; q[:, 1] -= lift; return H.apply(q)
     def rot(a): lo = np.clip(np.floor(idx).astype(int), 0, n0 - 1); return H * m['Q'][a][lo]
     qh, qc, qd = rot('Hips'), rot('Spine1'), rot('Head'); mid = (pt('LeftUpLeg') + pt('RightUpLeg')) / 2; fl = (m['flat']['Left'][0] + m['flat']['Right'][0]) / 2
-    o[:, 0] = (mid[:, 1] - fl) * k + ANK - HIPJ; o[:, 1] = mid[:, 0] * k; o[:, 2] = mid[:, 2] * k; o[:, 3:6] = euler(qh)
+    o[:, 0] = (mid[:, 1] - fl) * k + ANK - HIPJ; o[:, 1] = mid[:, 0] * k; o[:, 2] = mid[:, 2] * k; o[:, 3:6] = smooth_euler(euler(qh))
     half = R.from_rotvec((qh.inv() * qc).as_rotvec() / 2); o[:, 6:9] = o[:, 9:12] = euler(half); o[:, 12:15] = euler(qc.inv() * qd)
     ci, yi = qc.inv(), yawq(-o[:, 4])
     for sd, i, sg in (('Left', 15, 1), ('Right', 23, -1)):
@@ -165,6 +170,10 @@ def clips(d):
         clip(d, 'spin', '102_11', [[0, 28], [.46, 126]]),
         clip(d, 'dashOff', '102_30', [[0, 42], [.38, 106]], gaze=.05),
         clip(d, 'getup', '140_08', [[0, 430], [.5, 545], [1, 625], [1.2, 655]], still=True, face=80),
+        clip(d, 'fallRug', '90_18', [[0, 64], [.14, 82], [.42, 126], [.5, 138]], face=2, gaze=None),
+        clip(d, 'fallSlip', '90_17', [[0, 330], [.12, 350], [.5, 432], [.62, 462]], face=-8, gaze=None),
+        clip(d, 'getup2', '140_03', [[0, 400], [.35, 540], [.7, 660], [1.1, 740]], still=True, face=78),
+        still(d, 'idleS', '102_24', 210, 326, minlen=.8, fps=30),
         still(d, 'idleF', '140_06', 200, 1500, minlen=3)]
 
 if __name__ == '__main__':

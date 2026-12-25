@@ -54,7 +54,9 @@ export class Anim {
   get KEY() { return KEY; } get AIR() { return AIR; }
   dur(name) { const c = M[name]; return c ? (c.n - (c.loop ? 0 : 1)) / c.fps : len(name); }
   clip(name, t, buf) { if (name === 'layupL' && M.layupR) { this.clip('layupR', t, buf); buf.set(PO.mirror(buf)); return buf; } const c = M[name]; if (!this.mvd) this.moving = false; if (c) return samp(c, t * c.fps, buf); const h = hand(name); if (h) { // hips and legs lead, the torso follows, hands arrive on time: no pose-to-pose stops
-      PO.sample(h, t, buf); PO.sample(h, t + .035, T3); PO.sample(h, t + .018, T4); buf.set(T3.subarray(0, 6), 0); buf.set(T3.subarray(31, 45), 31); buf.set(T4.subarray(6, 12), 6); return buf; } buf.set(PO.idle); return buf; }
+      PO.sample(h, t, buf); if (h.m) return buf; PO.sample(h, t + .035, T3); PO.sample(h, t + .018, T4); buf.set(T3.subarray(0, 6), 0); buf.set(T3.subarray(31, 45), 31); buf.set(T4.subarray(6, 12), 6); return buf; } buf.set(PO.idle); return buf; }
+  // a real fall and a real way up. k: 0 the feet are pulled away, 1 slips and flies up, 2 the short one by hand
+  fall(k, t, buf) { const f = ['fallRug', 'fallSlip'][k]; if (!f || !M[f] || !M.getup) return PO.sample(PO.C.fall, t, buf); const a = [.46, .6][k], w = [.68, .74][k], T = 1.72 - w, g = k ? 'getup' : 'getup2'; if (t < w) { this.gu = false; this.clip(f, Math.min(t, a), buf); if (k) buf[0] -= .24 * smooth(.3, .5, t); buf[12] += Math.sin(Math.max(0, t - a) * 14) * .1; } else { if (!this.gu) { this.gu = true; this.switch(.36); } this.clip(g, (t - w) / T * this.dur(g), buf); } return buf; }
   turn(name, t) { const s = SPIN[name]; return s ? smooth(s[0], s[1], t) * s[2] * TAU : 0; }
   has(name) { return !!(M[name] || hand(name)); }
 
@@ -62,7 +64,7 @@ export class Anim {
   move(buf, dt, { mx = 0, mz = 0, sp = 0, run = 0, has = false, hand = -1, def = false, u = -1 } = {}) {
     if (!LOCO) table(); this.moving = this.mvd = true; this.t += dt; const p = this.p, s = p.ch.scale, L = Math.hypot(mx, mz) || 1; mx /= L; mz /= L; sp /= s;
     if (dt > 1e-5) { const y = p.ch.yaw, dx = (p.v.x - this.vx) / dt, dz = (p.v.z - this.vz) / dt, k = 1 - Math.exp(-14 * dt); this.vx = p.v.x; this.vz = p.v.z; this.ax += (clamp((dx * Math.cos(y) - dz * Math.sin(y)) / s, -26, 26) - this.ax) * k; this.az += (clamp((dx * Math.sin(y) + dz * Math.cos(y)) / s, -26, 26) - this.az) * k; }
-    const fl = has && hand > 0, set = has ? LOCO.drib : def && run < .5 ? LOCO.slide : LOCO.free, rest = has ? M.idleD : def ? null : M.idleF, base = rest ? samp(rest, this.t * rest.fps, T4) : has ? PO.drib : def ? PO.ready : PO.idle; if (fl) mx = -mx; const w = smooth(.12, 1.1, sp), ph = this.ph + (fl ? .5 : 0); let stride = 1.4;
+    const fl = has && hand > 0, set = has ? LOCO.drib : def && run < .5 ? LOCO.slide : LOCO.free, rest = has ? M.idleD : def ? M.idleS : M.idleF, base = rest ? samp(rest, this.t * rest.fps, T4) : has ? PO.drib : def ? PO.ready : PO.idle; if (fl) mx = -mx; const w = smooth(.12, 1.1, sp), ph = this.ph + (fl ? .5 : 0); let stride = 1.4;
     if (LOCO.free.F) {
       T2.fill(0); let sum = 0, st = 0; const dirs = [['F', Math.max(0, mz) ** 2], ['B', Math.max(0, -mz) ** 2], ['L', Math.max(0, mx) ** 2], ['R', Math.max(0, -mx) ** 2]];
       for (const [d, k] of dirs) if (k > .02) { let li = set[d] || LOCO.free[d] || LOCO.drib[d] || LOCO.free.F; gait(li, ph, sp, T1); const top = li[li.length - 1].sp; if (has && d === 'F' && LOCO.free.F && sp > top) { const kk = smooth(top, top * 1.35, sp), s0 = G1.s, arm = T1.slice(23, 31), h0 = T1[0]; gait(LOCO.free.F, ph, sp, cs.q || (cs.q = new Float32Array(PN))); for (let i = 0; i < PN; i++) T1[i] += (cs.q[i] - T1[i]) * kk; T1.set(arm, 23); G1.s = lerp(s0, G1.s, kk); } add(T2, T1, k); st += G1.s * k; sum += k; }

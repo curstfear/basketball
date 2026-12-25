@@ -235,6 +235,20 @@ Object.assign(C, {
   elbow: [[0, dkGather], [.13, dkRise, E.out], [.32, cockTom, E.io], [.5, cockTom, E.lin], [.64, elUp, E.io], [.75, elSlam, E.snap], [1, elSlam, E.lin]],
 });
 // min..max: metres from the rim at take-off. spin / flip: turns until the slam (half a turn = back to the rim). lift: extra body height at the slam, hang: pose after it
+// three more: legs apart and the arm to the sky, eyes covered, two turns
+const jmOpen = P({ hy: 0, hr: [.06, -.35, .04], sp: [-.12, -.2, .04], ch: [-.16, -.28, .1], hd: [-.18, .5, 0], rh: [.3, .95, .1], re: [.8, .1, .3], rt: 2.6, rb: -.2, lh: [.86, -.05, -.42], lt: 2, lf: [.3, .3, .66], lp: .5, rf: [.3, .28, -.66], rp: 1, lk: [.35, 0, 1], rk: [.35, 0, 1] }, cockTom);
+const jmGlide = P({ hr: [.02, -.2, .02], sp: [-.2, -.25, .04], lh: [.92, .12, -.3], rh: [.34, .92, -.05], lf: [.32, .42, .6], rf: [.3, .34, -.72] }, jmOpen);
+const laCover = P({ lh: [-.2, .34, .34], le: [.9, .5, .3], lt: 1.4, hd: [.22, .2, -.12] }, cockTom), laHold = P({ sp: [-.28, -.4, .06], rh: [.46, .8, -.56], hd: [.26, .3, -.16] }, laCover);
+Object.assign(C, {
+  jumpman: [[0, dkGather], [.12, dkRise, E.out], [.27, jmOpen, E.out], [.52, jmGlide, E.lin], ...fin(cockTom, reach, slam, .62)],
+  lookaway: [[0, dkGather], [.12, dkRise, E.out], [.32, laCover, E.io], [.6, laHold, E.lin], [.69, P({ lh: [-.2, .34, .34], le: [.9, .5, .3] }, reach), E.in], [.76, P({ lh: [-.2, .32, .36], le: [.9, .5, .3] }, slam), E.snap], [1, slam, E.io]],
+  whirl720: C.tomahawk,
+});
+// landings: deep with a hand on the floor, then up; the light one absorbs and steps out
+const lnDeep = P({ hy: -.56, hz: -.04, hr: [.12, .1, 0], sp: [.62, -.2, .1], ch: [.22, -.12, 0], hd: [-.68, .15, 0], rh: [.18, -.98, .42], re: [.9, .2, -.5], rt: 1.3, lh: [.85, -.05, -.5], le: [.5, .6, -.8], lt: 2.2, lf: [.28, 0, .26], rf: [.3, 0, -.3], rp: .75, lk: [.6, 0, 1], rk: [.6, 0, 1] });
+const lnSoft = P({ hy: -.42, sp: [.5, 0, 0], ch: [.18, 0, 0], hd: [-.5, 0, 0], lh: [.7, -.35, .3], rh: [.7, -.35, .3], lt: 1.2, rt: 1.2, lf: [.24, 0, .14], rf: [.24, 0, -.1], lk: [.4, 0, 1], rk: [.4, 0, 1] });
+const lnRise = P({ hy: -.16, sp: [.2, .1, 0], ch: [0, .1, 0], hd: [-.22, 0, 0], lh: [.4, -.7, .1], rh: [.45, -.62, .2], lf: [.2, 0, .16], rf: [.22, .03, -.18], rp: .4 });
+Object.assign(C, { landHard: [[0, land], [.07, lnDeep, E.out], [.2, P({ hy: -.53, hd: [-.5, .3, 0] }, lnDeep), E.lin], [.44, lnRise, E.io], [.6, idle, E.io]], landSoft: [[0, land], [.08, lnSoft, E.out], [.14, lnSoft, E.lin], [.32, lnRise, E.io], [.46, idle, E.io]] });
 export const DUNKS = [
   { name: 'tomahawk', min: 0, max: 3.6, power: .2, two: false, spin: 0, flip: 0 }, { name: 'hammer2', min: 0, max: 3, power: .3, two: true, spin: 0, flip: 0 },
   { name: 'reverse', min: 0, max: 3, power: .35, two: false, spin: .5, flip: 0 }, { name: 'doubleclutch', min: 1.2, max: 3.8, power: .4, two: true, spin: 0, flip: 0 },
@@ -242,6 +256,7 @@ export const DUNKS = [
   { name: 'elbow', min: 1.4, max: 4, power: .65, two: false, spin: 0, flip: 0, lift: .5, hang: 'hangElbow' }, { name: 'spin360', min: 2.2, max: 5.5, power: .65, two: false, spin: 1, flip: 0 },
   { name: 'legs', min: 2.6, max: 5.5, power: .75, two: false, spin: 0, flip: 0 }, { name: 'scorpion', min: 2.2, max: 5, power: .8, two: true, spin: .5, flip: 0 },
   { name: 'flip', min: 3, max: 6, power: .9, two: false, spin: 0, flip: 1 }, { name: 'eastbay360', min: 3, max: 6, power: 1, two: false, spin: 1, flip: 0 },
+  { name: 'jumpman', min: 2, max: 5.6, power: .45, two: false, spin: 0, flip: 0 }, { name: 'lookaway', min: 1.4, max: 4.4, power: .6, two: false, spin: 0, flip: 0 }, { name: 'whirl720', min: 3.2, max: 6, power: .95, two: false, spin: 2, flip: 0 },
 ];
 
 // ---- skill clips, seconds. The hit moment is in KEY (anim.js), whole-body turns in SPIN there

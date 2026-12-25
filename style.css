@@ -314,3 +314,5 @@ button.dn { filter: brightness(.86); }
 .mk2 .stp b { font-size: 12px; letter-spacing: -.02em; } .mk2 .stp button { width: 24px; padding: 5px; }
 @media (max-width: 840px) { .mk2 { row-gap: 4px; } .mk2 .stp > div { height: 32px; } .mk2 .stp button { width: 22px; height: 30px; padding: 4px; } .mk2 .stp b { font-size: 11px; } .myp .ro { font-size: 11.500px; line-height: 1.2; } .fan { gap: 2px; } .dp { font-size: 12px; } }
 @media (max-width: 720px) { .mk2 .stp b { font-size: 10px; } .fp.myp .fp-h h2 { font-size: 17px; } .dp span { display: none; } }
+/* first start: one of three */
+.fl.st3 { grid-template: repeat(3, 1fr) / 1fr; width: 84px; } .fl.st3 .fc i { font-size: 44px; } .fl.st3 .fc small { font-size: 12px; } .pg-pick .tb { position: relative; z-index: 2; } .pg-pick .bk { padding-right: 46px; } .pg-pick .fp-h { padding-right: 0; } .pk-n { font-size: 12.500px; line-height: 1.25; margin-top: auto; } .pg-pick .go2 { margin-top: 0; }

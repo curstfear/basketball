@@ -13,8 +13,8 @@ Hair geometry (`tools/hair.py`), shoe texture `shoe.jpg`, wristbands, headbands,
 logos or brand marks are used.
 
 ## Motion capture (`mocap.bin`)
-Running, dribbling, defensive slides, jump shot, lay-up, crossover, spin, drive, getting up and standing are
-retargeted by `tools/mocap.py` from the CMU Graphics Lab Motion Capture Database: trials 06_04, 06_07, 06_09, 16_35, 35_01,
+Running, dribbling, defensive slides, jump shot, lay-up, crossover, spin, drive, falls, getting up, the defensive stance and standing are
+retargeted by `tools/mocap.py` from the CMU Graphics Lab Motion Capture Database: trials 06_04, 06_07, 06_09, 16_35, 35_01, 90_17, 90_18, 102_24, 140_03,
 102_07, 102_10, 102_11, 102_19, 102_27, 102_30, 124_05, 124_06, 140_06, 140_08.
 BVH conversion by Bruce Hahne (cgspeed.com), copy at https://github.com/una-dinosauria/cmu-mocap
 Terms, from `READMEFIRST.txt` in that repository: "CMU places no restrictions on the use of the original dataset, and I

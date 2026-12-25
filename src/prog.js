@@ -67,23 +67,25 @@ export const TASKS = [
 ];
 
 // ---------- save ----------
-let S = null;
-const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
+let S = null; export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold
+const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', base: null, perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
 function newTask() { if (!S.bag.length) S.bag = TASKS.map(t => t.id).filter(id => !S.tasks.some(q => q.id === id)).map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]); const id = S.bag.pop(); return { id, k: 0 }; }
 function load() {
   const o = json(KEY, null); S = o && typeof o === 'object' ? { ...blank(), ...o, v: V } : blank();
+  if (o && !Array.isArray(o.base) && (o.plays || o.earned || o.coins)) S.base = [...START]; // players from before the choice keep all three
   if (!o) { // saves of the first version: wins per fighter, and the boss opened by beating him
-    const w = json('dunk.wins', null), h = json('dunk.hero', null); if (w || h) { const all = Object.values(w || {}).filter(Array.isArray); S.own.push('kage'); if (all.some(l => l.includes('ryuga'))) S.own.push('ryuga'); S.wins = all.reduce((q, l) => q + l.length, 0); S.plays = S.wins; S.coins = Math.min(800, S.wins * 80); if (typeof h === 'string' && byId(h)) S.hero = h; }
+    const w = json('dunk.wins', null), h = json('dunk.hero', null); if (w || h) { S.base = [...START]; const all = Object.values(w || {}).filter(Array.isArray); S.own.push('kage'); if (all.some(l => l.includes('ryuga'))) S.own.push('ryuga'); S.wins = all.reduce((q, l) => q + l.length, 0); S.plays = S.wins; S.coins = Math.min(800, S.wins * 80); if (typeof h === 'string' && byId(h)) S.hero = h; }
     S.tasks = [{ id: 'dunk6', k: 0 }, { id: 'team', k: 0 }, { id: 'win2', k: 0 }]; save();
   }
-  S.tasks = S.tasks.filter(q => TASKS.some(t => t.id === q.id)); S.bag = S.bag.filter(id => TASKS.some(t => t.id === id)); while (S.tasks.length < 3) S.tasks.push(newTask()); if (!prog.owned(S.hero)) S.hero = 'ren';
+  S.tasks = S.tasks.filter(q => TASKS.some(t => t.id === q.id)); S.bag = S.bag.filter(id => TASKS.some(t => t.id === id)); while (S.tasks.length < 3) S.tasks.push(newTask()); if (!prog.owned(S.hero)) S.hero = S.base?.[0] || 'ren';
 }
 const save = () => put(KEY, JSON.stringify(S));
 const lvl = x => { let l = 1; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { level: l, k: l >= MAXL ? 1 : x / need(l), left: l >= MAXL ? 0 : need(l) - x }; };
 
 export const prog = {
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
-  owned(id) { return price(id) === 0 || S.own.includes(id); }, price,
+  get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
+  owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price,
   buy(id) { const p = price(id); if (this.owned(id) || S.coins < p) return false; S.coins -= p; S.own.push(id); save(); return true; },
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
   commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; S.coins -= n; save(); return true; },
