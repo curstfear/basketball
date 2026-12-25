@@ -1,7 +1,8 @@
 // Brains for everybody who is not under the thumb: ball handler, spacing and cuts, man defence with help, loose balls
 import { S, V, clamp, damp, lerp, d2, dir2 } from './core.js';
 import { rand, pick } from './gfx.js';
-import { M, B, inDunk, shoot, feint, block, steal, stolen, pass, dash, startUlt, lane, nearest, tip } from './game.js';
+import { M, B, inDunk, shoot, feint, block, steal, stolen, pass, dash, startUlt, lane, nearest, tip, winK } from './game.js';
+import { COURT } from './const.js';
 import { skill, wants } from './skills.js';
 import { ball } from './fx.js';
 import { ui } from './ui.js';
@@ -30,24 +31,24 @@ export function think(p, dt) {
 }
 
 function chase(p, df) {
-  const team = M.teams[p.team], me = d2(p.pos, ball.pos), rank = team.filter(q => q !== p && d2(q.pos, ball.pos) < me).length; if (rank > (M.size > 2 ? 1 : 0)) { const s = SPOTS[M.size][p.idx % M.size]; go(p, s[0] * .6, s[1] * .7, .7); return; }
+  const team = M.teams[p.team], me = d2(p.pos, ball.pos), rank = team.filter(q => q !== p && d2(q.pos, ball.pos) / q.R.reb < me / p.R.reb).length; if (rank > (M.size > 2 ? 1 : 0)) { const s = SPOTS[M.size][p.idx % M.size]; go(p, s[0] * .6, s[1] * .7, .7); return; }
   go(p, ball.pos.x + B.v.x * .15, ball.pos.z + B.v.z * .15, lerp(.7, .98, df), .2); p.sprint = me > 2;
 }
 
 function handler(r, a, df, dt) {
   const h = r.foe, D = d2(r.pos, h.pos), dr = Math.hypot(r.pos.x, r.pos.z); if (dr < 10) a.t -= dt;
-  if (!a.plan) { const s = r.sk, w = [['three', s.shot], ['mid', .5], ['drive', s.dunk * lerp(1.5, 2.4, df)]]; let t = Math.random() * w.reduce((q, y) => q + y[1], 0); a.plan = w.find(y => (t -= y[1]) <= 0)?.[0] || 'drive'; const an = rand(-1, 1), R = a.plan === 'three' ? 7.4 : 3.6; a.x = Math.sin(an) * R; a.z = Math.cos(an) * R; a.w = rand(6); a.tm = 0; a.hold = 0; a.pump = Math.random() < df * .5; }
+  if (!a.plan) { const s = r.sk, w = [['three', s.shot * r.R.a3], ['mid', .5 * r.R.am], ['drive', s.dunk * lerp(1.5, 2.4, df) * r.R.ad]]; let t = Math.random() * w.reduce((q, y) => q + y[1], 0); a.plan = w.find(y => (t -= y[1]) <= 0)?.[0] || 'drive'; const an = rand(-1, 1), R = a.plan === 'three' ? 7.4 : 3.6; a.x = Math.sin(an) * R; a.z = Math.cos(an) * R; a.w = rand(6); a.tm = 0; a.hold = 0; a.pump = Math.random() < df * .5; }
   a.tm += dt; a.hold += dt; if (r.zone >= 1 && a.tm > .6 && dr < 10 && r.team === 1) { startUlt(r); return; }
   // passing: under pressure, or somebody is alone closer to the rim
-  if (M.size > 1 && a.hold > .7 && Math.random() < dt * (D < 1.6 ? 1.7 : .8) * (r.exposed > 0 ? .3 : 1)) { let best = null, bs = .9; for (const m of r.mates) { if (m.busy()) continue; const o = nearest(m, r.opps), open = d2(m.pos, o.pos), dm = Math.hypot(m.pos.x, m.pos.z); if (lane(r, m) < .7) continue; const s = open * .5 + clamp((dr - dm) / 6, -1, 1) * .7 + (m.ai.cutting > 0 ? .8 : 0) + rand(0, .5) - (D > 2.2 ? .6 : 0); if (s > bs) { bs = s; best = m; } } if (best) { a.plan = null; pass(r, best); return; } }
+  if (M.size > 1 && a.hold > .7 && Math.random() < dt * (D < 1.6 ? 1.7 : .8) * r.R.ap * (r.exposed > 0 ? .3 : 1)) { let best = null, bs = .9; for (const m of r.mates) { if (m.busy()) continue; const o = nearest(m, r.opps), open = d2(m.pos, o.pos), dm = Math.hypot(m.pos.x, m.pos.z); if (lane(r, m) < .7) continue; const s = open * .5 + clamp((dr - dm) / 6, -1, 1) * .7 + (m.ai.cutting > 0 ? .8 : 0) + rand(0, .5) - (D > 2.2 ? .6 : 0); if (s > bs) { bs = s; best = m; } } if (best) { a.plan = null; pass(r, best); return; } }
   if (a.plan === 'drive') { a.x = 0; a.z = .8; } tv.set(a.x - r.pos.x, 0, a.z - r.pos.z); const L = tv.length(); tv.multiplyScalar(1 / (L || 1));
   if (h.state !== 'fall' && D < 2.3 && L > .8) { tw.set(r.pos.x - h.pos.x, 0, r.pos.z - h.pos.z).normalize(); const side = Math.sign(tv.x * tw.z - tv.z * tw.x) || 1; tv.x += tw.z * side * .95; tv.z -= tw.x * side * .95; tv.normalize(); }
   r.sprint = dr > 8 || D > 2.6 || (a.plan === 'drive' && df > .4); const k = a.t > 0 && dr < 9 ? .3 : lerp(.85, 1, df); r.mx = tv.x * k + Math.sin(M.t * 3 + a.w) * (dr > 9 ? .1 : .25); r.mz = tv.z * k;
   if (h.state === 'steal' && D < 2.4 && r.cdF < 0 && Math.random() < dt * lerp(2, 9, df)) { Math.random() < .4 && r.dashN > 0 ? dash(r) : feint(r); return; }
-  if (D < 1.7 && r.cdF < 0 && a.t < 0 && Math.random() < dt * lerp(1.8, 5.2, df) * (.6 + r.sk.spd * .6)) { const s = Math.random() < .5 ? -1 : 1, hx = -r.pos.x / (dr || 1), hz = -r.pos.z / (dr || 1), kd = pick(a.plan === 'drive' ? ['cross', 'behind', 'spin', 'hesi', 'cross'] : ['cross', 'step', 'behind', 'step']); if (kd === 'hesi') feint(r, kd, hx, hz); else if (kd === 'step') feint(r, kd, -hx, -hz); else feint(r, kd, -hz * s + hx * .35, hx * s + hz * .35); r.exposed = .8 - df * .3; r.cdF = lerp(1.1, .6, df); return; }
-  const open = D > 1.5 || ['fall', 'steal'].includes(h.state) || (h.state === 'block' && h.st > .55), canD = inDunk(r) && dr < 4.4, crowd = r.opps.filter(o => o.state !== 'fall' && d2(o.pos, r.pos) < 1.5).length;
-  if (a.t < 0 && ((canD && a.plan === 'drive' && crowd < (r.foe.airborne() ? 1 : 2)) || (L < .9 && (open || a.tm > 2.4)) || M.clock < 1.2 || (h.state === 'fall' && dr < 7))) {
-    if (a.pump && !canD) { a.pump = false; r.set('pump', .06); r.cdF = .6; return; } const x = Math.random(), q = x < (canD ? lerp(.2, .8, df) : lerp(.16, .7, df) * (.6 + r.sk.shot * .5)) ? 2 : x < lerp(.8, .97, df) ? 1 : 0; shoot(r, q); }
+  if (D < 1.7 && r.cdF < 0 && a.t < 0 && Math.random() < dt * lerp(1.8, 5.2, df) * (.6 + r.sk.spd * .6) * r.R.af) { const s = Math.random() < .5 ? -1 : 1, hx = -r.pos.x / (dr || 1), hz = -r.pos.z / (dr || 1), kd = r.R.moves ? pick(r.R.moves) : pick(a.plan === 'drive' ? ['cross', 'behind', 'spin', 'hesi', 'cross'] : ['cross', 'step', 'behind', 'step']); if (kd === 'hesi') feint(r, kd, hx, hz); else if (kd === 'step') feint(r, kd, -hx, -hz); else feint(r, kd, -hz * s + hx * .35, hx * s + hz * .35); r.exposed = .8 - df * .3; r.cdF = lerp(1.1, .6, df); return; }
+  const open = D > 1.5 || ['fall', 'steal'].includes(h.state) || (h.state === 'block' && h.st > .55), canD = inDunk(r) && dr < 4.4 + r.R.take * .8, crowd = r.opps.filter(o => o.state !== 'fall' && d2(o.pos, r.pos) < 1.5).length;
+  if (a.t < 0 && ((canD && a.plan === 'drive' && crowd < (r.foe.airborne() ? 1 : 2) + (r.R.thru > .3 ? 1 : 0)) || (L < .9 && (open || a.tm > 2.4)) || M.clock < 1.2 || (h.state === 'fall' && dr < 7))) {
+    if (a.pump && !canD) { a.pump = false; r.set('pump', .06); r.cdF = .6; return; } const x = Math.random(), q = x < (canD ? lerp(.2, .8, df) : lerp(.16, .7, df) * (.6 + r.sk.shot * .5) * clamp(winK(r, dr > COURT.arc), .5, 1.35)) ? 2 : x < lerp(.8, .97, df) ? 1 : 0; shoot(r, q); }
 }
 
 function offBall(p, a, df, dt) {
@@ -55,21 +56,22 @@ function offBall(p, a, df, dt) {
   if (a.cutting > 0) { p.sprint = true; const L = go(p, Math.sign(a.sx || 1) * .9, 1.5, 1, .4); if (L < .5) a.cutting = 0; return; }
   // each man keeps his own spot; the one the handler stands on moves away
   let s = list[p.slot]; if (h && h !== p) { const hs = Math.hypot(h.pos.x - s[0], h.pos.z - s[1]); if (hs < 2.6) s = list[h.slot]; }
+  if (p.R.rim && M.size > 2) s = [Math.sign(s[0] || 1) * 2.3, 1.9]; // big men live next to the basket
   const far = p.pos.z > 12.5 || dh > 12.5, L = go(p, s[0] + Math.sin(M.t * .7 + a.w) * .5, s[1] + Math.cos(M.t * .9 + a.w) * .4, far ? 1 : .75, 1); p.sprint = L > 3.5;
-  if (a.cut < 0 && dh < 10 && L < 2) { a.cut = rand(3.5, 7); a.cutting = 1.7; a.sx = -Math.sign(p.pos.x || 1); }
+  if (a.cut < 0 && dh < 10 && L < 2) { a.cut = rand(3.5, 7) * p.R.cut; a.cutting = 1.7; a.sx = -Math.sign(p.pos.x || 1); }
 }
 
 function defend(p, a, df, dt) {
   const h = M.holder || (B.st === 'shot' ? B.who : B.st === 'pass' ? B.to : null); let m = p.mark || p.foe; if (!m || !h) return;
   // help: the closest free defender steps up when the handler has beaten his man near the rim
-  const dh0 = Math.hypot(h.pos.x, h.pos.z); if (M.size > 1 && m !== h && dh0 < 5 && h.mark && (h.mark.state === 'fall' || d2(h.mark.pos, h.pos) > 1.9 || Math.hypot(h.mark.pos.x, h.mark.pos.z) > dh0 + .4)) { const mine = d2(p.pos, h.pos); if (!M.teams[p.team].some(q => q !== p && q !== h.mark && q !== M.hero && d2(q.pos, h.pos) < mine)) m = h; }
-  if (m !== h) { const b = ball.pos, dm = Math.hypot(m.pos.x, m.pos.z) || 1, sag = clamp(d2(m.pos, b) / 14, .12, .38), x = lerp(m.pos.x, 0, sag) + (b.x - m.pos.x) * .1, z = lerp(m.pos.z, 0, sag) + (b.z - m.pos.z) * .06; const L = go(p, x, z, lerp(.85, 1, df), .7); p.sprint = L > 2.2 || (p.pos.z > dm + 1 && L > 1.2); return; }
+  const dh0 = Math.hypot(h.pos.x, h.pos.z); if (M.size > 1 && m !== h && dh0 < 5 && h.mark && (h.mark.state === 'fall' || d2(h.mark.pos, h.pos) > 1.9 || Math.hypot(h.mark.pos.x, h.mark.pos.z) > dh0 + .4)) { const mine = d2(p.pos, h.pos) / p.R.help; if (!M.teams[p.team].some(q => q !== p && q !== h.mark && q !== M.hero && d2(q.pos, h.pos) / q.R.help < mine)) m = h; }
+  if (m !== h) { const b = ball.pos, dm = Math.hypot(m.pos.x, m.pos.z) || 1, sag = clamp(d2(m.pos, b) / 14 * p.R.help, .12, .5), x = lerp(m.pos.x, 0, sag) + (b.x - m.pos.x) * .1, z = lerp(m.pos.z, 0, sag) + (b.z - m.pos.z) * .06; const L = go(p, x, z, lerp(.85, 1, df), .7); p.sprint = L > 2.2 || (p.pos.z > dm + 1 && L > 1.2); return; }
   const l = lerp(4.5, 9, df); a.px = damp(a.px, h.pos.x, l, dt); a.pz = damp(a.pz, h.pos.z, l, dt); if (Math.abs(a.px - h.pos.x) + Math.abs(a.pz - h.pos.z) > 5) { a.px = h.pos.x; a.pz = h.pos.z; }
   const L0 = d2(p.pos, h.pos) - 1.6, dh = Math.hypot(a.px, a.pz) || 1, gap = Math.max(Math.min(dh * .5, h.state === 'dunk' ? .6 : lerp(1.55, 1.15, df)), dh - 9.4); p.sprint = Math.hypot(p.pos.x, p.pos.z) > dh + .3 || L0 > 2.2; tv.set(a.px - a.px / dh * gap - p.pos.x, 0, a.pz - a.pz / dh * gap - p.pos.z); const L = tv.length(); if (L > .08) { const k = clamp(L * 2.2) / L * lerp(.84, 1, df); p.mx = tv.x * k; p.mz = tv.z * k; }
   const D = d2(p.pos, h.pos); if (L0 > 1.4 && p.dashN > 0 && Math.random() < dt * df * 1.2) { dash(p); return; }
-  if ((h.state === 'shoot' || h.state === 'dunk') && a.seen !== h.state + M.poss) { a.seen = h.state + M.poss; const q = h.focus > 0 ? 0 : h.state === 'dunk' ? lerp(.4, .95, df) : lerp(.35, .9, df); if (Math.random() < q && D < 2.7) a.jump = h.state === 'dunk' ? rand(.28, .46) : rand(.2, lerp(.4, .3, df)); }
+  if ((h.state === 'shoot' || h.state === 'dunk') && a.seen !== h.state + M.poss) { a.seen = h.state + M.poss; const q = h.focus > 0 ? 0 : h.state === 'dunk' ? lerp(.4, .95, df) : lerp(.35, .9, df); if (Math.random() < q * p.R.aj && D < 2.7 + p.R.block * .5) a.jump = h.state === 'dunk' ? rand(.28, .46) : rand(.2, lerp(.4, .3, df)); }
   if (h.state === 'move') a.seen = null; if (a.jump > 0) { a.jump -= dt; if (a.jump <= 0) block(p); }
-  a.steal -= dt; if (h.state === 'move' && a.steal < 0 && !(h.safe > 0) && D < 1.75 && M.live) { a.steal = lerp(rand(2.2, 3.8), rand(.9, 1.8), df) * (M.size > 1 ? 1.3 : 1); if (h.team === 1) { if (Math.random() < .3) steal(p); return; } p.set('wind', .06); A.sfx('tick', { v: .7 }); p.ch.auraK = .7; tip('dodge', 'Вспышка? Сразу «Рывок» или финт, и он упадёт'); }
+  a.steal -= dt; if (h.state === 'move' && a.steal < 0 && !(h.safe > 0) && D < 1.75 && M.live) { a.steal = lerp(rand(2.2, 3.8), rand(.9, 1.8), df) * (M.size > 1 ? 1.3 : 1) / p.R.as; if (h.team === 1) { if (Math.random() < .3) steal(p); return; } p.set('wind', .06); A.sfx('tick', { v: .7 }); p.ch.auraK = .7; tip('dodge', 'Вспышка? Сразу «Рывок» или финт, и он упадёт'); }
 }
 
 let aim = 0;

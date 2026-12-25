@@ -19,7 +19,7 @@ let paused = false, menu = null, lastRes = null, lastPlay = null, video = null, 
 
 // ---------------------------------------------------------------- menu stage
 async function showHero(id, dir = 1, locked = false) {
-  if (menu && menu.id === id && menu.ch) return; const tok = (menu = { id, ch: menu?.ch, old: null, t: 0, dir, locked, spin: 0, tw: 0 }); await loadHuman(id); if (menu !== tok) return; tok.ch?.dispose(); tok.ch = null; const spec = byId(id), c = tok.ch = new Char(spec); tok.t = 0; c.pose.set(PO.menuA); tok.from = c.pose.slice(); tok.pose = PO.menuA; tok.next = 3.2; c.yaw = 0; c.face(0); if (locked) c.sil(1, spec.ink); c.solve(); clearFx(); setVoid(2, '#ffffff', spec.voidB, spec.voidA, .28); if (S.mode === 'menu') { flash('#fff', .5); fx.tear = .06; }
+  if (menu && menu.id === id && menu.ch) return; const tok = (menu = { id, ch: menu?.ch, old: null, t: 0, dir, locked, spin: 0, tw: 0 }); await loadHuman(id); if (menu !== tok) return; tok.ch?.dispose(); tok.ch = null; const spec = byId(id), c = tok.ch = new Char(spec); tok.t = 0; c.pose.set(PO.menuA); tok.from = c.pose.slice(); tok.pose = PO.menuA; tok.next = 3.2; c.yaw = 0; c.face(0); c.solve(); clearFx(); setVoid(2, '#ffffff', spec.voidB, spec.voidA, .28); if (S.mode === 'menu') { flash('#fff', .5); fx.tear = .06; }
 }
 function toMenu() { Edit.stop(); endMatch(); paused = false; S.mode = 'menu'; S.cam = null; hoop.visible = false; ball.visible = true; ball.setGlow(null, 0); skinBall(); fx.barsTo = 0; fx.linesHold = 0; stage = 'menu'; if (menu) menu.id = null; showHero(prog.hero, 1); ui.screen('menu'); A.music('menu', { fade: .6 }); }
 function skinBall() { ball.skin?.(prog.cos().ball); }
@@ -28,8 +28,8 @@ const MOVES3 = { ren: ['menuA', 'flexUp', 'point'], yuki: ['menuA', 'cross', 'sk
 const buf = PO.idle.slice(), tv = V();
 function menuStep(dt) {
   const m = menu, c = m?.ch; if (!c) return; m.t += dt; m.next -= dt; m.tw += dt; if (m.next < 0) { m.from = c.pose.slice(); m.pose = PO[(MOVES3[m.id] || MOVES3[byId(m.id)?.ultKind] || MOVES3.ren)[(m.k = (m.k || 0) + 1) % 3]]; m.tw = 0; m.next = 3.6; }
-  const b = Math.sin(m.t * 2.2) * .012; buf.set(m.pose); buf[0] += b; buf[9] -= b * 2; buf[16] += b; buf[24] += b; const u = clamp(m.tw / .35); PO.mixPose(c.pose, m.from, buf, PO.E.back(u) > 1 ? 1 : PO.E.back(u)); m.spin = damp(m.spin, 0, 5, dt); c.yaw = damp(c.yaw, .12 + m.spin, 10, dt); const inn = PO.E.out3(clamp(m.t / .4)); c.pos.set((1 - inn) * m.dir * 2.2, 0, 0); c.solve(); c.update(dt, dt); c.palm(-1, ball.pos); ball.spin.set(0, 7, 0); ball.visible = !m.locked; ball.update(dt);
-  const p = innerWidth < innerHeight; if (p) camSet(V(.0, 1.02, 5.2), V(0, .72, 0), 40, -.035); else { const g = STG[stage] || STG.menu; mc.lerp(tv.set(...g[0]), 1 - Math.exp(-7 * dt)); ml.lerp(tv.set(...g[1]), 1 - Math.exp(-7 * dt)); camSet(mc, ml, g[2], -.035); }
+  const b = Math.sin(m.t * 2.2) * .012; buf.set(m.pose); buf[0] += b; buf[9] -= b * 2; buf[16] += b; buf[24] += b; const u = clamp(m.tw / .35); PO.mixPose(c.pose, m.from, buf, PO.E.back(u) > 1 ? 1 : PO.E.back(u)); m.spin = damp(m.spin, 0, 5, dt); c.yaw = damp(c.yaw, .12 + m.spin, 10, dt); const inn = PO.E.out3(clamp(m.t / .4)); c.pos.set((1 - inn) * m.dir * 2.2, 0, 0); c.solve(); c.update(dt, dt); c.palm(-1, ball.pos); ball.spin.set(0, 7, 0); ball.visible = true; ball.update(dt);
+  const p = innerWidth < innerHeight; if (p) camSet(V(.0, 1.02, 5.2), V(0, .72, 0), 40, -.035); else { const g = STG[stage] || STG.menu; if (stage === 'fighter') { const f = ui.gap?.() ?? .34, x = (.5 - f) * 2 * 4.3 * Math.tan(17.5 * Math.PI / 180) * innerWidth / innerHeight; g[0][0] = x + .03; g[1][0] = x; } mc.lerp(tv.set(...g[0]), 1 - Math.exp(-7 * dt)); ml.lerp(tv.set(...g[1]), 1 - Math.exp(-7 * dt)); camSet(mc, ml, g[2], -.035); }
 }
 
 // ---------------------------------------------------------------- flow

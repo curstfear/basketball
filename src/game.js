@@ -16,7 +16,7 @@ import { marks, contact } from './marks.js';
 import { prog } from './prog.js';
 import { byId } from './roster.js';
 import { skill, wants } from './skills.js';
-import { SKILLS } from './skilldata.js';
+import { roleOf, UP, NONE } from './roles.js';
 
 const HOOP = V(0, RIM.y, 0), G = 12.5, tv = V(), tw = V(), tx = V();
 export const B = { st: 'held', v: V(), who: null, make: false, t: 0, hit: false, through: false, pts: 2, to: null, tx: 0, tz: 0, T: 1 };
@@ -29,7 +29,7 @@ function kits(cfg) { // two team uniforms that cannot be mixed up
 }
 const MATE_BOOST = { shot: .5, dunk: .5, spd: .6, def: .5 };
 export function startMatch(cfg) {
-  endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const spec = byId(id), dup = (team ? cfg.me : cfg.opp).includes(id) && team === 1; const p = new Player(spec, dup && n === 1, { kit: K[team], lod: n > 2 ? 1 : 0 }); p.team = team; p.idx = i; p.slot = i; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; p.kitCol = (K[team] || spec).c1; p.tune(); if (team) p.spd += (cfg.diff ?? .3) ** 2 * .55; p.skT = p.skM = team ? rand(4, 9) : id === cfg.me[0] ? 2 : rand(6, 12); p.ai = newBrain(); return p; };
+  endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const spec = byId(id), dup = (team ? cfg.me : cfg.opp).includes(id) && team === 1; const p = new Player(spec, dup && n === 1, { kit: K[team], lod: n > 2 ? 1 : 0 }); p.team = team; p.idx = i; p.slot = i; p.up = team === 0 ? prog.ups(id) : NONE; p.R = roleOf(id).p; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; p.kitCol = (K[team] || spec).c1; p.tune(); if (team) p.spd += (cfg.diff ?? .3) ** 2 * .55; p.skT = p.skM = team ? rand(4, 9) : id === cfg.me[0] ? 2 : rand(6, 12); p.ai = newBrain(); return p; };
   const T = [cfg.me.slice(0, n).map((id, i) => mk(id, 0, i)), cfg.opp.slice(0, n).map((id, i) => mk(id, 1, i))]; T[0].forEach(p => { p.mates = T[0].filter(q => q !== p); p.opps = T[1]; }); T[1].forEach(p => { p.mates = T[1].filter(q => q !== p); p.opps = T[0]; });
   M = { cfg, size: n, teams: T, all: [...T[0], ...T[1]], hero: T[0][0], rival: T[1][0], holder: null, side: 0, flip: 0, diff: clamp(cfg.diff ?? .3), target: cfg.mode === 'time' ? 1e9 : cfg.target || 11, rd: cfg.mode === 'time' ? { n: 1, of: 3, len: cfg.len || 60, t: cfg.len || 60, wins: [0, 0], gold: false } : null, score: [0, 0], zone: [0, 0], clock: 20, live: false, wait: 0, over: false, t: 0, seq: [], poss: 0, hints: new Set(), dunks: [], press: null, aim: null, style: 0, mult: 1, styleT: 0, styleSum: 0, blk: null, later };
   M.all.forEach((p, i) => { p.n = i; p.foe = p.opps[Math.min(p.idx, n - 1)]; p.mark = p.foe; Object.defineProperty(p, 'zone', { configurable: true, get: () => M ? M.zone[p.team] : 0, set: v => { if (M) M.zone[p.team] = v; } }); }); S.hero = M.hero; S.rival = M.rival; M.lead = [T[0][0], T[1][0]];
@@ -63,7 +63,7 @@ export function setup(att, first) {
   const T = M.teams[att.team], D = M.teams[1 - att.team]; if (M.side !== att.team) flipWorld(); clearTime(); S.cam = null; Rec.cut(); M.blk = M.aim = null; M.after = false; for (const p of M.all) p.calm(); const ord = [att, ...att.mates]; ord.forEach((p, i) => { p.slot = i; const q = START[i]; p.place(i ? q[0] : rand(-1.2, 1.2), q[1], Math.PI); }); D.forEach((p, i) => { p.slot = i; const q = START[i], z = i ? Math.max(1.5, q[1] - 4.8) : 11; p.place(i ? q[0] * .85 : 0, z, 0); }); S.camJump = true; M.all.forEach(p => { p.ch.clearGhosts(); p.ch.sil(0); p.ch.face(0); p.ch.visible = true; p.ch.auraTo = 0; p.cine = null; p.ai = Object.assign(p.ai, newBrain(), { t: rand(.4, .8), pz: 16 }); if (M.size > 2) p.ch.setLod?.(1); }); hoop.reset(); give(att); btrail.clear(); ball.setGlow(null, 0);
   if (att.team === 1) control(nearest(att, M.teams[0])); assignMarks(1 - att.team); if (att.team === 1 && M.hero.mark !== att) { const o = att.mark, m = M.hero.mark; M.hero.mark = att; att.mark = M.hero; o.mark = m; if (m) m.mark = o; } focus();
   M.clock = M.size > 2 ? 24 : 20; M.live = false; M.wait = first ? .75 : .45; ui.hud.mode(att.team === 0 ? 'off' : 'def'); M.press = null; ui.hud.ring(null); ui.hud.warn(null); ui.hud.target?.(null); S.mode = 'play'; ui.screen('match');
-  if (att.team === 0) { tip('move', 'Стик до упора: спринт. «Дрибл» со свайпом: финты'); if (M.size > 1) tip('pass', '«Пас» отдаёт туда, куда смотрит стик'); } else tip('def', 'Когда он бросает, бей пальцем точно в точку на мяче');
+  if (att.team === 0) { if (M.poss < 1) tip('role', M.hero.spec.name + ', ' + roleOf(M.hero.spec.id).name.toLowerCase() + '. ' + roleOf(M.hero.spec.id).plus); else tip('move', 'Стик до упора: спринт. «Дрибл» со свайпом: финты'); if (M.size > 1) tip('pass', '«Пас» отдаёт туда, куда смотрит стик'); } else tip('def', 'Когда он бросает, бей пальцем точно в точку на мяче');
 }
 export function tip(id, text) { if (M.hints.has(id) || prog.tips?.(id) === false) return; M.hints.add(id); ui.hud.hint(text); later(3.4, () => ui.hud.hint(null)); }
 function wipe(cb) { flash('#ffffff', 1); fx.tear = .12; A.sfx('whoosh', { v: .5 }); cb(); }
@@ -89,7 +89,7 @@ export function flick(dx, dy) {
 export function release(n) { if (!M || n !== 'main') return; const h = M.hero; if (M.press === 'main') { M.press = null; letGo(h); } }
 
 // ---------------------------------------------------------------- offence
-export const inDunk = p => { const d = Math.hypot(p.pos.x, p.pos.z), far = 3.3 + p.sk.dunk * 1.5 + (p.runK > .5 ? .9 : 0); const toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1); return d < 1.7 || (d < far && toward > 1.2); };
+export const inDunk = p => { const d = Math.hypot(p.pos.x, p.pos.z), far = Math.min(6.4, 3.1 + p.sk.dunk * 1.3 + p.R.take + UP.dunk.take(p.up.dunk) + (p.runK > .5 ? .9 : 0)); const toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1); return d < 1.7 || (d < far && toward > 1.2); };
 const SIGN = { ren: 'eastbay360', yuki: 'cradle', kai: 'spin360', kage: 'reverse', ryuga: 'scorpion', mika: 'doubleclutch', bruno: 'elbow', amara: 'cradle', jin: 'windmill', goro: 'hammer2' };
 export function shoot(p, q) {
   const soft = p !== M.hero && !S.auto && Math.random() < (p.sk.dunk < .6 ? .5 : .16); if (inDunk(p) && !soft) return dunk(p, q); const d = Math.hypot(p.pos.x, p.pos.z), toward = -(p.v.x * p.pos.x + p.v.z * p.pos.z) / (d || 1), lat = Math.hypot(p.v.x, p.v.z);
@@ -98,7 +98,11 @@ export function shoot(p, q) {
   if (p === M.hero) tip('ring', 'Отпусти, когда кольцо сожмётся');
   else if (p.team === 1) openAim(p);
 }
-function letGo(p) { if (p.state === 'shoot' && !p.rel && p.want === null) p.want = p.st; else if (p.state === 'dunk' && !p.dk.rel) { p.dk.rel = true; const e = Math.abs(p.dk.u - .57); p.dk.q = e < lerp(.05, .026, M.diff) + p.sk.dunk * .014 ? 2 : e < .12 ? 1 : 0; if (p.dk.q === 2) perfectFx(p); } }
+// how forgiving the release is: role x upgrade x moment
+export function winK(p, three) { const R = p.R; return (three ? R.three : R.mid) * UP.shot.win(p.up.shot) * (p.assist > 0 ? 1.45 : 1) * (R.off > 1 && (p.comboT > 0 || p.sep > 0) ? R.off : 1) * (p.up.shot >= 5 && p.hot >= 2 ? 1.3 : 1); }
+const shotW = p => (.038 + p.sk.shot * .026) * lerp(1.1, .72, M.diff) * winK(p, p.pts === 3) * (p.focus > 0 ? 2.4 : 1 - clamp(contest(p)) * .4) * (p.sep > 0 ? 1.3 : 1) * (p.runK > .5 ? .75 : 1);
+const dunkW = p => (lerp(.05, .026, M.diff) + p.sk.dunk * .014) * (p.up.dunk >= 5 ? 2 : 1 + p.up.dunk * .06);
+function letGo(p) { if (p.state === 'shoot' && !p.rel && p.want === null) p.want = p.st; else if (p.state === 'dunk' && !p.dk.rel) { p.dk.rel = true; const e = Math.abs(p.dk.u - .57); p.dk.q = e < dunkW(p) ? 2 : e < .12 ? 1 : 0; if (p.dk.q === 2) perfectFx(p); } }
 function perfectFx(p) { A.sfx('perfect', { v: 1 }); p.ch.auraK = 1.3; p.ch.headPos(tv); burst('glint', p.ch.palm(-1, tw), { n: 5, col: '#fff', size: .9, life: .4, spd: .2 }); kick(.25, .02, 0, .5); }
 function dunk(p, q) {
   const far = Math.hypot(p.pos.x, p.pos.z), run = Math.hypot(p.v.x, p.v.z), a0 = Math.atan2(p.pos.x, Math.max(.35, p.pos.z)), a = clamp(a0, -1.25, 1.25), D = .47; const cap = .3 + p.sk.dunk * .72 + (p.runK > .5 ? .1 : 0), sg = SIGN[p.spec.id]; let list = PO.DUNKS.filter(k => far >= k.min && far <= k.max && k.power <= cap && !M.dunks.includes(k.name)); if (!list.length) list = PO.DUNKS.slice(0, 2); if (list.length > 3) list = list.filter(k => k.power >= .3); const df = list.find(k => k.name === sg && Math.random() < .4) || pick(list), name = df.name; M.dunks.push(name); if (M.dunks.length > 3) M.dunks.shift(); const fancy = (M.calm = (M.calm || 0) + 1) > 1 && Math.random() < (p.team === 0 ? .22 + df.power * .25 : .14); if (fancy) M.calm = 0;
@@ -121,11 +125,11 @@ export function feint(p, kind, x, z) {
   if (p.cdF > 0 || !p.has || (p.state !== 'move' && !(p.state === 'feint' && p.st > MOVES[p.kind].d * .7))) return; const f = p.foe, d = Math.hypot(p.pos.x, p.pos.z) || 1, ax = -p.pos.x / d, az = -p.pos.z / d;
   if (x === undefined) { x = p.mx; z = p.mz; if (Math.hypot(x, z) < .3) { const q = p.hand < 0 ? 1 : -1; x = -az * q + ax * .3; z = ax * q + az * .3; } } const l = Math.hypot(x, z) || 1; x /= l; z /= l; kind ||= pick(['cross', 'behind', 'spin', 'cross', 'step']); if (kind === 'step' && x * ax + z * az > -.3) { x = -ax; z = -az; } p.fx = x; p.fz = z;
   const rhythm = p.lastF !== undefined && M.t - p.lastF > .3 && M.t - p.lastF < .72, same = p.lastKind === kind && p.comboT > 0; p.lastF = M.t; p.combo = p.comboT > 0 ? p.combo + (same ? .4 : rhythm ? 1.25 : 1) : 1; p.comboT = 1.25; p.cdF = MOVES[kind].d * .75; p.lastKind = kind;
-  const mv = kind === 'cross' && p.combo >= 2 && Math.random() < .5 ? 'doublecross' : kind === 'behind' && p.combo >= 2 && Math.random() < .55 ? 'shamgod' : kind === 'step' && Math.random() < .4 ? 'snatch' : kind; p.kind = mv; p.cdF = MOVES[mv].d * .75; p.from0 = p.hand; p.fs = x * az - z * ax > 0 ? 1 : -1; p.y0 = p.ch.yaw; p.set('feint', .05); if (mv !== 'hesi' && mv !== 'step' && mv !== 'doublecross') p.hand *= -1; if (kind === 'step') p.sep = 1.1; A.sfx('whoosh', { v: .7 }); A.sfx('squeak', { v: .55 }); A.sfx('dash', { v: .35 }); if (kind !== 'legs') for (let i = 0; i < 4; i++) M.seq.push({ d: i * .055, f: () => p.ch.ghost(.32, .7) }); kick(.12, .012, 0, .25); burst('dust', p.pos, { n: 5, spd: 2, size: .25 });
+  const mv = kind === 'cross' && p.combo >= 2 && Math.random() < .5 ? 'doublecross' : kind === 'behind' && p.combo >= 2 && Math.random() < .55 ? 'shamgod' : kind === 'step' && Math.random() < .4 ? 'snatch' : kind; p.kind = mv; p.cdF = MOVES[mv].d * (p.R.ankle > 1.5 ? .55 : .75); p.from0 = p.hand; p.fs = x * az - z * ax > 0 ? 1 : -1; p.y0 = p.ch.yaw; p.set('feint', .05); if (mv !== 'hesi' && mv !== 'step' && mv !== 'doublecross') p.hand *= -1; if (kind === 'step') p.sep = 1.1; A.sfx('whoosh', { v: .7 }); A.sfx('squeak', { v: .55 }); A.sfx('dash', { v: .35 }); if (kind !== 'legs') for (let i = 0; i < 4; i++) M.seq.push({ d: i * .055, f: () => p.ch.ghost(.32, .7) }); kick(.12, .012, 0, .25); burst('dust', p.pos, { n: 5, spd: 2, size: .25 });
   if (p === M.hero) { const n = Math.floor(p.combo); ui.hud.toast(NAMES[mv] + (n > 1 ? ' x' + n : ''), { col: rhythm ? p.spec.c2 : '#ffffff', dur: 700 }); if (rhythm) gain(p, .025); style(kind === p.prevKind ? 20 : 45 * (rhythm ? 1.6 : 1)); p.prevKind = kind; }
   const D = d2(p.pos, f.pos); if (D < 2.6 && f.state !== 'fall') {
-    if (f.state === 'steal') f.cdS = Math.max(f.cdS, 1.1); const punished = f.state === 'wind' || (f.state === 'steal' && f.st < .3) || f.state === 'block', odds = [0, .07, .26, .46, .62][Math.min(4, Math.floor(p.combo))] * (kind === 'step' || kind === 'hesi' ? 1.2 : 1) * (f.team === 1 ? 1 - M.diff * .5 : lerp(.12, .34, M.diff));
-    if (punished || Math.random() < odds) ankles(p, f, punished); else { f.lag = f.team === 1 ? lerp(.42, .2, M.diff) : 0; gain(p, .07); }
+    if (f.state === 'steal') f.cdS = Math.max(f.cdS, 1.1); const punished = f.state === 'wind' || (f.state === 'steal' && f.st < .3) || f.state === 'block', odds = [0, .07, .26, .46, .62][Math.min(4, Math.floor(p.combo))] * (kind === 'step' || kind === 'hesi' ? 1.2 : 1) * (f.team === 1 ? 1 - M.diff * .5 : lerp(.12, .34, M.diff)) * p.R.ankle * f.R.feet;
+    if (punished || Math.random() < odds) ankles(p, f, punished); else { f.lag = f.team === 1 ? lerp(.42, .2, M.diff) * p.R.lag : .16 * (p.R.lag - 1); gain(p, .07); }
   }
 }
 export function ankles(p, f, clean, quiet) {
@@ -139,16 +143,16 @@ export function block(p, far) {
   if (p.cdJ > 0 || p.busy()) return false; const f = p.foe, D = d2(p.pos, f.pos); p.swat = 0; p.set('block', .05); p.cdJ = 1.05; p.fx = p.fz = 0; const max = far ? 13 : 7; if (D < (far || 3) && (f.has || far)) { const tz = f.state === 'dunk' ? tv.set(f.dk.x1, 0, f.dk.z1 + .55) : tv.copy(f.pos).add(tw.set(-f.pos.x, 0, -f.pos.z).normalize().multiplyScalar(.75)); p.fx = (tz.x - p.pos.x) / .32; p.fz = (tz.z - p.pos.z) / .32; const l = Math.hypot(p.fx, p.fz); if (l > max) { p.fx *= max / l; p.fz *= max / l; } } else { p.fx = p.v.x; p.fz = p.v.z; } A.sfx('whoosh', { v: .5 }); return true;
 }
 // ---- precise targets: the finger has to land on the point while the ring closes
-const REACH = 3.7;
+const REACH = 3.7, reach = h => REACH + h.R.block + UP.def.reach(h.up.def);
 function openAim(p) { // an opponent goes up: offer the point if the hero can get there
   if (p.focus > 0) return;
-  let h = M.hero, D = d2(h.pos, p.pos), by = h; if (D >= REACH || h.state === 'fall') { const m = nearest(p, M.teams[0]), dm = d2(m.pos, p.pos); if (m !== h && dm < 2.6 && m.state === 'move') { by = m; D = dm; } } h = by; if (S.auto) { if (D < REACH && !h.busy()) M.aim = { kind: 'block', by, who: p, D, auto: rand(-.3, .3) }; return; }
-  if (D < REACH && h.state !== 'fall') { M.aim = { kind: 'block', by, who: p, D }; slow(p.state === 'dunk' ? .62 : lerp(.5, .66, M.diff), .5, false); A.sfx('targetOn', { v: .7 }); tip('block', 'Бей точно в точку, когда кольцо сойдётся'); } else if (D < 7) tip('close', 'Далеко. Сокращай дистанцию «Рывком»');
+  let h = M.hero, D = d2(h.pos, p.pos), by = h; if (D >= reach(h) || h.state === 'fall') { const m = nearest(p, M.teams[0]), dm = d2(m.pos, p.pos); if (m !== h && dm < 2.6 && m.state === 'move') { by = m; D = dm; } } h = by; if (S.auto) { if (D < reach(h) && !h.busy()) M.aim = { kind: 'block', by, who: p, D, auto: rand(-.3, .3) }; return; }
+  if (D < reach(h) && h.state !== 'fall') { M.aim = { kind: 'block', by, who: p, D }; slow(p.state === 'dunk' ? .62 : lerp(.5, .66, M.diff), .5, false); A.sfx('targetOn', { v: .7 }); tip('block', 'Бей точно в точку, когда кольцо сойдётся'); } else if (D < 7) tip('close', 'Далеко. Сокращай дистанцию «Рывком»');
 }
 const aimT = () => { const a = M.aim, p = a.who; if (a.kind === 'block') return p.state === 'shoot' ? p.st / .52 : p.state === 'dunk' ? (p.dk.u - .1) / .42 : 9; if (a.kind === 'rebound') return a.t / a.T; return a.t / a.T; };
 function stepAim(dt) {
   let a = M.aim; const h = M.hero; if (a) { a.t = (a.t || 0) + dt; const t = aimT(); if (a.kind === 'block' && (t > 1.35 || !['shoot', 'dunk'].includes(a.who.state) || a.who.dk?.slam && a.who.state === 'dunk')) a = M.aim = null; else if (a.kind === 'rebound' && (!S.loose || t > 1.3)) a = M.aim = null; else if (a.kind === 'alley' && B.st !== 'pass') a = M.aim = null; else if (a.auto !== undefined && t > 1 + a.auto) { tap({ hit: Math.random() < .5, d: rand(.1, .9), t }); a = M.aim; } }
-  if (!a && S.loose && B.hit && !B.dead && B.v.y < 0 && ball.pos.y > 2.2 && !h.busy() && d2(h.pos, ball.pos) < 3.6 && B.reb !== M.poss) { B.reb = M.poss; const T = Math.max(.28, (-B.v.y + Math.sqrt(Math.max(0, B.v.y * B.v.y + 2 * G * (ball.pos.y - 2.3)))) / G); a = M.aim = { kind: 'rebound', who: null, t: 0, T, auto: S.auto ? rand(-.2, .2) : undefined }; if (!S.auto) { slow(.6, .3, false); A.sfx('targetOn', { v: .5, rate: 1.2 }); tip('reb', 'Подбор: тоже бей в точку на мяче'); } }
+  if (!a && S.loose && B.hit && !B.dead && B.v.y < 0 && ball.pos.y > 2.2 && !h.busy() && d2(h.pos, ball.pos) < 3.2 * Math.max(.9, h.R.reb ** .7) && B.reb !== M.poss) { B.reb = M.poss; const T = Math.max(.28, (-B.v.y + Math.sqrt(Math.max(0, B.v.y * B.v.y + 2 * G * (ball.pos.y - 2.3)))) / G); a = M.aim = { kind: 'rebound', who: null, t: 0, T, auto: S.auto ? rand(-.2, .2) : undefined }; if (!S.auto) { slow(.6, .3, false); A.sfx('targetOn', { v: .5, rate: 1.2 }); tip('reb', 'Подбор: тоже бей в точку на мяче'); } }
   if (a && !S.auto) { const [x, y] = toScr(ball.pos); ui.hud.target?.({ x, y, t: clamp(aimT()), r: 46, kind: a.kind }); } else ui.hud.target?.(null);
 }
 export function tap({ hit, d = 1 }) {
@@ -156,7 +160,7 @@ export function tap({ hit, d = 1 }) {
   if (a.kind === 'alley') { B.alley = q; A.sfx(q === 2 ? 'targetPerfect' : q ? 'targetHit' : 'targetMiss'); return; }
   if (a.kind === 'rebound') { if (!q) { A.sfx('targetMiss'); block(h); return; } h.set('block', .05); h.cdJ = .8; const T = .16; h.fx = clamp((ball.pos.x - h.pos.x) / T, -14, 14); h.fz = clamp((ball.pos.z - h.pos.z) / T, -14, 14); A.sfx(q === 2 ? 'targetPerfect' : 'targetHit'); B.claim = h; later(T, () => { B.claim = null; if (!S.loose || h.state !== 'block') return; grab(h, true); if (q === 2) { style(120, 'ПОДБОР'); gain(h, .08); } }); return; }
   const p = a.who; if (q && a.by && a.by !== h) control(a.by); h = M.hero; if (['fall', 'steal'].includes(h.state)) return; h.set('move', .04); h.cdJ = 0; if (!q) { A.sfx('targetMiss'); block(h); p.freeLook = 1; ui.hud.toast(!hit ? 'Мимо точки' : t < 1 ? 'Рано' : 'Поздно', { col: '#ffffff' }); return; }
-  A.sfx(q === 2 ? 'targetPerfect' : 'targetHit'); block(h, REACH + 1); for (let i = 0; i < 3; i++) later(i * .04, () => h.ch.ghost(.3, .8)); M.blk = { by: h, q, who: p }; if (p.state === 'shoot' && p.rel && !p.has) return resolveBlk(p);
+  A.sfx(q === 2 ? 'targetPerfect' : 'targetHit'); block(h, reach(h) + 1); for (let i = 0; i < 3; i++) later(i * .04, () => h.ch.ghost(.3, .8)); M.blk = { by: h, q, who: p }; if (p.state === 'shoot' && p.rel && !p.has) return resolveBlk(p);
 }
 function resolveBlk(o) { // called at the release or the slam
   const b = M.blk; if (!b || b.who !== o) return false; M.blk = null; const h = b.by; h.stat.pblock = (h.stat.pblock || 0) + (b.q === 2 ? 1 : 0); if (b.q === 2) { blocked(h, o, true); later(.32, () => { if (S.loose) { word('ЗАБРАЛ', { font: 'dela', size: .6, y: .2, col: h.spec.c2, stroke: h.spec.ink, dur: .6, anim: 'zoom' }); grab(h); } }); style(300, 'ИДЕАЛЬНЫЙ БЛОК'); } else { blocked(h, o, true); style(150, 'БЛОК'); } return true;
@@ -168,9 +172,9 @@ export function dash(p) {
 }
 export function steal(p) {
   const f = M.holder; if (p.cdS > 0 || p.busy()) return; if (!f || f.team === p.team) { p.cdS = .5; p.set('steal', .04); p.fx = Math.sin(p.ch.yaw); p.fz = Math.cos(p.ch.yaw); return; } dir2(p.pos, f.pos, tv); p.fx = tv.x; p.fz = tv.z; p.cdS = .95; p.set('steal', .04); A.sfx('whoosh', { v: .5, rate: 1.2 });
-  later(.12, () => { if (f.safe > 0 && d2(p.pos, f.pos) < 2) { p.lag = .5; return; } if (!f.has || d2(p.pos, f.pos) > 1.75 || (f.state !== 'move' && f.state !== 'pump')) { if (f.state === 'feint' && d2(p.pos, f.pos) < 2.2 && p.team === 0 && Math.random() < .35 + M.diff * .4) ankles(f, p, true); return; } const ch = p === M.hero ? (f.exposed > 0 ? .9 : .5 + p.sk.def * .15 - M.diff * .28) : p.team === 0 ? .35 : lerp(.35, .8, M.diff); if (Math.random() < ch) stolen(p, f); else p.lag = .5; });
+  later(.12, () => { if (f.safe > 0 && d2(p.pos, f.pos) < 2) { p.lag = .5; return; } if (!f.has || d2(p.pos, f.pos) > 1.75 || (f.state !== 'move' && f.state !== 'pump')) { if (f.state === 'feint' && d2(p.pos, f.pos) < 2.2 && p.team === 0 && Math.random() < .35 + M.diff * .4) ankles(f, p, true); return; } const ch = p === M.hero ? (f.exposed > 0 ? .9 : (.5 + p.sk.def * .15 - M.diff * .28) * p.R.steal + UP.def.steal(p.up.def)) : p.team === 0 ? .35 : lerp(.35, .8, M.diff) * p.R.steal; if (Math.random() < ch) stolen(p, f); else p.lag = .5; });
 }
-export function stolen(p, f) { p.stat.steal++; gain(p, .26); give(p); f.lag = .8; f.set('move', .1); A.sfx('steal'); A.sfx('impact', { v: .5 }); turnover(p); inkHit(p.spec.c2); hitstop(.06); slow(.4, .3); kick(.5, .025, .06, .6); word('ОТБОР', { font: 'dela', size: .7, y: .32, rot: .06, col: '#fff', stroke: p.spec.c1, dur: .65, anim: 'slam' }); sfxText('バシッ', { col: p.spec.c2, side: 1 }); burst('spark', ball.pos, { n: 18, col: p.spec.c2, spd: 7, life: .35 }); Rec.mark('steal', p, 2, 0); }
+export function stolen(p, f) { p.stat.steal++; if (p.up.def >= 5) p.haste = 2; gain(p, .26); give(p); f.lag = .8; f.set('move', .1); A.sfx('steal'); A.sfx('impact', { v: .5 }); turnover(p); inkHit(p.spec.c2); hitstop(.06); slow(.4, .3); kick(.5, .025, .06, .6); word('ОТБОР', { font: 'dela', size: .7, y: .32, rot: .06, col: '#fff', stroke: p.spec.c1, dur: .65, anim: 'slam' }); sfxText('バシッ', { col: p.spec.c2, side: 1 }); burst('spark', ball.pos, { n: 18, col: p.spec.c2, spd: 7, life: .35 }); Rec.mark('steal', p, 2, 0); }
 function turnover(p) { if (M.side !== p.team) { flipWorld(); assignMarks(1 - p.team); } M.clock = M.size > 2 ? 24 : 20; M.poss++; M.aim = M.blk = null; if (p.team === 1) { if (M.hero.state === 'fall') control(nearest(p, M.teams[0])); } focus(); ui.hud.mode(p.team === 0 ? 'off' : 'def'); ui.hud.ring(null); ui.hud.warn(null); M.press = null; }
 function grab(p, high) { const was = M.side; give(p); if (!high) p.set('move', .12); A.sfx('rebound', { v: .5 }); if (was !== p.team) turnover(p); else { M.clock = Math.max(M.clock, 14); M.poss++; ui.hud.mode(p.team === 0 ? 'off' : 'def'); } if (p.team === 0) ui.hud.toast(was === 0 ? 'Подобрали' : 'Наш мяч', { col: M.hero.spec.c2 }); }
 
@@ -188,7 +192,7 @@ export function pass(p, m) {
   p.set('pass', .05); p.pk = Math.abs(p.pos.x) + D > 9 ? 'passOver' : pick(['passChest', 'passNoLook', 'passChest']); p.pdir = Math.atan2(m.pos.x - p.pos.x, m.pos.z - p.pos.z); p.passTo = m; p.alley = alley; A.sfx('whoosh', { v: .4 });
 }
 function throwBall(p) {
-  const m = p.passTo; if (!p.has || !m) return; p.has = false; M.holder = null; p.ch.palm(-1, ball.pos); const al = p.alley, D = d2(p.pos, m.pos), T = Math.max(al ? .55 : .17, D / (al ? 11 : 18)); B.st = 'pass'; B.who = p; B.to = m; B.t = 0; B.T = T; B.tx = al ? m.pos.x * .3 : m.pos.x + m.v.x * T * .85; B.tz = al ? Math.max(.75, m.pos.z * .3) : m.pos.z + m.v.z * T * .85; const ty = al ? 3.0 : 1.35; B.v.set((B.tx - ball.pos.x) / T, (ty - ball.pos.y) / T + G * T / 2, (B.tz - ball.pos.z) / T); B.from = (B.from || V()).copy(ball.pos); B.wall = al ? null : inWay(p, m); B.tried = new Set(); B.alley = undefined; B.isAlley = al; S.loose = false; btrail.clear(); trailCol('#ffffff', p.spec.c2, .09, false); A.sfx('pass', { v: .8 }); p.stat.pass = (p.stat.pass || 0) + 1; if (p.team === 0) control(m); focus();
+  const m = p.passTo; if (!p.has || !m) return; p.has = false; M.holder = null; p.ch.palm(-1, ball.pos); const al = p.alley, D = d2(p.pos, m.pos), T = Math.max(al ? .55 : .17, D / (al ? 11 : 18)); B.st = 'pass'; B.who = B.pas = p; B.to = m; B.t = 0; B.T = T; B.tx = al ? m.pos.x * .3 : m.pos.x + m.v.x * T * .85; B.tz = al ? Math.max(.75, m.pos.z * .3) : m.pos.z + m.v.z * T * .85; const ty = al ? 3.0 : 1.35; B.v.set((B.tx - ball.pos.x) / T, (ty - ball.pos.y) / T + G * T / 2, (B.tz - ball.pos.z) / T); B.from = (B.from || V()).copy(ball.pos); B.wall = al ? null : inWay(p, m); B.tried = new Set(); B.alley = undefined; B.isAlley = al; S.loose = false; btrail.clear(); trailCol('#ffffff', p.spec.c2, .09, false); A.sfx('pass', { v: .8 }); p.stat.pass = (p.stat.pass || 0) + 1; if (p.team === 0) control(m); focus();
   if (al) { m.ai.cutting = 0; m.set('move', .05); m.alleyGo = 1; dunk(m, p.team === 0 ? undefined : 1); m.dk.alley = true; m.dk.dur = Math.max(.92, T / .42); if (p.team === 0) { M.aim = { kind: 'alley', who: m, t: 0, T, auto: S.auto ? rand(-.2, .2) : undefined }; slow(.5, .5); A.sfx('alley'); word('АЛЛЕЙ', { font: 'dela', size: .6, y: .36, col: '#fff', stroke: p.spec.c1, dur: .5, anim: 'slam' }); } }
 }
 function cut(o) { o.stat.steal++; give(o); if (o.state !== 'dash') o.set('move', .1); A.sfx('steal'); inkHit(o.spec.c2); hitstop(.05); kick(.4, .02, .05, .5); word('ПЕРЕХВАТ', { font: 'dela', size: .7, y: .32, col: '#fff', stroke: o.spec.c1, dur: .65, anim: 'slam' }); gain(o, .2); Rec.mark('steal', o, 2, 0); turnover(o); }
@@ -200,7 +204,7 @@ function stepPass(dt) { // the ball homes in on the hands: only a man in the way
   if (B.t > .05 && u < .92) for (const o of B.who.opps) { if (o !== M.hero || o === w || B.tried.has(o) || o.state !== 'steal' && o.state !== 'dash' && o.state !== 'grab') continue; if (Math.hypot(o.pos.x - b.x, o.pos.z - b.z) < 1) { B.tried.add(o); return cut(o); } }
   if (u < 1) return;
   if (al && m.state === 'dunk') { const q = m.team === 0 ? B.alley ?? 1 : 1; B.st = 'held'; B.who = m; m.has = true; M.holder = m; m.dk.q = q === 2 ? 2 : 1; m.dk.rel = true; m.stat.alley = (m.stat.alley || 0) + 1; B.isAlley = false; focus(); return; }
-  const f = m.hand; give(m); m.hand = f; m.catchT = .22; m.ai.t = rand(.15, .5); A.sfx('catch', { v: .7 }); if (m.state !== 'move') m.set('move', .12);
+  const f = m.hand; give(m); m.hand = f; m.catchT = .22; if (B.pas?.R.assist) { m.assist = 2.6; m.ch.auraK = .8; if (m === M.hero) ui.hud.toast('Заряжен пасом', { col: B.pas.spec.c2, dur: 900 }); } m.ai.t = rand(.15, .5); A.sfx('catch', { v: .7 }); if (m.state !== 'move') m.set('move', .12);
 }
 function blocked(d, o, big) {
   if (d.state !== 'block') { d.set('block', .05); d.st = .24; d.fx = d.fz = 0; }
@@ -211,12 +215,12 @@ function blocked(d, o, big) {
 export function gain(p, k) { const was = p.zone; p.zone = clamp(p.zone + k * [1, 1, .85, .75, .7, .6][M.size] * (p.team === 0 ? lerp(.85, .62, M.diff) : .5 + M.diff * .5)); if (p.team === 0) style(k * 400, null, p); if (p.team === 0 && was < 1 && p.zone >= 1) { A.sfx('charge', { v: 1 }); A.sfx('heartbeat', { v: 1 }); p.ch.auraK = 1.4; flash(p.spec.aura, .35); word('ЗОНА', { font: 'dela', size: .7, y: .3, col: p.spec.auraB, stroke: p.spec.ink, dur: .8, anim: 'zoom' }); kick(.4, .03); tip('ult', 'Зона полна. Жми «' + p.spec.kanji + '»'); } }
 
 // ---------------------------------------------------------------- release, flight
-function contest(p) { const f = nearest(p, p.opps), D = d2(p.pos, f.pos); if (f.state === 'fall' || f.state === 'steal') return 0; return clamp(1.25 - D * .5) * (f.airborne() ? 1.1 : .45) * (.7 + (f.sk?.def ?? .5) * .5) - (p.freeLook ? .4 : 0); }
+function contest(p) { const f = nearest(p, p.opps), D = d2(p.pos, f.pos); if (f.state === 'fall' || f.state === 'steal') return 0; return clamp(1.25 - D * .5) * (f.airborne() ? 1.1 : .45) * (.7 + (f.sk?.def ?? .5) * .5) * f.R.cont - (p.freeLook ? .4 : 0); }
 function launch(p) {
   const f = p.foe, d = p.d0, st = p.sk; p.ch.palm(-1, ball.pos); if (p.kindS === 'cannon') { p.ch.palm(1, tv); ball.pos.lerp(tv, .5); }
   if (resolveBlk(p)) return; // block check
-  const sure = p.focus > 0; p.focus = 0; const wl = !sure && p.opps.find(o => o.wall > 0 && d2(p.pos, o.pos) < 2.7 && o.state !== 'fall'); if (wl && Math.random() < .85) return blocked(wl, p); const g = !sure && p.opps.find(o => o !== M.hero && o.airborne() && d2(p.pos, o.pos) < 1.75); if (g && Math.random() < (p.q === 2 ? .3 : .9)) return blocked(g, p);
-  let q = p.q, make; const c = sure ? -.3 : clamp(contest(p), -.4, 1.2); p.freeLook = 0; M.holder = null; if (q === 2) make = true; else if (q === 1) make = Math.random() < clamp((p.team === 0 ? lerp(.84, .64, M.diff) : .84) + st.shot * .08 - c * .42 - Math.max(0, d - 6.7) * .09); else make = Math.random() < clamp((p.team === 0 ? lerp(.3, .12, M.diff) : .3) + st.shot * .1 - c * .3 - Math.max(0, d - 5) * .06);
+  const sure = p.focus > 0; p.focus = 0; const wl = !sure && p.opps.find(o => o.wall > 0 && d2(p.pos, o.pos) < 2.7 && o.state !== 'fall'); if (wl && Math.random() < .85) return blocked(wl, p); const g = !sure && p.opps.find(o => o !== M.hero && o.airborne() && d2(p.pos, o.pos) < 1.75 + o.R.block * .5); if (g && Math.random() < (p.q === 2 ? .3 : .9)) return blocked(g, p);
+  let q = p.q, make; const c = sure ? -.3 : clamp(contest(p), -.4, 1.2); p.freeLook = 0; M.holder = null; if (q === 2) make = true; else if (q === 1) make = Math.random() < clamp((p.team === 0 ? lerp(.84, .64, M.diff) : .84) + st.shot * .08 + (winK(p, p.pts === 3) - 1) * .16 - c * .42 - Math.max(0, d - 6.7) * .09); else make = Math.random() < clamp((p.team === 0 ? lerp(.3, .12, M.diff) : .3) + st.shot * .1 + (winK(p, p.pts === 3) - 1) * .1 - c * .3 - Math.max(0, d - 5) * .06);
   p.has = false; B.who = p; B.st = 'shot'; B.make = make; B.hit = false; B.through = false; B.t = 0; B.pts = p.pts; B.q = q; S.loose = false; const apex = Math.max(ball.pos.y + .5, RIM.y + .9 + d * .2 + (p.kindS === 'cannon' ? 2.4 : 0) + (q === 2 ? .5 : 0));
   tx.copy(HOOP); if (!make) { const a = Math.atan2(ball.pos.x, ball.pos.z) + (Math.random() < .5 ? 0 : Math.PI) + rand(-.5, .5), r = rand(.21, .33); tx.x += Math.sin(a) * r; tx.z += Math.cos(a) * r; }
   const vy = Math.sqrt(2 * G * (apex - ball.pos.y)), T = vy / G + Math.sqrt(2 * (apex - RIM.y) / G); B.v.set((tx.x - ball.pos.x) / T, vy, (tx.z - ball.pos.z) / T); B.T = T; ball.spin.set(-9, 0, 0);
@@ -253,7 +257,7 @@ function ballStep(dt) {
   }
   ball.spin.multiplyScalar(Math.exp(-.4 * dt));
 }
-function loose() { if (B.st === 'shot' && !B.hit) { B.hit = true; B.t = 0; B.st = 'free'; S.loose = true; btrail.on = false; ball.setGlow(null, 0); if (S.cam && B.q === 2) S.cam = null;  } }
+function loose() { if (B.st === 'shot' && !B.hit) { if (B.who) B.who.hot = 0; B.hit = true; B.t = 0; B.st = 'free'; S.loose = true; btrail.on = false; ball.setGlow(null, 0); if (S.cam && B.q === 2) S.cam = null;  } }
 function through() {
   const p = B.who; M.aim = null; ui.hud.target?.(null); if (p?.team === 0 && !B.dead) style(B.pts * 60 * (B.q === 2 ? 1.6 : 1), B.q === 2 ? 'ИДЕАЛЬНО' : null); B.through = true; if (B.dead || !p) return; B.st = 'net'; S.loose = false; const perfect = B.q === 2, three = B.pts === 3; hoop.swish(perfect ? 1 : .7); A.sfx('swish', { v: 1 }); focusPost(HOOP); B.v.y = Math.max(B.v.y, -7) * .55;
   if (perfect || three) { A.sfx('impact', { v: .9 }); inkHit(p.spec.c2); hitstop(.08); slow(.3, .55); kick(.8, .04, .12, 1); ring(HOOP, { col: p.spec.auraB, r: 2.6, life: .5, axis: 'y', width: .25 }); ring(HOOP, { col: p.spec.aura, r: 1.6, life: .35, axis: 'y', width: .3 }); elem(p, HOOP, 26); word(three ? pick(['ТРИ', 'ИЗ КОСМОСА', 'ЧИСТО']) : pick(['ЧИСТО', 'ИДЕАЛЬНО']), { font: 'dela', size: .85, y: .36, rot: -.05, col: '#fff', stroke: p.spec.c1, dur: .95, anim: 'slam' }); sfxText('スパッ', { col: p.spec.c2, side: pick([-1, 1]) }); }
@@ -275,7 +279,7 @@ function slamDown(p) {
 const RANK = { ult: 9, poster: 7, dunk: 5, three: 5, perfect: 4, shot: 1 };
 export function scored(p, pts, kind) {
   if (M.over) return; M.live = false; const i = p.team; M.score[i] += pts; M.lead[i] = p; if (i === 0) bank(); M.aim = M.blk = null; p.stat.pts += pts; ui.hud.score(M.score[0], M.score[1], i); ui.hud.ring(null); ui.hud.warn(null); ui.hud.hint(null); M.press = null; court.hype(kind === 'shot' ? .5 : 1); A.sfx('cheer', { v: kind === 'shot' ? .4 : .8, delay: .15 }); if (kind !== 'ult') gain(p, { poster: .4, dunk: .28, three: .28, perfect: .22, shot: .12 }[kind]);
-  if (kind !== 'ult') Rec.mark(kind, p, RANK[kind] + (p.team === 0 ? 2 : 0), 0, pts); const win = M.score[i] >= M.target; M.after = true; M.afterT = M.t;
+  if (kind !== 'ult') Rec.mark(kind, p, RANK[kind] + (p.team === 0 ? 2 : 0), 0, pts); const win = M.score[i] >= M.target; M.after = true; M.afterT = M.t; if (kind !== 'ult') p.hot = (p.hot || 0) + 1;
   if (M.rd && (M.rd.gold || M.rd.t <= 0)) { later(1.2, endRound); return; }
   if (win) { M.over = true; later(1.15, () => finish(p)); return; }
   later(kind === 'shot' ? 1.0 : 1.35, () => { if (S.mode !== 'cine') celebrate(p); });
@@ -320,23 +324,23 @@ const holderClock = dt => { const p = M.holder; if (!p && B.st !== 'pass') retur
 function stepShot(p) { // release timing
   const auto = p !== M.hero || S.auto; if (!p.rel) {
     if (p.want === null && (auto ? p.st >= (p === M.hero ? p.sl : .52) : p.st > .86)) p.want = p.st;
-    if (p.want !== null && p.st >= .46) { p.rel = true; p.relSt = p.st; p.relClip = .5; p.relT = p.want; if (p.q === undefined) { const e = Math.abs(p.want - .56), w = (.038 + p.sk.shot * .026) * lerp(1.1, .72, M.diff) * (p.focus > 0 ? 2.4 : 1 - clamp(contest(p)) * .4) * (p.sep > 0 ? 1.5 : 1) * (p.runK > .5 ? .7 : 1); p.q = e < w ? 2 : e < .13 ? 1 : 0; } p.launch = .035; }
+    if (p.want !== null && p.st >= .46) { p.rel = true; p.relSt = p.st; p.relClip = .5; p.relT = p.want; if (p.q === undefined) { const e = Math.abs(p.want - .56), w = shotW(p); p.q = e < w ? 2 : e < Math.max(.13, w * 1.5) ? 1 : 0; } p.launch = .035; }
   } else if (p.launch > 0) { p.launch -= M.dt; if (p.launch <= 0 && p.has) { launch(p); if (p.team) ui.hud.warn(null); } }
 }
 function stepDunk(p) {
   const d = p.dk, h = M.hero, mine = p.team === 0; if (d.q >= 0 && !d.rel && d.u > .57) { d.rel = true; if (d.q === 2) perfectFx(p); } if (d.q < 0 && !d.alley && !d.rel && d.u > .72) { d.rel = true; d.q = 0; M.press = null; }
   if (d.cut === 0 && d.u > .36) { d.cut = 1; if (d.fancy) { if (mine || !M.aim) slow(mine ? .3 : .42, mine ? .62 : .34); } else if (mine) slow(.62, .3, false); for (let i = 0; i < 3; i++) later(i * .1, () => p.ch.ghost(.3, .6)); fx.linesHold = .5; p.ch.auraTo = .9; if (mine && !d.alley && d.fancy) { const s = p.spec; later(.14, () => { if (p.state !== 'dunk') return; setVoid(pick([0, 1]), s.voidA, s.voidB, s.voidC, rand(-.6, .6)); hoop.visible = false; M.all.forEach(q => { q.ch.visible = q === p; }); A.sfx('reverse', { v: .5 }); }); } }
   if (d.cut === 1 && d.u > .6) { d.cut = 2; endVoid(); fx.linesHold = 0; p.ch.auraTo = 0; }
-  if (!d.slam && p.has && d.u >= PO.SLAM - .015) { if (resolveBlk(p)) return; const g = p.opps.find(o => o !== h && o.airborne() && d2(o.pos, p.pos) < 1.9) || p.opps.find(o => o.wall > 0 && o.state !== 'fall' && d2(o.pos, p.pos) < 2.4); if (g && Math.random() < (d.q === 2 ? lerp(.12, .32, M.diff) : .85)) blocked(g, p); else slamDown(p); ui.hud.warn(null); }
+  if (!d.slam && p.has && d.u >= PO.SLAM - .015) { if (resolveBlk(p)) return; const g = p.opps.find(o => o !== h && o.airborne() && d2(o.pos, p.pos) < 1.9 + o.R.block * .4) || p.opps.find(o => o.wall > 0 && o.state !== 'fall' && d2(o.pos, p.pos) < 2.4); if (g && Math.random() < (d.q === 2 ? lerp(.12, .32, M.diff) : .85) * (1 - clamp(p.R.thru + UP.dunk.thru(p.up.dunk), 0, .85))) blocked(g, p); else slamDown(p); ui.hud.warn(null); }
 }
 const endVoid = () => { if (inVoid()) { setVoid(null); flash('#fff', .5); } hoop.visible = true; M.all.forEach(q => { q.ch.visible = true; }); };
 function rams() { // Ren goes through people
   for (const p of M.all) if (p.ram > 0) for (const f of p.opps) if (f.state !== 'fall' && f.y < .3 && d2(f.pos, p.pos) < 1.15) { p.ram = 0; p.fx = Math.sign(f.pos.x - p.pos.x) * -.8 || .8; ankles(p, f, true, true); p.boost = .6; break; }
 }
 function bodies() { // nobody walks through anybody; the ball handler is slowed by contact
-  const L = M.all; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.y > .3 || b.y > .3 || a.state === 'fall' || b.state === 'fall' || a.state === 'dash' || b.state === 'dash') continue; const x = a.pos.x - b.pos.x, z = a.pos.z - b.pos.z, D = Math.hypot(x, z), R = a.team === b.team ? .85 : .72; if (D >= R || D < .001) continue; const k = (R - D) / D, w = a.has ? (a.state === 'feint' ? .3 : .72) : b.has ? 1 - (b.state === 'feint' ? .3 : .72) : .5; a.pos.x += x * k * w; a.pos.z += z * k * w; b.pos.x -= x * k * (1 - w); b.pos.z -= z * k * (1 - w); const at = a.has ? a : b.has ? b : null; if (at && a.team !== b.team && at.state === 'move') at.v.multiplyScalar(.86); }
+  const L = M.all; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.y > .3 || b.y > .3 || a.state === 'fall' || b.state === 'fall' || a.state === 'dash' || b.state === 'dash') continue; const x = a.pos.x - b.pos.x, z = a.pos.z - b.pos.z, D = Math.hypot(x, z), R = a.team === b.team ? .85 : .72; if (D >= R || D < .001) continue; const k = (R - D) / D, w = a.has ? (a.state === 'feint' ? .3 : clamp(.72 / a.R.body, .2, .85)) : b.has ? 1 - (b.state === 'feint' ? .3 : clamp(.72 / b.R.body, .2, .85)) : clamp(.5 * b.R.body / a.R.body, .2, .8); a.pos.x += x * k * w; a.pos.z += z * k * w; b.pos.x -= x * k * (1 - w); b.pos.z -= z * k * (1 - w); const at = a.has ? a : b.has ? b : null; if (at && a.team !== b.team && at.state === 'move') at.v.multiplyScalar(.86 ** (1 / at.R.body ** 2)); }
 }
-function pickup() { let b = null, bd = .9; for (const p of M.all) { if (p.busy() || B.claim && B.claim !== p) continue; const D = d2(p.pos, ball.pos); if (D < bd) { bd = D; b = p; } } if (b && !(B.block > 0) && B.t > .12 && ball.pos.y < 2.35) grab(b); }
+function pickup() { let b = null, bd = .9; for (const p of M.all) { if (p.busy() || B.claim && B.claim !== p) continue; const D = d2(p.pos, ball.pos) / p.R.reb; if (D < bd) { bd = D; b = p; } } if (b && !(B.block > 0) && B.t > .12 && ball.pos.y < 2.35) grab(b); }
 const ringList = [], arrows = [];
 function markers(dt) {
   const h = M.hero; ringList.length = arrows.length = 0; if (S.mode !== 'play' || M.over || S.cam && !M.aim) { marks.hide(); ui.hud.marks?.([]); return; } ringList.push({ p: h, col: '#ffffff', big: true }); const mate = h.has && M.size > 1 ? pickMate(h) : null;
@@ -370,8 +374,8 @@ export function updateMatch(dt, rdt) {
 }
 const scr = V(); const toScr = v => { scr.copy(v).project(camera); return [(scr.x * .5 + .5) * innerWidth, (.5 - scr.y * .5) * innerHeight]; };
 function hudRing(h, r) {
-  if (h.state === 'shoot' && !h.rel && M.press) { h.ch.headPos(tv); const [x, y] = toScr(tv); ui.hud.ring({ x, y, t: clamp(h.st / .9), target: .56 / .9, ok: .09 }); }
-  else if (h.state === 'dunk' && !h.dk.rel && !h.dk.alley) { h.ch.chestPos(tv); const [x, y] = toScr(tv); ui.hud.ring({ x, y, t: clamp((h.dk.u - .1) / .72), target: (.57 - .1) / .72, ok: .1 }); } else ui.hud.ring(null);
+  if (h.state === 'shoot' && !h.rel && M.press) { h.ch.headPos(tv); const [x, y] = toScr(tv); ui.hud.ring({ x, y, t: clamp(h.st / .9), target: .56 / .9, w: shotW(h) * 200 }); }
+  else if (h.state === 'dunk' && !h.dk.rel && !h.dk.alley) { h.ch.chestPos(tv); const [x, y] = toScr(tv); ui.hud.ring({ x, y, t: clamp((h.dk.u - .1) / .72), target: (.57 - .1) / .72, w: dunkW(h) * 238 }); } else ui.hud.ring(null);
   const w = r.state === 'wind' || r.state === 'pump' ? r : M.size > 1 && h.has ? h.opps.find(o => o.state === 'wind') : null; if (w) { w.ch.headPos(tv); tv.y += .45; const [x, y] = toScr(tv); ui.hud.warn(x, y); } else ui.hud.warn(null);
 }
 // stick and flicks are relative to the screen: right is always toward the hero's hoop side of the court

@@ -12,7 +12,7 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
 body { font: 700 14px/1.35 var(--text); }
 #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #ui { position: absolute; inset: 0; pointer-events: none; }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: none; }
 button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
 svg { display: block; fill: currentColor; }
 [hidden] { display: none !important; }
@@ -243,3 +243,28 @@ body[data-screen="pause"] .over { visibility: hidden; } body[data-screen="pause"
   .warn b { transform-origin: 38px 38px; scale: .72; } .mk.open i { width: 22px; height: 22px; left: -11px; top: -11px; border-width: 4px; }
 }
 @media (orientation: landscape) and (max-height: 430px) { .fp .ul.own { display: none; } .fp .ul.sk1 b { font-size: 11.500px; line-height: 1.15; } .fp .sts { gap: 2px; } .fp .st button { min-height: 29px; padding-top: 0; padding-bottom: 0; } }
+
+/* ---------- fighter page: role, honest upgrade effects ---------- */
+.fp { padding-top: calc(var(--st) + 14px); gap: 6px; } .fp-h { min-height: 40px; padding-right: 104px; }
+.ro { font-size: 12px; line-height: 1.3; } .ro b { font: 400 12px/1 var(--display); background: var(--ac); color: var(--on); padding: 0 6px 2px; margin-right: 3px; } .ro i { font-style: normal; color: #6b6468; }
+.st.o { grid-template-columns: 70px 1fr 74px; column-gap: 9px; row-gap: 0; min-height: 0; font-size: 13px; line-height: 1.15; } .st.o .br { height: 11px; border-width: 2px; } .st.o small { grid-column: 1 / 3; grid-row: 2; font-size: 11px; line-height: 1.15; color: #3d363a; white-space: nowrap; } .st.o button, .st.o .mx { grid-column: 3; grid-row: 1 / 3; }
+.fl .fc small { position: absolute; left: 0; right: 0; bottom: 1px; font: 700 9.500px/1 var(--text); text-align: center; color: var(--ink); background: #fff; padding: 1px 0 2px; } .fl .fc { position: relative; overflow: hidden; } .fl .fc i { padding-bottom: 9px; }
+.sl small { font-size: 11px; color: #6b6468; }
+body[data-upd][data-screen="menu"]::after { content: "Качаю обновление"; position: fixed; z-index: 90; left: 50%; bottom: calc(var(--sb) + 10px); transform: translateX(-50%); background: var(--ink); color: #fff; font: 700 13px/1 var(--text); padding: 8px 14px 9px; pointer-events: none; }
+@media (orientation: landscape) and (max-height: 430px) { .fp { gap: 5px; padding-bottom: calc(var(--sb) + 8px); } .fp-h { min-height: 38px; } .fp .st.o button { height: 28px; min-height: 28px; } .fp .go2 { min-height: 40px; } }
+
+/* ---------- home: rounds next to career ---------- */
+.slab2 { display: grid; grid-template-columns: 1fr 1.18fr; gap: 9px; margin-left: 27px; } .slab2 .slab { margin-left: 0; margin-right: 0; padding: 0 12px 3px 18px; } .slab2 .slab:last-child { margin-right: -30px; padding-right: calc(var(--pr) + 32px); } .slab2 .slab b { font-size: 20px; } .slab2 .slab small { font-size: 12.500px; }
+button.dn { filter: brightness(.86); }
+/* ---------- dribble pad: a second stick ---------- */
+.btn.alt span { display: grid; place-items: center; transition: transform .06s; }
+.match:not(.def) .btn.alt { width: 128px; height: 128px; right: calc(var(--sr) + 138px); bottom: calc(var(--sb) + 20px); background: rgba(255, 255, 255, .62); } .match:not(.def) .btn.alt.on { transform: none; background: rgba(255, 255, 255, .8); } .match:not(.def) .btn.alt span { width: 64px; height: 64px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; }
+.match:not(.def) .btn.alt i { border-left-color: var(--ink); filter: none; } .match:not(.def) .btn.alt i:nth-child(1) { transform: translate(49px, 0); } .match:not(.def) .btn.alt i:nth-child(2) { transform: rotate(90deg) translate(49px, 0); } .match:not(.def) .btn.alt i:nth-child(3) { transform: rotate(180deg) translate(49px, 0); } .match:not(.def) .btn.alt i:nth-child(4) { transform: rotate(270deg) translate(49px, 0); }
+@media (orientation: landscape) and (max-height: 430px) {
+  .match:not(.def) .btn.alt { width: 112px; height: 112px; right: calc(var(--sr) + 108px); bottom: calc(var(--sb) + 8px); } .match:not(.def) .btn.alt span { width: 54px; height: 54px; font-size: 11.500px; }
+  .match:not(.def) .btn.alt i:nth-child(1) { transform: translate(43px, 0); } .match:not(.def) .btn.alt i:nth-child(2) { transform: rotate(90deg) translate(43px, 0); } .match:not(.def) .btn.alt i:nth-child(3) { transform: rotate(180deg) translate(43px, 0); } .match:not(.def) .btn.alt i:nth-child(4) { transform: rotate(270deg) translate(43px, 0); }
+  .def .btn.alt { width: 80px; height: 80px; right: calc(var(--sr) + 116px); bottom: calc(var(--sb) + 14px); font-size: 14px; }
+  .btn.dash { right: calc(var(--sr) + 14px); bottom: calc(var(--sb) + 110px); } .btn.skill { right: calc(var(--sr) + 76px); bottom: calc(var(--sb) + 126px); } .btn.pass { right: calc(var(--sr) + 142px); bottom: calc(var(--sb) + 130px); } .btn.ult, .match[data-size="1"] .btn.ult { right: calc(var(--sr) + 24px); bottom: calc(var(--sb) + 184px); }
+}
+.slab2 { grid-template-columns: 1fr 1.32fr; } .slab2 .slab b { font-size: 18px; } .slab2 .slab em { font-size: 16px; margin-left: 8px; }
+.tabs.md { flex: none; } .tabs.md button { font-size: 16px; padding: 0 14px 2px; } .stp.inf b { display: grid; place-items: center; height: 46px; border: 3px solid var(--ink); transform: skewX(-12deg); background: var(--ink); color: #fff; font-size: 13px; line-height: 1.15; padding: 0 8px 2px; }

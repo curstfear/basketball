@@ -106,10 +106,12 @@ function bindInput() {
   z.addEventListener('pointermove', e => { if (e.pointerId === sid) stick(e); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(t, e => { if (e.pointerId === sid) endStick(); });
   bz.addEventListener('pointerdown', e => { // nearest button wins, so a sloppy thumb still hits
-    e.preventDefault(); cap(bz, e); let best = null, bd = 1e9; for (const n of BTN) { if (n === 'ult' && !ultReady || n === 'pass' && size === 1) continue; const r = D.b[n].getBoundingClientRect(), d = Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) - r.width / 2; if (d < bd) { bd = d; best = n; } } if (bd < 70) { if (best === 'alt' && mode === 'off') { pad = { id: e.pointerId, x: e.clientX, y: e.clientY, n: 0 }; D.b.alt.classList.add('on'); } else down(e.pointerId, best); } });
+    e.preventDefault(); cap(bz, e); let best = null, bd = 1e9; for (const n of BTN) { if (n === 'ult' && !ultReady || n === 'pass' && size === 1) continue; const r = D.b[n].getBoundingClientRect(), d = Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) - r.width / 2; if (d < bd) { bd = d; best = n; } } if (bd < 70) { if (best === 'alt' && mode === 'off') { const r = D.b.alt.getBoundingClientRect(); pad = { id: e.pointerId, x: e.clientX, y: e.clientY, n: 0, t: -1e9, cx: r.x + r.width / 2, cy: r.y + r.height / 2, r: r.width / 2 }; D.b.alt.classList.add('on'); knob(e); } else down(e.pointerId, best); } });
   // dribble pad: every 24 px of travel in one direction is a move, so one finger can chain them without lifting
-  bz.addEventListener('pointermove', e => { if (!pad || e.pointerId !== pad.id) return; const x = e.clientX - pad.x, y = e.clientY - pad.y; if (Math.hypot(x, y) < 24) return; pad.n++; pad.x = e.clientX; pad.y = e.clientY; const now = performance.now(); if (now - pad.t < 170) return; pad.t = now; call('flick', x, -y); const a = Math.round(Math.atan2(y, x) / (Math.PI / 2)); D.b.alt.dataset.d = (a + 4) % 4; });
-  const padUp = e => { if (!pad || e.pointerId !== pad.id) return; if (!pad.n && e.type === 'pointerup') call('flick', 0, 0); pad = null; D.b.alt.classList.remove('on'); delete D.b.alt.dataset.d; };
+  bz.addEventListener('pointermove', e => { if (!pad || e.pointerId !== pad.id) return; knob(e); const x = e.clientX - pad.x, y = e.clientY - pad.y; if (Math.hypot(x, y) < 20) return; pad.n++; pad.x = e.clientX; pad.y = e.clientY; const now = performance.now(); if (now - pad.t < 170) return; pad.t = now; move(x, y); });
+  const move = (x, y) => { call('flick', x, -y); const a = Math.round(Math.atan2(y, x) / (Math.PI / 2)); D.b.alt.dataset.d = (a + 4) % 4; };
+  const knob = e => { const s = $('span', D.b.alt); if (!e) { s.style.transform = ''; return; } const x = e.clientX - pad.cx, y = e.clientY - pad.cy, k = Math.min(1, pad.r * .55 / (Math.hypot(x, y) || 1)); s.style.transform = `translate(${x * k}px,${y * k}px)`; };
+  const padUp = e => { if (!pad || e.pointerId !== pad.id) return; if (!pad.n && e.type === 'pointerup') { const x = pad.x - pad.cx, y = pad.y - pad.cy; if (Math.hypot(x, y) > pad.r * .48) move(x, y); else call('flick', 0, 0); } pad = null; knob(null); D.b.alt.classList.remove('on'); delete D.b.alt.dataset.d; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) bz.addEventListener(t, padUp);
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) bz.addEventListener(t, e => up(e.pointerId));
   const K = { KeyJ: 'main', Space: 'main', KeyK: 'alt', KeyL: 'ult', KeyI: 'pass', KeyU: 'dash', KeyO: 'skill' }, A = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -127,12 +129,26 @@ function bindInput() {
 const cap = (n, e) => { try { n.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } };
 const tapCine = () => { if (ringOn) { call('press', 'main'); call('release', 'main'); } else call('skip'); };
 
+// ---------- taps ----------
+// iOS drops the click when the finger slides even a little, because page scrolling is cancelled. So a tap is recognised here: finger down and up on the same button, some slip allowed
+let lastTap = -1e9;
+function bindTaps() {
+  const SLIP = 34, key = b => b.dataset.do || b.dataset.a || b.className, act = new Map(); let mine = false;
+  addEventListener('pointerdown', e => { if (e.button) return; const b = e.target.closest?.('button'); if (b) { act.set(e.pointerId, { b, k: key(b), x: e.clientX, y: e.clientY }); b.classList.add('dn'); } }, true);
+  const end = e => { const o = act.get(e.pointerId); if (!o) return; act.delete(e.pointerId); o.b.classList.remove('dn'); if (e.type === 'pointercancel' && e.clientX === 0 && e.clientY === 0) { e = { clientX: o.x, clientY: o.y }; }
+    if (Math.hypot(e.clientX - o.x, e.clientY - o.y) > SLIP) return; let b = o.b; if (!b.isConnected) b = [...R.querySelectorAll('button')].find(q => key(q) === o.k && q.getClientRects().length); // the page was redrawn under the finger
+    if (!b || b.disabled) return; lastTap = performance.now(); mine = true; b.click(); mine = false; };
+  addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
+  addEventListener('click', e => { if (!mine && e.isTrusted && e.detail && performance.now() - lastTap < 700) { e.stopPropagation(); e.preventDefault(); } }, true); // the browser's own late click for the same tap
+}
+
 // ---------- service worker ----------
 function sw() {
   if (!('serviceWorker' in navigator) || !/^https:|^http:\/\/(localhost|127\.)/.test(location.href)) return;
   const had = !!navigator.serviceWorker.controller; let done = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; const go = () => { if (cur === 'menu' || cur === 'load') { done = true; location.reload(); } else setTimeout(go, 1500); }; go(); });
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { navigator.serviceWorker.ready.then(q => q.active?.postMessage('music')); return r; }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {}));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || done) return; const go = () => { if (cur === 'load' || cur === 'menu' && performance.now() - lastTap > 2500) { done = true; location.reload(); } else setTimeout(go, 700); }; go(); });
+  const reg = () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { navigator.serviceWorker.ready.then(q => q.active?.postMessage('music')); return r; }).then(r => { const note = () => { const w = r.installing; if (had && w) { document.body.dataset.upd = 1; w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') delete document.body.dataset.upd; }); } }; note(); r.addEventListener('updatefound', note); if (had) r.update().catch(() => {}); /* registering the same file again does not look for a new one */ setInterval(() => { if (cur === 'menu') r.update().catch(() => {}); }, 120000); return r; }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+  if (document.readyState === 'complete') reg(); else addEventListener('load', reg); // from the cache the page can be complete before we get here
 }
 
 // ---------- hud ----------
@@ -171,7 +187,7 @@ const hud = {
   zone(a, b) { D.za.style.transform = `scaleX(${cl(a, 0, 1)})`; D.zb.style.transform = `scaleX(${cl(b, 0, 1)})`; D.me.classList.toggle('full', a >= 1); D.op.classList.toggle('full', b >= 1); const r = a >= 1; if (r !== ultReady) { ultReady = r; D.b.ult.classList.toggle('rdy', r); } },
   mode(m) { if (m !== mode) { mode = m; label(); } }, dunk(d) { if (!!d !== isDunk) { isDunk = !!d; label(); } },
   ring(o) { if (!o) { if (ringOn) { ringOn = false; D.ring.classList.remove('on', 'ok'); } return; } if (!ringOn) { ringOn = true; D.ring.classList.add('on'); }
-    D.ring.style.transform = `translate(${o.x - 100}px,${o.y - 100}px)`; const tg = o.target || .8, r = cl(o.t < tg ? 36 + (1 - o.t / tg) * 56 : 36 - (o.t - tg) / Math.max(.05, 1 - tg) * 26, 4, 96); D.r2.setAttribute('r', r); D.r3.setAttribute('r', r); D.ring.classList.toggle('ok', !!o.ok); },
+    D.ring.style.transform = `translate(${o.x - 100}px,${o.y - 100}px)`; const tg = o.target || .8, r = cl(o.t < tg ? 36 + (1 - o.t / tg) * 56 : 36 - (o.t - tg) / Math.max(.05, 1 - tg) * 26, 4, 96); D.r2.setAttribute('r', r); D.r3.setAttribute('r', r); if (o.w !== undefined) { const w = cl(o.w, 5, 40); if (Math.abs(w - (D.rw || 0)) > .5) { D.rw = w; D.r1.style.strokeWidth = w; D.r0.style.strokeWidth = w + 7; } } D.ring.classList.toggle('ok', Math.abs(r - 36) < (D.rw || 10) / 2); },
   energy(k, tired) { const q = Math.round(k * 50) / 50; if (q !== D.en) { D.en = q; D.stick.style.setProperty('--en', q); } D.stick.classList.toggle('tired', !!tired); },
   hint(t) { D.hint.classList.toggle('on', !!t); if (t) put(D.hint, t); },
   toast(t, o = {}) { while (D.toasts.children.length > 1) D.toasts.firstChild.remove(); const n = el('<p><span></span></p>'); n.firstChild.textContent = t; const c = o.col || '#ffffff'; n.style.setProperty('--tc', c); n.style.setProperty('--ti', onAccent(c.length === 7 ? c : '#ffffff')); D.toasts.append(n); setTimeout(() => n.remove(), o.dur || 1300); },
@@ -183,10 +199,10 @@ export const ui = {
   get hero() { return pages.hero; }, get rival() { return null; }, tracks: (l, id) => pages.tracks(l, id), get page() { return pages.page; }, get muted() { return muted; }, get screenName() { return cur; },
   init(callbacks = {}) {
     cb = callbacks; R = $('#ui') || document.body.appendChild(el('<div id="ui"></div>')); R.innerHTML = HTML;
-    Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R), skill: $('.btn.skill', R) }, skP: $('.btn.skill path', R), skS: $('.btn.skill span', R), marks: $('.marks', R), tgt: $('.tgt', R), tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
+    Object.assign(D, { menu: $('.menu', R), match: $('.match', R), me: $('.me', R), op: $('.op', R), sa: $('.me .sc', R), sb: $('.op .sc', R), za: $('.me .zn i', R), zb: $('.op .zn i', R), ck: $('.ck', R), ckb: $('.ck b', R), goal: $('.ck span', R), stick: $('.stick', R), knob: $('.stick i', R), ring: $('.ring', R), r0: $('.r0', R), r1: $('.r1', R), r2: $('.r2', R), r3: $('.r3', R), hint: $('.hint', R), toasts: $('.toasts', R), warn: $('.warn', R), b: { main: $('.btn.main', R), alt: $('.btn.alt', R), ult: $('.btn.ult', R), pass: $('.btn.pass', R), dash: $('.btn.dash', R), skill: $('.btn.skill', R) }, skP: $('.btn.skill path', R), skS: $('.btn.skill span', R), marks: $('.marks', R), tgt: $('.tgt', R), tgR: $('.tgt i', R), sty: $('.sty', R), stB: $('.sty b', R), stS: $('.sty span', R), stI: $('.sty i', R), dash: [...R.querySelectorAll('.btn.dash path')] });
     $('.btn.ult em', R).style.clipPath = burst(14, 37); $('.warn', R).style.setProperty('--bs', burst(9, 30));
     pages.init(R); const say = cb._toast; cb._toast = t => { hud.toast(t); say?.(t); };
-    $('.a2hs button', R).onclick = () => { LS.set('a2hs', true); $('.a2hs', R).hidden = true; };
+    bindTaps(); $('.a2hs button', R).onclick = () => { LS.set('a2hs', true); $('.a2hs', R).hidden = true; };
     $('.pz', R).addEventListener('click', () => { releaseAll(); call('pause'); });
     R.addEventListener('click', e => { const a = e.target.closest?.('[data-a]')?.dataset.a; if (!a) return; if (a === 'mute') setMute(!muted); else if (a === 'next') pages.next(); else call(a); });
     $('.cine', R).addEventListener('pointerdown', e => { e.preventDefault(); if (!tg) tapCine(); });
@@ -196,6 +212,7 @@ export const ui = {
     document.addEventListener('visibilitychange', () => { if (document.hidden && cur === 'match') { releaseAll(); call('pause'); } });
     bindInput(); setMute(!!LS.get('mute', false)); label(); sw(); ui.screen('load');
   },
+  gap: () => pages.gap(),
   progress(k) { const v = cl(k, 0, 1); $('.ld-bar i', R).style.transform = `scaleX(${v})`; $('.ld-bar', R).setAttribute('aria-valuenow', Math.round(v * 100)); },
   loadText(t) { put($('.ld-s', R), t); },
   screen(name, data = {}) {
