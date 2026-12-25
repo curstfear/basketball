@@ -16,7 +16,7 @@ const no = () => { sfx('deny'); pop($('.purse', P), 'no'); }, launch = (mode, cf
 let myTab = 'season', draft = null;
 const kits = () => KITS.filter(k => k.price && k.price <= 400 || k.price && prog.cosOwned(k.id)), hairs = () => HAIR.filter(h => h.price <= 300 || prog.cosOwned(h.id));
 const cyc = (L, v, d) => L[(Math.max(0, L.indexOf(v)) + d + L.length) % L.length];
-const look = m => `<div class="mk2">${step('mk:name', 'Имя', m.name)}${step('mk:body', 'Внешность', `${ids.indexOf(m.body) + 1} из ${ids.length}`)}${step('mk:role', 'Стиль игры', ROLES[m.role].name)}${step('mk:hair', 'Волосы', HAIR.find(h => h.id === m.hair)?.name || 'Свои')}${step('mk:kit', 'Форма', KITS.find(k => k.id === m.kit)?.name || 'Своя')}${step('mk:num', 'Номер', m.num)}</div><p class="ro"><b>${ROLES[m.role].name}</b> ${ROLES[m.role].plus}. <i>Способность: ${SKILLS[m.role].name}.</i></p>`;
+const look = m => `<div class="mk2">${step('mk:name', 'Имя', m.name)}${step('mk:body', 'Внешность', `${ids.indexOf(m.body) + 1} из ${ids.length}`)}${step('mk:role', 'Стиль игры', { mika: 'Дирижёр' }[m.role] || ROLES[m.role].name)}${step('mk:hair', 'Волосы', HAIR.find(h => h.id === m.hair)?.name || 'Свои')}${step('mk:kit', 'Форма', KITS.find(k => k.id === m.kit)?.name || 'Своя')}${step('mk:num', 'Номер', m.num)}</div><p class="ro"><b>${ROLES[m.role].name}</b> ${ROLES[m.role].plus}. <i>Способность: ${SKILLS[m.role].name}.</i></p>`;
 PAGES.my = () => {
   const m = my.on; if (!m) { if (!draft) { draft = my.draft(); } sync(draft); return `${top('Моя карьера')}<div class="fp myp"><div class="fp-h"><h2>Новичок</h2></div>${look(draft)}<button class="go2" data-do="mynew">Начать карьеру</button></div>`; }
   const L = LEAGUES[m.lg], r = my.round(); let body = '';
