@@ -54,8 +54,8 @@ export function leap(p, clip, o) {
 export const hold = (p, X) => { X.B.st = 'held'; X.B.who = p; };
 // rival specials can be answered: tap as the ring closes
 export function* counter(p, foe, X) {
-  if (!p.team || S.auto) return Math.random() < (p.team ? .4 : clamp(lerp(.12, .3, M.diff) + ((foe.sk?.def ?? .5) - .5) * .16 + (foe.wall > 0 ? .3 : 0))); Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('targetOn'); const T0 = performance.now(), D = rand(470, 760); let ok = false; fx.linesHold = .4; ui.hud.toast('Бей точно в точку!', { col: '#ffd400' });
-  const x = clamp(innerWidth * rand(.1, .9), 74, innerWidth - 74), y = clamp(innerHeight * rand(.2, .84), 66, innerHeight - 58); while (performance.now() - T0 < D * 1.25) { const t = (performance.now() - T0) / D; if (Cine.tapped) { ok = Cine.good && Math.abs((Cine.tapped - T0) / D - 1) < .27; A.sfx(ok ? 'targetPerfect' : 'targetMiss'); break; } ui.hud.target?.({ x, y, t: clamp(t), r: 40, kind: 'block' }); yield 0.0001; }
+  if (!p.team || S.auto) return Math.random() < (p.team ? clamp(.8 - M.gap * .42, .1, .95) : clamp(lerp(.12, .3, M.diff) + M.edge * .22 + ((foe.sk?.def ?? .5) - .5) * .16 + (foe.wall > 0 ? .3 : 0))); Cine.wantTap = true; Cine.tapped = 0; const was = Cine.ts; Cine.ts = .07; A.lowpass(500, .05); A.sfx('targetOn'); const T0 = performance.now(), D = Math.max(320, rand(470, 760) * (1 - M.gap * .32)); let ok = false; fx.linesHold = .4; ui.hud.toast('Бей точно в точку!', { col: '#ffd400' });
+  const x = clamp(innerWidth * rand(.1, .9), 74, innerWidth - 74), y = clamp(innerHeight * rand(.2, .84), 66, innerHeight - 58); while (performance.now() - T0 < D * 1.25) { const t = (performance.now() - T0) / D; if (Cine.tapped) { ok = Cine.good && Math.abs((Cine.tapped - T0) / D - 1) < .27 * (1 - M.gap * .25); A.sfx(ok ? 'targetPerfect' : 'targetMiss'); break; } ui.hud.target?.({ x, y, t: clamp(t), r: 40 - M.gap * 6, kind: 'block' }); yield 0.0001; }
   ui.hud.target?.(null); Cine.wantTap = false; Cine.ts = was; fx.linesHold = 0; A.lowpass(20000, .05); return ok;
 }
 export function* denied(p, h, X) { // hero swats a special out of the sky

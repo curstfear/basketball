@@ -40,7 +40,7 @@ export const ladder = {
     return { k, opp, court: COURTS[rnd(Math.min(10, 4 + i))], size, mode: 'time', target: 0, mut, str: Math.max(8, strOf(i) + [-6, 0, 8][k]), diff: cl(i < 1 && !s.w ? .45 + k * .12 : base(i) + [-.14, 0, .12][k], .3, 1.7), foe: { pow, cards: k === 2 && i > 1 ? [[['turbo', 'reach', 'ring', 'thief', 'anvil', 'sniper'][rnd(6)], i > 8 ? 2 : 1]] : [] } };
   },
   pts(o) { return o.door ? 0 : PTS[o.k] + Math.min(3, this.s.run || 0) * 2; }, loss: o => (o.door ? 30 : LOSS[o.k]),
-  cfg(o, me) { return { size: o.size, me, opp: o.opp, court: o.court, diff: o.diff, target: 11, mode: 'time', ctx: 'ladder', gap: (o.str - prog.power(me[0])) / 20, boss: !!o.door, foe: o.foe, mut: [...o.mut], kits: null, lad: o }; },
+  cfg(o, me) { return { size: o.size, me, opp: o.opp, court: o.court, diff: o.diff, target: 11, mode: 'time', ctx: 'ladder', gap: (o.str - prog.power(me[0])) / 20 + (this.s.w ? .15 : -.1), boss: !!o.door, foe: o.foe, mut: [...o.mut], kits: null, lad: o }; },
   give(i) { const r = rewOf(i), out = { i, text: rewText(r) }; if (!r) return out; if (r.coins) prog.earn(r.coins); if (r.pack) prog.addPack(r.pack, r.n); if (r.hero) { const L = ROSTER.filter(q => q.rank === r.hero && !prog.owned(q.id)); if (L.length) { const h = L[rnd(L.length)]; prog.give(h.id); out.hero = h.id; out.text = `боец ${h.name}`; } else { prog.earn(3000); out.text = '3000 монет'; } } return out; },
   after(win, score, st, style, cfg) {
     const s = this.s, o = cfg.lad, was = { i: s.i, p: s.p }, out = { lad: true, str: [prog.power(cfg.me[0]), o.str], text: '', lines: [], was, got: [] }; let d;
