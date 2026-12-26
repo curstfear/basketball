@@ -27,6 +27,9 @@ const BASE = [.74, .92, 1.02, 1.05, 1.12, 1.18, 1.22, 1.27, 1.31, 1.35, 1.39, 1.
 const base = i => BASE[i] ?? 1.55, strOf = i => STR[i] ?? Math.min(116, 104 + (i - TOP) * 2);
 const PTS = [18, 32, 48], LOSS = [20, 16, 12], RK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
 
+// saves from before the meetings: everybody beaten in the campaign and every boss of a passed letter is known already
+export function oldMeetings(st) { const s = S(); if (s.met) return; s.met = []; prog.meet([...st, ...DOORS.slice(0, Math.floor((s.lg?.best || 0) / 3)).map(d => d.boss)]); if (s.lg) s.lg.of = null; prog.commit(); }
+
 export const ladder = {
   get s() { const s = S(); if (!s.lg) { const old = s.plays > 5, i = old ? Math.min(5, Math.floor((s.wins || 0) / 14)) : 0; s.lg = { i, p: 0, best: i, of: null, run: 0 }; if (old) s.openAll = true; prog.commit(); } return s.lg; },
   open(k) { this.s; return !OPEN[k] || !!S().openAll || this.s.best >= OPEN[k][1]; },
@@ -35,7 +38,7 @@ export const ladder = {
   boss() { const l = Math.floor(this.s.i / 3), d = DOORS[l], me = prog.hero; return { door: true, k: 2, opp: [d.boss === me ? 'jin' : d.boss], court: d.court, size: 1, mode: 'time', target: 0, mut: [], str: DSTR[l], diff: DDIF[l], foe: { ...d.foe, cards: d.cards }, text: d.text }; },
   make(k) {
     const s = this.s, i = s.i, lv = Math.floor(i / 3), r = Math.random(), size = i < 1 && !s.w ? 1 : r < .52 ? 1 : r < .84 ? 2 : 3; let L = ROSTER.filter(q => q.id !== prog.hero && RK[q.rank] <= lv + (k === 2 ? 1 : 0) && RK[q.rank] >= lv - 2 + (k === 2 ? 1 : 0)).map(q => q.id), opp = [];
-    const used = (s.of || []).filter(Boolean).map(q => q.opp[0]); const F = L.filter(x => !used.includes(x)); if (F.length >= size) L = F; while (opp.length < size && L.length) opp.push(L.splice(rnd(L.length), 1)[0]);
+    const used = (s.of || []).filter(Boolean).map(q => q.opp[0]); const F = L.filter(x => !used.includes(x)); if (F.length >= size) L = F; const N = ROSTER.filter(q => q.id !== prog.hero && !prog.met(q.id) && RK[q.rank] <= lv + (k === 2 ? 1 : 0) && !used.includes(q.id)).map(q => q.id); while (opp.length < size && N.length) opp.push(N.splice(rnd(N.length), 1)[0]); L = L.filter(x => !opp.includes(x)); /* somebody new comes first: the whole city has to be met on the way up */ while (opp.length < size && L.length) opp.push(L.splice(rnd(L.length), 1)[0]);
     const m = Object.keys(RULES).filter(q => q !== 'blitz'), mut = Math.random() < (i < 1 && !s.w ? 0 : [.15, .5, .85][k]) ? [m[rnd(m.length)]] : [], pow = cl((i - 5) / 12, 0, 1.4) * (k === 2 ? 1 : k ? .6 : .3);
     return { k, opp, court: COURTS[rnd(Math.min(10, 4 + i))], size, mode: 'time', target: 0, mut, str: Math.max(8, strOf(i) + [-6, 0, 8][k]), diff: cl(i < 1 && !s.w ? .45 + k * .12 : base(i) + [-.14, 0, .12][k], .3, 1.7), foe: { pow, cards: k === 2 && i > 1 ? [[['turbo', 'reach', 'ring', 'thief', 'anvil', 'sniper'][rnd(6)], i > 8 ? 2 : 1]] : [] } };
   },

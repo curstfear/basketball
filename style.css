@@ -1,6 +1,6 @@
-@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=592dde23) format("woff2"); font-display: block; }
-@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=d5e3afd0) format("woff2"); font-display: swap; }
-@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=a9ed2522) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=7a6bd10a) format("woff2"); font-display: block; }
+@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=ada7e521) format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=f23507c0) format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --ink: #0b0709; --paper: #fff; --ac: #e3261b; --on: #fff;
@@ -502,3 +502,14 @@ button.dn { filter: brightness(.86); }
 .of-p b { font: 400 13px/1.2 var(--display); } .of-p.hi b { color: #ff8078; }
 .of-d > .of-p { white-space: nowrap; }
 @media (max-width: 640px) { .of-p { font-size: 11px; } .of-p b { font-size: 11px; } }
+/* turning the fighter around */
+.swipe.spin { cursor: grab; } .pg-shop .swipe.spin { left: calc(var(--px) + 112px); right: calc(min(50%, 430px) - 24px); } .pg-pick .swipe.spin { left: calc(var(--px) + 92px); } .pg-pick .swipe.spin, .pg-gfx .swipe.spin { right: calc(min(50%, 430px) - 24px); }
+.spn { position: absolute; left: 50%; bottom: calc(var(--sb) + 14px); transform: translateX(-50%); display: grid; justify-items: center; gap: 1px; padding: 4px 9px 6px; background: var(--ink); color: #fff; font: 400 11px/1 var(--display); pointer-events: none; transition: opacity .4s; } .spn svg { width: 34px; height: 18px; } .spn.bye { opacity: 0; }
+.pg-fighters .spn { left: auto; right: 22px; transform: none; } .fl.fg .fc.un > svg { background: none; border: 0; }
+/* not met yet */
+.fl .fc.un i { background: #1a1220; color: #5b4c68; filter: none; opacity: 1; } .fl.fg .fc.un small { background: #1a1220; color: #fff; } .fl.fg .fc.un > svg { color: #fff; }
+.go2.mt { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--ink); color: #fff; } .go2.mt svg { width: 20px; height: 20px; flex: none; fill: currentColor; } .go2.mt span { display: grid; gap: 3px; font-size: 15px; line-height: 1; text-align: left; white-space: nowrap; } .go2.mt small { font: 700 12px/1 var(--text); color: #ffd400; }
+.of-r.nw > i { position: relative; } .of-r.nw > i::after { content: "Новый"; position: absolute; left: -3px; right: -3px; bottom: -7px; padding: 2px 0 3px; background: #ffd400; color: var(--ink); font: 400 10px/1 var(--display); text-align: center; }
+@media (max-width: 760px) { .fp.fpx.mine .sts { grid-template-columns: minmax(0, 1fr); } .fp.fpx.mine .st.o { grid-template-columns: minmax(0, 1fr) 40px 62px; } .of-r.nw > i::after { font-size: 8.500px; left: -2px; right: -2px; bottom: -5px; } }
+.rs-c { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rs-c dt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-c dd:empty { display: none; }

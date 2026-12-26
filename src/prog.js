@@ -96,9 +96,11 @@ export const prog = {
   tip(id) { if (!Array.isArray(S.tips)) S.tips = S.plays > 2 ? [...SEEN] : []; if (S.tips.includes(id)) return false; S.tips.push(id); save(); return true; }, // true only the first time ever
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
   get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
-  owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && S.coins >= price(id); },
+  owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && this.met(id) && S.coins >= price(id); },
+  met(id) { return this.owned(id) || START.includes(id) || !!S.met?.includes(id); }, // a fighter is sold only after a match against him, in the league or in the campaign
+  meet(L) { const n = [...new Set(L)].filter(id => byId(id) && id !== 'my' && !this.met(id)); if (n.length) { S.met = [...(S.met || []), ...n]; save(); } return n; },
   give(id) { if (!this.owned(id)) { S.own.push(id); save(); } },
-  buy(id) { const p = price(id); if (this.owned(id) || S.coins < p) return false; spend(p); S.own.push(id); save(); return true; },
+  buy(id) { const p = price(id); if (this.owned(id) || !this.met(id) || S.coins < p) return false; spend(p); S.own.push(id); save(); return true; },
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
   commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; spend(n); save(); return true; },
   ups(id) { if (id === 'my') { const a = S.my?.at || {}, o = {}; for (const { id: k } of STATS) o[k] = (a[k] || 0) >> 1; return o; } return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, ...S.up[id] }; },
@@ -153,9 +155,9 @@ export const prog = {
     if (S.club?.b.shop) add('Фан-шоп', S.club.b.shop * 3); if (this.perk('p_gold')) add('Золотая жила', parts.reduce((q, p) => q + p.value, 0) * .25);
     let stars = null; const node = cfg.career && nodeById(cfg.career); if (node) { const had = S.stars[node.id] || 0, got = win ? 1 | (score[0] - score[1] >= MARGIN ? 2 : 0) | (n(node.goal.st) >= node.goal.n ? 4 : 0) : 0, now = had | got, fresh = [1, 2, 4].filter(b => (now & b) && !(had & b)).length; if (now) S.stars[node.id] = now; stars = { got: [1, 2, 4].map(b => !!(got & b)), all: [1, 2, 4].map(b => !!(now & b)), fresh }; add('Новые звёзды', fresh * (node.boss ? 30 : 15)); if (node.boss && got && !had) add('Босс повержен', 80 + CAREER.indexOf(node.district) * 50); }
     const tasks = [], e = { cfg, size, win, score, n, style, hero, streak: S.streak, fresh: stars?.fresh || 0 }; for (const q of S.tasks) if (advance(q, e)) { const t = taskById(q.id); tasks.push({ text: t.text, k: q.k, n: t.n, done: q.k >= t.n, coins: t.coins }); } S.swaps = Math.min(SWAPMAX, S.swaps + 1);
-    const coins = parts.reduce((q, p) => q + p.value, 0); const before = this.xp(hero), xp = Math.round((win ? 60 : 32) * long + Math.min(60, n('pts') * 2 + n('block') * 4 + n('steal') * 3 + n('pass') * 4)); S.xp[hero] = (S.xp[hero] || 0) + xp; const after = this.xp(hero); const could = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins).map(r => r.id); S.coins += coins; S.earned += coins; save();
-    const unlocked = ROSTER.filter(r => !this.owned(r.id) && price(r.id) <= S.coins && !could.includes(r.id)).map(r => r.id); // now affordable
-    return { coins, parts, xp, before, after, up: after.level > before.level ? after.level : 0, tasks, stars, unlocked };
+    const coins = parts.reduce((q, p) => q + p.value, 0); const before = this.xp(hero), xp = Math.round((win ? 60 : 32) * long + Math.min(60, n('pts') * 2 + n('block') * 4 + n('steal') * 3 + n('pass') * 4)); S.xp[hero] = (S.xp[hero] || 0) + xp; const after = this.xp(hero); const could = ROSTER.filter(r => this.canBuy(r.id)).map(r => r.id), met = ['ladder', 'story'].includes(cfg.ctx) ? this.meet(cfg.opp) : []; S.coins += coins; S.earned += coins; save();
+    const unlocked = ROSTER.filter(r => this.canBuy(r.id) && !could.includes(r.id)).map(r => r.id); // now affordable
+    return { coins, parts, xp, before, after, up: after.level > before.level ? after.level : 0, tasks, stars, unlocked, met };
   },
   reset() { S = null; try { localStorage.removeItem(KEY); localStorage.removeItem('dunk.wins'); localStorage.removeItem('dunk.hero'); } catch { delete mem[KEY]; } load(); },
   _set(o) { Object.assign(S, o); save(); }, get _save() { return S; },

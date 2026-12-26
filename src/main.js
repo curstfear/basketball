@@ -12,7 +12,7 @@ import { prog } from './prog.js';
 import { dress } from './looks.js';
 import { after as modeAfter, tower } from './modes.js';
 import { arena } from './arena.js';
-import { ladder, daily } from './ladder.js';
+import { ladder, daily, oldMeetings } from './ladder.js';
 import './modepages.js';
 import './leaguepage.js';
 import './storypage.js';
@@ -31,9 +31,10 @@ const canvas = document.getElementById('c'), Q = new URLSearchParams(location.se
 let paused = false, menu = null, lastRes = null, lastPlay = null, video = null, theme = null;
 
 // ---------------------------------------------------------------- menu stage
-async function showHero(id, dir = 1, locked = false) {
-  if (menu && menu.id === id && menu.ch) return; const tok = (menu = { t: 0, tw: 0, ...menu, id, dir, locked, spin: 0 }); // the previous fighter keeps moving until the new one has loaded
-  try { await loadHuman(id); } catch { if (menu === tok) { tok.id = null; } return; } if (menu !== tok) return; tok.ch?.dispose(); tok.ch = null; const spec = byId(id), c = tok.ch = new Char(dress(spec, { ...prog.cos(), ...tryOn })); tok.t = tok.tw = tok.k = 0; c.pose.set(PO.menuA); tok.from = c.pose.slice(); tok.pose = PO.menuA; tok.next = 1.8; c.yaw = 0; c.face(0); c.solve(); clearFx(); setVoid(2, '#ffffff', spec.voidB, spec.voidA, .28); if (S.mode === 'menu') { flash('#fff', .5); fx.tear = .06; }
+const dark = m => m.ch?.sil(m.dark ? .97 : 0, '#120b14'); // not met yet: only his shadow
+async function showHero(id, dir = 1, locked = false, dk = false) {
+  if (menu && menu.id === id && menu.ch) { menu.dark = dk; dark(menu); return; } const tok = (menu = { t: 0, tw: 0, ...menu, id, dir, locked, dark: dk, spin: 0, rot: 0, rv: 0, drag: false }); // the previous fighter keeps moving until the new one has loaded
+  try { await loadHuman(id); } catch { if (menu === tok) { tok.id = null; } return; } if (menu !== tok) return; tok.ch?.dispose(); tok.ch = null; const spec = byId(id), c = tok.ch = new Char(dress(spec, { ...prog.cos(), ...tryOn })); dark(tok); tok.t = tok.tw = tok.k = 0; c.pose.set(PO.menuA); tok.from = c.pose.slice(); tok.pose = PO.menuA; tok.next = 1.8; c.yaw = 0; c.face(0); c.solve(); clearFx(); setVoid(2, '#ffffff', spec.voidB, spec.voidA, .28); if (S.mode === 'menu') { flash('#fff', .5); fx.tear = .06; }
 }
 function toMenu() { Edit.stop(); endMatch(); paused = false; S.mode = 'menu'; S.cam = null; hoop.visible = false; ball.visible = true; ball.setGlow(null, 0); skinBall(); fx.barsTo = 0; fx.linesHold = 0; stage = 'menu'; if (menu) menu.id = null; showHero(prog.hero, 1); ui.screen('menu'); A.music('menu', { fade: .6 }); }
 function skinBall() { ball.skin?.((tryOn.ball || prog.cos().ball)); }
@@ -45,7 +46,7 @@ const MENU_ACT = { ren: ['skillTaunt', 'celebrate2'], yuki: ['celebrate4', 'cele
 const buf = PO.idle.slice(), tv = V();
 function menuStep(dt) {
   const m = menu, c = m?.ch; if (!c || !m.pose) return; if (m.act) { const n = m.act; m.act = null; m.from = c.pose.slice(); m.clip = null; m.pose = PO[n] || PO.menuA; m.tw = 0; m.next = 1e9; } m.t += dt; m.next -= dt; m.tw += dt; if (m.next < 0) { m.from = c.pose.slice(); m.clip = null; if ((m.k || 0) % 2 === 0) { const L = MENU_ACT[byId(m.id)?.kin || m.id] || MENU_ACT.ren; m.clip = PO.C[L[(m.ka = (m.ka || 0) + 1) % L.length]]; } m.pose = PO[(MOVES3[m.id] || MOVES3[byId(m.id)?.ultKind] || MOVES3.ren)[(m.k = (m.k || 0) + 1) % 3]]; m.tw = 0; m.next = m.clip ? Math.min(3, PO.len(m.clip) + .5) : 2.8; }
-  const b = Math.sin(m.t * 2.2) * .012; if (m.clip) PO.sample(m.clip, m.tw, buf); else buf.set(m.pose); buf[0] += b; buf[1] += Math.sin(m.t * 1.1) * .018; buf[8] -= Math.sin(m.t * 1.1) * .03; buf[13] += Math.sin(m.t * .7) * .07; buf[9] -= b * 2; buf[16] += b; buf[24] += b; const u = clamp(m.tw / .35); PO.mixPose(c.pose, m.from, buf, PO.E.back(u) > 1 ? 1 : PO.E.back(u)); m.spin = damp(m.spin, 0, 5, dt); c.yaw = damp(c.yaw, .12 + m.spin, 10, dt); const inn = PO.E.out3(clamp(m.t / .4)); c.pos.set((1 - inn) * m.dir * 2.2, 0, 0); c.carry(dt); c.update(dt, dt); c.palm(-1, ball.pos); ball.spin.set(0, 7, 0); ball.visible = !noBall; ball.update(dt);
+  const b = Math.sin(m.t * 2.2) * .012; if (m.clip) PO.sample(m.clip, m.tw, buf); else buf.set(m.pose); buf[0] += b; buf[1] += Math.sin(m.t * 1.1) * .018; buf[8] -= Math.sin(m.t * 1.1) * .03; buf[13] += Math.sin(m.t * .7) * .07; buf[9] -= b * 2; buf[16] += b; buf[24] += b; const u = clamp(m.tw / .35); PO.mixPose(c.pose, m.from, buf, PO.E.back(u) > 1 ? 1 : PO.E.back(u)); m.spin = damp(m.spin, 0, 5, dt); if (!m.drag && m.rv) { m.rot += m.rv * dt; m.rv = Math.abs(m.rv) < .05 ? 0 : damp(m.rv, 0, 3.2, dt); } if (m.drag) m.rv = damp(m.rv, 0, 9, dt); c.yaw = damp(c.yaw, .12 + m.spin + (m.rot || 0), m.drag || m.rv ? 26 : 10, dt); const inn = PO.E.out3(clamp(m.t / .4)); c.pos.set((1 - inn) * m.dir * 2.2, 0, 0); c.carry(dt); c.update(dt, dt); c.palm(-1, ball.pos); ball.spin.set(0, 7, 0); ball.visible = !noBall; ball.update(dt);
   const p = innerWidth < innerHeight; if (p) camSet(V(.0, 1.02, 5.2), V(0, .72, 0), 40, -.035); else { const g = STG[stage] || STG.menu; if (stage.startsWith('talk')) { const x = (stage === 'talkL' ? .235 : -.235) * 2 * 2.9 * Math.tan(17.5 * Math.PI / 180) * innerWidth / innerHeight; g[0][0] = g[1][0] = x; } if (stage === 'fighter' || stage === 'hero') { const f = ui.gap?.() ?? .34, x = (.5 - f) * 2 * g[0][2] * Math.tan(17.5 * Math.PI / 180) * innerWidth / innerHeight; g[0][0] = x + .03; g[1][0] = x; } mc.lerp(tv.set(...g[0]), 1 - Math.exp(-7 * dt)); ml.lerp(tv.set(...g[1]), 1 - Math.exp(-7 * dt)); camSet(mc, ml, g[2], -.035); }
 }
 
@@ -69,7 +70,7 @@ async function saveEdit() {
   try { const len = 11; let t0 = performance.now(), iv = setInterval(() => ui.editState('rec', { k: Math.min(.98, (performance.now() - t0) / 1000 / Edit.length) }), 200); ui.editState('rec', { k: 0 }); const f = await recordEdit(canvas, star(), M.all, lastRes?.win); clearInterval(iv); if (!M) return; video = f; holdLast(); ui.editState('ready', { canSave }); } catch (e) { console.warn(e); ui.editState('done', { canSave: false }); ui.hud.toast('Этот браузер не умеет писать видео', { col: '#ffd400' }); }
 }
 const cb = {
-  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked); }, stage(n) { stage = n; }, act(n) { if (menu) menu.act = n; }, preload(L) { for (const id of L) loadHuman(id).catch(() => 0); }, track(id) { A.pickTrack(id); }, ball: skinBall, hold(on) { noBall = !on; }, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); }, gfx: applyGfx,
+  hero(id, o = {}) { showHero(id, o.dir || 1, o.locked); A.sfx('select'); }, turnHero(px, on) { const m = menu; if (!m?.ch) return; m.drag = on; if (px) { const a = px * 4.6 / Math.min(innerWidth, innerHeight * 1.4), t = performance.now(), dt = Math.max(.008, Math.min(.1, (t - (m.rT || 0)) / 1000)); m.rT = t; m.rot += a * 1.5; m.rv = clamp(m.rv * .5 + a * 1.5 / dt * .5, -12, 12); } }, drag(px) { if (menu) menu.spin = px * .012; }, sfx(n, o) { A.sfx(n, o); }, play, press, release, flick, tap, show(id, o = {}) { showHero(id, o.dir || 1, o.locked, o.dark); }, stage(n) { stage = n; if (menu?.rot) { const m = menu, q = Math.round(m.rot / (Math.PI * 2)) * Math.PI * 2; if (m.ch) m.ch.yaw -= q; m.rot = m.rv = 0; m.drag = false; } } /* another page: he faces us again */, act(n) { if (menu) menu.act = n; }, preload(L) { for (const id of L) loadHuman(id).catch(() => 0); }, track(id) { A.pickTrack(id); }, ball: skinBall, hold(on) { noBall = !on; }, wear, async remake() { const m = menu; await loadHuman('my'); if (menu === m && m?.id === 'my') wear(tryOn); }, boom(b) { game.boom(b, V(menu?.ch?.pos.x || 0, 1.5, .3), .5); }, mute(b) { A.setMuted(b); }, gfx: applyGfx,
   pause() { if (S.mode === 'play' || S.mode === 'cine') { paused = true; ui.screen('pause'); A.lowpass(380, .1); } }, resume() { paused = false; ui.screen(S.mode === 'cine' ? 'cine' : 'match'); A.lowpass(20000, .1); }, quit() { A.lowpass(20000, .1); toMenu(); },
   rematch() { Edit.stop(); play(lastPlay); }, next() { toMenu(); }, edit: watchEdit, save: saveEdit, skip() { if (S.mode === 'edit') Edit.skip(); else game.skip(); }, touch() { if (M?.after) game.skip(); },
 };
@@ -94,7 +95,7 @@ function step(rdt, draw = true) {
 }
 function frame(now) { const rdt = Math.min(.05, (now - last) / 1000); last = now; if (!Q.has('manual')) { requestAnimationFrame(frame); adapt(rdt); step(rdt); } } // next frame first: one failed frame must not stop the game
 async function boot() {
-  initGfx(canvas); ui.init(cb); applyGfx(gfxPrefs()); ui.progress(.05); addEventListener('pointerdown', () => A.unlock(), { capture: true }); addEventListener('touchend', () => A.unlock(), { capture: true });
+  oldMeetings(STAGES.filter(q => story.won(q.id)).flatMap(q => q.opp)); initGfx(canvas); ui.init(cb); applyGfx(gfxPrefs()); ui.progress(.05); addEventListener('pointerdown', () => A.unlock(), { capture: true }); addEventListener('touchend', () => A.unlock(), { capture: true });
   await Promise.all(['Dela Gothic One', 'Reggae One'].map(f => document.fonts.load(`40px "${f}"`, 'Аあ1').catch(() => 0))); ui.progress(.2); await loadShared(); ui.tracks?.(A.tracks, A.picked || null); ui.progress(.45); await Promise.all([loadMotion(), loadHuman(prog.hero)]); ui.progress(.95); toMenu(); last = performance.now(); if (Q.has('manual')) noScale.on = true; requestAnimationFrame(frame);
   const idle = window.requestIdleCallback || (f => setTimeout(f, 800)); idle(async () => { for (const r of ROSTER.filter(r => prog.owned(r.id)).slice(0, 5)) { try { await loadHuman(r.id); } catch { } } });
 }
