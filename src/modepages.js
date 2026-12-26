@@ -15,8 +15,8 @@ const no = () => { sfx('deny'); pop($('.purse', P), 'no'); }, launch = (mode, cf
 // ---------- my career ----------
 let myTab = 'season', draft = null;
 const kits = () => KITS.filter(k => k.price && k.price <= 400 || k.price && prog.cosOwned(k.id)), hairs = () => HAIR.filter(h => h.price <= 300 || prog.cosOwned(h.id));
-const cyc = (L, v, d) => L[(Math.max(0, L.indexOf(v)) + d + L.length) % L.length];
-const look = m => `<div class="mk2">${step('mk:name', 'Имя', m.name)}${step('mk:body', 'Внешность', `${ids.indexOf(m.body) + 1} из ${ids.length}`)}${step('mk:role', 'Стиль игры', { mika: 'Дирижёр' }[m.role] || ROLES[m.role].name)}${step('mk:hair', 'Волосы', HAIR.find(h => h.id === m.hair)?.name || 'Свои')}${step('mk:kit', 'Форма', KITS.find(k => k.id === m.kit)?.name || 'Своя')}${step('mk:num', 'Номер', m.num)}</div><p class="ro"><b>${ROLES[m.role].name}</b> ${ROLES[m.role].plus}. <i>Способность: ${SKILLS[m.role].name}.</i></p>`;
+const looks = () => ids.filter(i => prog.usable(i)), cyc = (L, v, d) => L[(Math.max(0, L.indexOf(v)) + d + L.length) % L.length];
+const look = m => `<div class="mk2">${step('mk:name', 'Имя', m.name)}${step('mk:body', 'Внешность', `${looks().indexOf(m.body) + 1} из ${looks().length}`)}${step('mk:role', 'Стиль игры', { mika: 'Дирижёр' }[m.role] || ROLES[m.role].name)}${step('mk:hair', 'Волосы', HAIR.find(h => h.id === m.hair)?.name || 'Свои')}${step('mk:kit', 'Форма', KITS.find(k => k.id === m.kit)?.name || 'Своя')}${step('mk:num', 'Номер', m.num)}</div><p class="ro"><b>${ROLES[m.role].name}</b> ${ROLES[m.role].plus}. <i>Способность: ${SKILLS[m.role].name}.</i></p>`;
 PAGES.my = () => {
   const m = my.on; if (!m) { if (!draft) { draft = my.draft(); } sync(draft); return `${top('Моя карьера')}<div class="fp myp"><div class="fp-h"><h2>Новичок</h2></div>${look(draft)}<button class="go2" data-do="mynew">Начать карьеру</button></div>`; }
   const L = LEAGUES[m.lg], r = my.round(); let body = '';
@@ -33,7 +33,7 @@ PAGES.my = () => {
 const redo = () => { call('remake'); draw(); };
 Object.assign(ACT, {
   mytab(t) { myTab = t; sfx('click'); draw(); },
-  mk(a) { const [k, d] = a.split(':'), m = my.on || draft, D = +d, v = { name: () => cyc(NAMES, m.name, D), body: () => cyc(ids, m.body, D), role: () => cyc(ids, m.role, D), hair: () => cyc(hairs().map(h => h.id), m.hair, D), kit: () => cyc(kits().map(h => h.id), m.kit, D), num: () => (m.num + D + 100) % 100 }[k](); if (my.on) my.look({ [k]: v }); else { draft[k] = v; sync(draft); } sfx('click'); redo(); },
+  mk(a) { const [k, d] = a.split(':'), m = my.on || draft, D = +d, v = { name: () => cyc(NAMES, m.name, D), body: () => cyc(looks(), m.body, D), role: () => cyc(looks(), m.role, D), hair: () => cyc(hairs().map(h => h.id), m.hair, D), kit: () => cyc(kits().map(h => h.id), m.kit, D), num: () => (m.num + D + 100) % 100 }[k](); if (my.on) my.look({ [k]: v }); else { draft[k] = v; sync(draft); } sfx('click'); redo(); },
   mynew() { my.create(draft); draft = null; myTab = 'season'; sfx('levelup'); redo(); }, week(k) { if (my.pickWeek(k)) { sfx('click'); draw(); pop($('.wk .on', P), 'hit'); } },
   myplay() { if (my.on?.week) launch('my', my.cfg()); }, myup(k) { if (my.up(k)) { sfx('levelup'); draw(); pop(P.querySelectorAll('.st')[ATTR.findIndex(q => q[0] === k)], 'hit'); } else { sfx('deny'); ui_toast('Не хватает очков развития'); } },
 });

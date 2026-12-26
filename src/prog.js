@@ -69,7 +69,7 @@ export const TALENTS = [
   { level: 15, a: ['crown', 'Коронный удар', 'Ульта даёт ещё одно очко'], b: ['lead', 'Вожак', 'Вся команда бежит быстрее'] },
 ];
 // ---------- save ----------
-let S = null; export const TRIAL = ['absolute']; // lent to everybody for a while: free, nothing is written to the save. Empty the list and he is for sale again
+let S = null; export const TRIAL = []; // ids lent to everybody for a while: free, nothing is written to the save
 export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold
 const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', base: null, perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], tv: 0, swaps: SWAPS, chest: 0, plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
 // a fresh task: never one that hangs on the board, a different kind if possible, and only a doable one
@@ -87,6 +87,7 @@ function load() {
     S.tasks = FIRST.map(id => ({ id, k: 0 })); S.tv = 1; save();
   }
   if (S.tv !== 1) { S.tv = 1; S.bag = []; } S.tasks = S.tasks.filter(q => taskById(q.id)); S.bag = S.bag.filter(taskById); while (S.tasks.length < SLOTS) S.tasks.push(newTask()); if (!prog.owned(S.hero)) S.hero = S.base?.[0] || 'ren';
+  if (S.tw && !prog.owned(S.tw.hero)) S.tw.hero = S.hero; if (S.my) for (const k of ['body', 'role']) if (!prog.usable(S.my[k])) S.my[k] = 'ren'; // a lent fighter was taken back
 }
 const save = () => put(KEY, JSON.stringify(S));
 const lvl = x => { let l = 1; while (l < MAXL && x >= need(l)) { x -= need(l); l++; } return { level: l, k: l >= MAXL ? 1 : x / need(l), left: l >= MAXL ? 0 : need(l) - x }; };
@@ -98,6 +99,7 @@ export const prog = {
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
   get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
   owned(id) { return !!S.base?.includes(id) || S.own.includes(id) || TRIAL.includes(id) && !!S.base; }, trial: TRIAL, lent: id => TRIAL.includes(id) && !S.own.includes(id), price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && this.met(id) && S.coins >= price(id); },
+  usable(id) { return !byId(id)?.final || this.owned(id); }, // the last boss joins nobody until he is bought: no team-mate, no club contract, no looks for the own player
   met(id, real) { return !real && this.owned(id) || S.own.includes(id) || START.includes(id) || !!S.met?.includes(id); }, // a fighter is sold only after a match against him, in the league or in the campaign
   meet(L) { const n = [...new Set(L)].filter(id => byId(id) && id !== 'my' && !this.met(id, true)); if (n.length) { S.met = [...(S.met || []), ...n]; save(); } return n; },
   give(id) { if (!this.owned(id)) { S.own.push(id); save(); } },

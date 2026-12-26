@@ -33,7 +33,7 @@ export function sync(draft) { const m = draft || S().my; setCustom(m ? mySpec(m)
 const season = () => ({ wl: [], opp: mix(TEAMS.map((_, i) => i)).slice(0, 8), week: null, deal: null });
 export const my = {
   get on() { return S().my; },
-  draft: () => ({ name: any(NAMES), body: any(ids), role: any(ids.filter(i => byId(i).rank === 'D')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
+  draft: () => ({ name: any(NAMES), body: any(ids.filter(i => prog.usable(i))), role: any(ids.filter(i => byId(i).rank === 'D')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
   create(d) { S().my = { ...d, at: { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, flow: 0 }, dp: 3, fans: 0, sp: 0, lg: 0, cups: 0, years: 1, ...season() }; prog.commit(); sync(); this.deal(); },
   look(d) { Object.assign(S().my, d); prog.commit(); sync(); },
   ovr: (m = S().my) => 60 + Math.floor(Object.values(m.at || {}).reduce((q, x) => q + x, 0) / (AMAX * ATTR.length) * 39),
@@ -67,8 +67,8 @@ const table = d => mix(TEAMS.map((_, i) => i)).slice(0, 7).map((t, i) => ({ t, p
 export const club = {
   get on() { return S().club; },
   create(name, col) { S().club = { name, col, div: 5, year: 1, md: 0, w: 0, p: 0, tb: table(5), sq: [prog.hero, 'ren', 'yuki', 'kai'], sign: ['ren', 'yuki', 'kai'].filter(x => !prog.owned(x)), b: { gym: 0, coach: 0, arena: 0, shop: 0 }, cups: 0, size: 3 }; const c = S().club; if (S().my) c.sq = ['my', ...c.sq]; prog.commit(); },
-  has(id) { return id === 'my' ? !!S().my : prog.owned(id) || S().club.sign.includes(id); },
-  pool() { return (S().my ? ['my'] : []).concat(ids); },
+  has(id) { return id === 'my' ? !!S().my : prog.owned(id) || prog.usable(id) && S().club.sign.includes(id); },
+  pool() { return (S().my ? ['my'] : []).concat(ids.filter(i => prog.usable(i))); },
   squad() { const c = S().club, L = c.sq.filter((x, i, a) => this.has(x) && a.indexOf(x) === i); if (L[0] !== 'my' && !prog.owned(L[0])) { const i = L.findIndex(x => x === 'my' || prog.owned(x)); if (i > 0) L.unshift(L.splice(i, 1)[0]); } for (const x of this.pool()) if (L.length < 5 && this.has(x) && !L.includes(x)) L.push(x); return L.slice(0, 5); },
   put(i, id) { const c = S().club, L = this.squad(), j = L.indexOf(id); if (!this.has(id) || i === 0 && id !== 'my' && !prog.owned(id)) return false; if (j >= 0) { if (j === 0 && L[i] !== 'my' && !prog.owned(L[i])) return false; L[j] = L[i]; } L[i] = id; c.sq = L.filter(Boolean); prog.commit(); return true; },
   signUp(id) { const p = contract(id); if (this.has(id) || !prog.pay(p)) return false; S().club.sign.push(id); prog.commit(); return true; },
