@@ -5,7 +5,7 @@ import { byId } from './roster.js';
 // who: n = the narrator, h = the player's own fighter, or an id. The third value is a pose from poses.js
 // The player may be anybody, so nothing said to or by the player shows a gender
 const R = { // special rules: what the page says and what the match gets
-  behind: n => ({ text: `Начинаешь со счёта 0:${n}`, foe: { lead: n } }), rounds: { text: 'Три раунда по 40 секунд', mode: 'time', len: 40 }, gold: { text: 'Короткий бой: до трёх очков', target: 3 },
+  behind: n => ({ text: `Начинаешь со счёта 0:${n}`, foe: { lead: n } }), rounds: { text: 'Три раунда по 2 минуты', mode: 'time' }, gold: { text: 'Короткий бой: до трёх очков', target: 3 },
   hot: { text: 'Горячая точка горит весь матч', hot: true }, flow: { text: 'Соперник сразу в потоке', foe: { flow: true } }, zone: { text: 'У соперника готова ульта', foe: { zone: 1 } }, rage: { text: 'Босс: к середине матча у него второе дыхание', foe: { rage: true } },
   both: { text: 'Босс: сразу в потоке, потом второе дыхание', foe: { flow: true, rage: true } }, wild: { text: 'Босс: готова ульта, потом второе дыхание', foe: { rage: true, zone: 1 } }, last: { text: 'Последний бой: 0:3, поток и готовая ульта', foe: { lead: 3, flow: true, rage: true, zone: 1 } },
 };
@@ -17,7 +17,7 @@ export const CHAPTERS = [
     { name: 'Скорость', opp: ['kai'], to: 9, diff: .58, goal: G.ankle(1), pre: [['kai', 'Таро просто не выспался. А за мной успеешь?', 'point']] },
     { name: 'Свои', me: ['mika'], opp: ['taro', 'hiro'], to: 9, diff: .62, goal: G.pass(2), pre: [['mika', 'Я Мика. Этот двор и мой тоже. Вдвоём мы их разберём.', 'point'], ['h', 'Тогда с тебя пас.']] },
     { name: 'Отскок', opp: ['jay'], to: 9, rule: R.behind(3), diff: .66, goal: G.steal(1), pre: [['jay', 'Мой мяч всегда вернётся ко мне. Три очка форы, и ты это увидишь.', 'point']] },
-    { name: 'Фокус', opp: ['hiro'], rule: R.rounds, diff: .7, goal: G.three(2), pre: [['hiro', 'Три раунда по сорок секунд. Моргнёшь, и всё пропало.', 'skyHold']] },
+    { name: 'Фокус', opp: ['hiro'], rule: R.rounds, diff: .7, goal: G.three(2), pre: [['hiro', 'Три раунда по две минуты. Моргнёшь, и всё пропало.', 'skyHold']] },
     { name: 'Горячий асфальт', me: ['mika'], opp: ['jay', 'kai'], to: 11, rule: R.hot, diff: .74, goal: G.dunk(2), pre: [['jay', 'Видишь круг на асфальте? Кто забьёт из него, тому и слава.', 'palmFwd'], ['mika', 'И лишние очки! Не отдавай им круг.', 'point']] },
     { name: 'Реванш', opp: ['kai'], to: 11, rule: R.zone, diff: .8, goal: G.block(1), pre: [['kai', 'В тот раз я разминался. Теперь по-настоящему.', 'cross']] },
     { name: 'Сторож Парка', boss: true, opp: ['bruno'], to: 13, rule: R.rage, diff: .88, goal: G.dunk(3), pre: [['bruno', 'Я сторожу Парк для Зеро. Мимо меня никто не проходит.', 'cross'], ['h', 'Пора это исправить.', 'point']], post: [['bruno', 'Вот это сила. Зеро обещал беречь дворы, а сам их закрывает.', 'cross'], ['bruno', 'Хватит. Дальше я с вами.', 'flexUp'], ['mika', 'Парк снова наш! Следующие Крыши.', 'point'], ['n', 'Конец первой главы']] },
@@ -28,7 +28,7 @@ export const CHAPTERS = [
     { name: 'Трое', me: ['mika', 'bruno'], opp: ['yuki', 'bit', 'aiko'], to: 11, diff: .94, goal: G.pass(2), pre: [['bruno', 'Теперь нас трое. Щит беру на себя.', 'flexUp']] },
     { name: 'Нитки', opp: ['aiko'], to: 11, rule: R.hot, diff: .97, goal: G.dunk(3), pre: [['aiko', 'Горячий круг у меня на ниточке. Проверим, кто потянет сильнее.', 'palmFwd']] },
     { name: 'Выше блока', opp: ['lola'], to: 11, rule: R.flow, diff: 1, goal: G.block(1), pre: [['lola', 'Прыг! Я уже в потоке. Попробуй дотянуться!', 'skyHold']] },
-    { name: 'Громче', opp: ['bit'], rule: R.rounds, diff: 1.03, goal: G.perfect(2), pre: [['bit', 'Три трека по сорок секунд. Не попадёшь в ритм, вылетишь.', 'point']] },
+    { name: 'Громче', opp: ['bit'], rule: R.rounds, diff: 1.03, goal: G.perfect(2), pre: [['bit', 'Три трека по две минуты. Не попадёшь в ритм, вылетишь.', 'point']] },
     { name: 'Вся крыша', me: ['mika', 'bruno'], opp: ['lola', 'yuki', 'aiko'], to: 13, rule: R.hot, diff: 1.05, goal: G.pass(3), pre: [['lola', 'Нас трое, и круг горит. Кто первый до него допрыгнет?', 'flexUp'], ['bruno', 'Я не прыгаю. Я прихожу.', 'cross']] },
     { name: 'Огонь на крыше', boss: true, opp: ['ren'], to: 13, rule: R.both, diff: 1.12, goal: G.block(2), pre: [['ren', 'Крыша горит, а я тут главный. Выше меня только небо.', 'flexUp'], ['h', 'Значит, прыгать придётся выше.', 'skyHold']], post: [['ren', 'Красиво! Зеро сидит в Храме. Но путь туда через Север.', 'point'], ['bit', 'Я с вами. Без музыки такие дела не делают.', 'flexUp'], ['n', 'Конец второй главы']] },
   ] },
@@ -55,7 +55,7 @@ export const CHAPTERS = [
   { name: 'Храм', title: 'Последняя площадка', court: 'ryuga', boss: 'zero', gift: { coins: 2000 }, st: [
     { name: 'Ворота', me: ['amara', 'tetsu'], opp: ['goro', 'noa', 'rei'], to: 13, diff: 1.4, goal: G.block(2), pre: [['goro', 'Храм открыт только для сильных. Докажите.', 'cross']] },
     { name: 'Без слов', opp: ['riko'], to: 13, rule: R.hot, diff: 1.42, goal: G.dunk(4), pre: [['riko', 'Р-р-р! Круг мой! Никаких слов. Только данк!', 'roar']] },
-    { name: 'Время вышло', opp: ['rei'], rule: R.rounds, diff: 1.45, goal: G.perfect(3), pre: [['rei', 'Время играет за меня. Сорок секунд, три раза.', 'palmFwd']] },
+    { name: 'Время вышло', opp: ['rei'], rule: R.rounds, diff: 1.45, goal: G.perfect(3), pre: [['rei', 'Время играет за меня. Две минуты, три раза.', 'palmFwd']] },
     { name: 'Седьмое небо', opp: ['anj'], to: 13, rule: R.behind(5), diff: 1.46, goal: G.three(3), pre: [['anj', 'Дальше только небо. Обычно туда не пускают. И фора у меня.', 'skyHold']] },
     { name: 'Король двора', boss: true, opp: ['ryuga'], to: 15, rule: R.both, diff: 1.5, goal: G.steal(3), pre: [['ryuga', 'Я король этих ступеней. Зеро выйдет, только если упаду я.', 'cross'], ['h', 'Тогда падай.', 'point']], post: [['ryuga', 'Хм. Давно я не смотрел на небо с пола.', 'cross'], ['ryuga', 'Но за мной стоит ад. Буквально.', 'roar']] },
     { name: 'Врата', boss: true, opp: ['akuma'], to: 15, rule: R.wild, diff: 1.5, goal: G.dunk(4), pre: [['akuma', 'Ставка простая. Мне нужна только твоя душа.', 'cross'], ['h', 'А мне твоё кольцо.', 'point']], post: [['akuma', 'Впервые за триста лет ушёл с пустыми руками.', 'cross']] },
@@ -78,7 +78,7 @@ export const story = {
   goals: s => ['Победа', 'Отрыв 3 очка и больше', s.goal.text].map((t, i) => (i === 1 && s.rule?.mode ? 'Все раунды твои, 2:0' : t)),
   rule: s => s.rule?.text || `Матч до ${s.to}`, size: s => (s.me?.length || 0) + 1,
   seen(id) { return !!save().seen[id]; }, see(id) { save().seen[id] = 1; prog.commit(); }, get post() { return save().post; }, posted() { save().post = null; prog.commit(); }, shown() { const id = save().show; if (id) { save().show = null; prog.commit(); } return id; }, // a fighter who has just joined
-  cfg(s) { const r = s.rule || {}; return { size: this.size(s), me: [prog.hero, ...(s.me || []).map(i => cast(i))], opp: s.opp.map(i => cast(i)), court: CHAPTERS[s.ch].court, diff: s.diff, target: r.target || s.to || 11, mode: r.mode || 'points', len: r.len, ctx: 'story', stage: s.id, boss: !!s.boss, hot: !!r.hot, foe: { ...r.foe, pow: [0, .15, .4, .7, 1][s.ch] }, kits: null }; },
+  cfg(s) { const r = s.rule || {}; return { size: this.size(s), me: [prog.hero, ...(s.me || []).map(i => cast(i))], opp: s.opp.map(i => cast(i)), court: CHAPTERS[s.ch].court, diff: s.diff, target: r.target || s.to || 11, mode: r.mode || 'points', ctx: 'story', stage: s.id, boss: !!s.boss, hot: !!r.hot, foe: { ...r.foe, pow: [0, .15, .4, .7, 1][s.ch] }, kits: null }; },
   after(win, score, st, cfg) {
     const s = stage(cfg.stage), had = save().st[s.id] || 0, c = CHAPTERS[s.ch], out = { lines: [`Глава ${s.ch + 1}, матч ${s.n + 1}`], text: '', coins: 0, retry: !win }; // rounds are scored by rounds won
     const got = win ? 1 | (score[0] - score[1] >= (s.rule?.mode ? 2 : 3) ? 2 : 0) | ((st[s.goal.st] || 0) >= s.goal.n ? 4 : 0) : 0, now = had | got; out.goals = this.goals(s).map((t, i) => [t, bits(now)[i], bits(got)[i]]);

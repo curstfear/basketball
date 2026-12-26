@@ -30,10 +30,10 @@ export function refresh() { // what the cards change for good
 // ---- the offer
 export function offerDue() { if (!M.offs?.length || M.offN >= M.offs.length || M.over) return false; const x = M.rd ? M.rd.n - 1 : Math.max(...M.score); return x >= M.offs[M.offN]; }
 function foeCard() { // the rival takes his own: the harder the match, the better the card
-  const d = M.cfg.diff ?? .5, n = M.offN; if (d < .5 || d < .8 && !n) return null; const L = CARDS.filter(c => !M.cards[1][c.id] && c.id !== 'mirror' && (c.rar < 2 || d > .7) && (c.rar < 3 || d > 1.15) && !(M.rd && (c.id === 'phoenix' || c.id === 'grudge')) && !(c.id === 'phoenix' && M.target > 1e6)); const c = pick(L); return c && { id: c.id, l: d > 1.4 ? 2 + (Math.random() < .3) : d > 1.05 ? 1 + (Math.random() < .5) : 1 };
+  const d = M.cfg.diff ?? .5, n = M.offN; if (d < .5 || d < .8 && !n) return null; const L = CARDS.filter(c => !M.cards[1][c.id] && c.id !== 'mirror' && (c.rar < 2 || d > .7) && (c.rar < 3 || d > 1.15)); const c = pick(L); return c && { id: c.id, l: d > 1.4 ? 2 + (Math.random() < .3) : d > 1.05 ? 1 + (Math.random() < .5) : 1 };
 }
 export function offer() {
-  M.offN++; const L = prog.deckCards().filter(c => !M.cards[0][c.id] && !(c.id === 'mirror' && !M.order[1].length) && !(c.id === 'phoenix' && M.rd)), foe = foeCard(), three = []; while (three.length < 3 && L.length) three.push(L.splice(Math.random() * L.length | 0, 1)[0]); if (!three.length) return;
+  M.offN++; const L = prog.deckCards().filter(c => !M.cards[0][c.id] && !(c.id === 'mirror' && !M.order[1].length)), foe = foeCard(), three = []; while (three.length < 3 && L.length) three.push(L.splice(Math.random() * L.length | 0, 1)[0]); if (!three.length) return;
   const done = id => { if (!M || S.mode !== 'pick') return; const c = three.find(q => q.id === id) || three[0]; S.mode = 'play'; ui.screen('match'); take(0, c.id, c.l); if (foe) take(1, foe.id, foe.l, true); M.later(3, () => tip('cards', 'Две карты одного цвета дают ещё и бонус масти')); }; M.pickCard = done; M.offer = three;
   if (S.auto) { S.mode = 'pick'; return done(pick(three).id); }
   S.mode = 'pick'; A.sfx('cardsIn', { v: .9 }); ui.pick({ cards: three, foe, first: M.offN === 1, have: M.suits[0], done });
@@ -57,7 +57,13 @@ export function bonus(p, pts, kind) {
   return n;
 }
 export function afterScore(t) { // the other side is one basket away from the end: the phoenix
-  const u = 1 - t; if (M.rd || M.score[t] >= M.target || M.target - M.score[t] > 3 || !own(u, 'phoenix') || M.phx?.[u]) return; M.phx = { ...M.phx, [u]: true }; M.score[u] = Math.min(M.target - 1, M.score[u] + has(u, 'phoenix')); M.zone[u] = 1; ui.hud.score(M.score[0], M.score[1], u); const h = M.teams[u][0]; M.later(.7, () => { word('ФЕНИКС', { font: 'dela', size: .85, y: .3, rot: -.05, col: '#ffe27a', stroke: '#5a1a08', dur: 1.2, anim: 'slam' }); A.sfx('levelup', { v: 1 }); flash('#ff8a2a', .6); inkHit('#ff8a2a'); burst('ember', h.ch.chestPos(tv), { n: 50, col: '#ff8a2a', col2: '#ffe27a', spd: 9, life: 1 }); });
+  const u = 1 - t; if (M.rd || M.score[t] >= M.target || M.target - M.score[t] > 3) return; rise(u);
+}
+export function lateRise() { // by rounds: half a minute left and behind
+  if (M.live) for (const u of [0, 1]) if (M.score[u] < M.score[1 - u]) rise(u);
+}
+function rise(u) {
+  if (!own(u, 'phoenix') || M.phx?.[u]) return; M.phx = { ...M.phx, [u]: true }; M.score[u] = Math.min(M.target - 1, M.score[u] + has(u, 'phoenix')); M.zone[u] = 1; ui.hud.score(M.score[0], M.score[1], u); const h = M.teams[u][0]; M.later(.7, () => { word('ФЕНИКС', { font: 'dela', size: .85, y: .3, rot: -.05, col: '#ffe27a', stroke: '#5a1a08', dur: 1.2, anim: 'slam' }); A.sfx('levelup', { v: 1 }); flash('#ff8a2a', .6); inkHit('#ff8a2a'); burst('ember', h.ch.chestPos(tv), { n: 50, col: '#ff8a2a', col2: '#ffe27a', spd: 9, life: 1 }); });
 }
 export function trapped(p) { // a block or a steal pays
   const t = p.team, v = has(t, 'trap'); if (!v || M.trap[t] >= v || M.over || !M.rd && M.score[t] + 1 >= M.target) return; M.trap[t]++; M.score[t]++; ui.hud.score(M.score[0], M.score[1], t); ui.hud.toast('Расплата: +1', { col: t ? '#ff5a5a' : '#ffd400', dur: 1200 }); A.sfx('cardPay', { v: .8 });

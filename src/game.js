@@ -4,7 +4,7 @@ import { rand, pick, ink, inkHit, flash, setVoid, inVoid, gset, camera, camBase,
 import * as THREE from 'three';
 import * as PO from './poses.js';
 import { Player, MOVES } from './player.js';
-import { RIM, BOARD, COURT, BALL_R } from './const.js';
+import { RIM, BOARD, COURT, BALL_R, ROUND } from './const.js';
 import { ball, Trail, burst, ring, crack, bolt, pillar, word, sfxText, clearFx } from './fx.js';
 import { hoop, court, setTheme } from './court.js';
 import { A } from './audio.js';
@@ -18,7 +18,7 @@ import { byId } from './roster.js';
 import { skill, wants, fields } from './skills.js';
 import { spotOff, stepSpot, takeSpot, paySpot, drawSpot } from './spot.js';
 import { roleOf, UP, NONE } from './roles.js';
-import { initRules, offerDue, offer, bonus, afterScore, trapped, newBall, caught, winC, missC, leapC, snapped, back, has, own, suit, mut } from './rules.js';
+import { initRules, offerDue, offer, bonus, afterScore, lateRise, trapped, newBall, caught, winC, missC, leapC, snapped, back, has, own, suit, mut } from './rules.js';
 import { arena } from './arena.js';
 import { styleOf } from './flow.js';
 import { bite } from './life.js';
@@ -38,7 +38,7 @@ const MATE_BOOST = { shot: .5, dunk: .5, spd: .6, def: .5 };
 export function startMatch(cfg) {
   endMatch(); const n = cfg.size, K = kits(cfg), mk = (id, team, i) => { const me = !team && !i, spec = me ? mine(cfg) : byId(id), dup = team === 1 && (cfg.me.includes(id) || n === 1 && dist3(mine(cfg).c1, spec.c1) < 90); const p = new Player(spec, dup && n === 1, { kit: K[team] && me ? { ...K[team], shoe: spec.shoe, shoeB: spec.shoeB, band: spec.band, sleeve: spec.sleeve } : K[team], lod: n > 2 ? 1 : 0 }); if (!team) { const bf = cfg.buff || {}; for (const q of [...prog.perks, ...(bf.pk || [])]) p.pk[q] = true; if (bf.up && me) { p.up = { ...p.up }; for (const k in bf.up) p.up[k] = Math.min(5, (p.up[k] || 0) + bf.up[k]); } } p.team = team; p.idx = i; p.slot = i; p.up = team === 0 ? prog.ups(id) : NONE; p.R = roleOf(id).p; p.sk = team === 0 ? { ...MATE_BOOST, dash: 0, ...spec.st, ...prog.stats(id) } : { ...MATE_BOOST, dash: .2, ...spec.st }; if (team === 0 && i && cfg.buff?.mate > 1) for (const k in p.sk) p.sk[k] = Math.min(1.25, p.sk[k] * cfg.buff.mate); p.kitCol = (K[team] || spec).c1; if (!team && !cfg.daily) { const c = prog.tal(id); p.tal = {}; TALENTS.forEach((t, i) => { if (c[i]) p.tal[t[c[i]][0]] = true; }); } p.tune(); if (team) { const k = cfg.diff ?? .3; p.upR = 1 + Math.max(0, k - .4) * .45; p.spd += k * k * (n > 1 ? .45 : .75); for (const q of ['shot', 'dunk', 'def']) p.sk[q] = Math.min(1.2, p.sk[q] + k * k * .18); const w = cfg.foe?.pow || 0; if (w) { p.upR += w * .14; p.spd += w * .22; for (const q of ['shot', 'dunk', 'def']) p.sk[q] = Math.min(1.3, p.sk[q] + w * .1); } } p.skT = p.skM = team ? rand(4, 9) : id === cfg.me[0] ? 2 : rand(6, 12); p.ai = newBrain(); return p; };
   const T = [cfg.me.slice(0, n).map((id, i) => mk(id, 0, i)), cfg.opp.slice(0, n).map((id, i) => mk(id, 1, i))]; T[0].forEach(p => { p.mates = T[0].filter(q => q !== p); p.opps = T[1]; }); T[1].forEach(p => { p.mates = T[1].filter(q => q !== p); p.opps = T[0]; });
-  M = { cfg, size: n, teams: T, all: [...T[0], ...T[1]], hero: T[0][0], rival: T[1][0], holder: null, side: 0, flip: 0, diff: clamp((cfg.diff ?? .3) + [0, 0, .05, .08, .1, .14][n] * clamp((1.5 - (cfg.diff ?? .3)) / .8), 0, 1.5), target: cfg.mode === 'time' ? 1e9 : cfg.target || 11, rd: cfg.mode === 'time' ? { n: 1, of: 3, len: cfg.len || 60, t: cfg.len || 60, wins: [0, 0], gold: false } : null, score: [0, 0], zone: [0, 0], clock: 20, live: false, wait: 0, over: false, t: 0, seq: [], poss: 0, dunks: [], press: null, aim: null, style: 0, mult: 1, styleT: 0, styleSum: 0, blk: null, later };
+  M = { cfg, size: n, teams: T, all: [...T[0], ...T[1]], hero: T[0][0], rival: T[1][0], holder: null, side: 0, flip: 0, diff: clamp((cfg.diff ?? .3) + [0, 0, .05, .08, .1, .14][n] * clamp((1.5 - (cfg.diff ?? .3)) / .8), 0, 1.5), target: cfg.mode === 'time' ? 1e9 : cfg.target || 11, rd: cfg.mode === 'time' ? { n: 1, of: 3, len: ROUND, t: ROUND, wins: [0, 0], gold: false } : null, score: [0, 0], zone: [0, 0], clock: 20, live: false, wait: 0, over: false, t: 0, seq: [], poss: 0, dunks: [], press: null, aim: null, style: 0, mult: 1, styleT: 0, styleSum: 0, blk: null, later };
   M.all.forEach((p, i) => { p.n = i; p.foe = p.opps[Math.min(p.idx, n - 1)]; p.mark = p.foe; Object.defineProperty(p, 'zone', { configurable: true, get: () => M ? M.zone[p.team] : 0, set: v => { if (M) M.zone[p.team] = v; } }); }); S.hero = M.hero; S.rival = M.rival; M.lead = [T[0][0], T[1][0]];
   if (cfg.mut?.includes('blitz') && !M.rd) M.target = 7; if (cfg.mut?.includes('hot')) cfg.hot = true; court.dark.set(!!cfg.mut?.includes('dark')); arena.start(cfg.arena === false ? null : cfg.court); initRules(cfg);
   btrail ||= new Trail({ color: '#ffffff', color2: '#ffffff', width: .16, n: 26, add: false }); eyeT ||= [new Trail({ color: '#fff', color2: '#fff', width: .035, n: 22, add: true, age: .32 }), new Trail({ color: '#fff', color2: '#fff', width: .035, n: 22, add: true, age: .32 })];
@@ -246,7 +246,7 @@ export function flowIn(p) {
 export function flowOut(p, broken) { if (!(p.flowT > 0)) return; p.flowT = 0; if (broken) { A.sfx('flowOut', { v: .8 }); p.ch.chestPos(tv); burst('spark', tv, { n: 30, col: p.spec.aura, col2: p.spec.auraB, spd: 8, life: .5 }); ui.hud.toast(p.team ? 'Поток сбит' : `${p.spec.name} теряет поток`, { col: p.spec.aura, dur: 900 }); } }
 function bossRules() { // campaign: a rival who starts in the flow, a boss who gets a second wind at half of the match
   const f = M.cfg.foe, b = M.teams[1][0]; if (!f || b.busy()) return; if (f.flow && !M.f1) { M.f1 = true; flowIn(b); return; }
-  if (f.rage && !M.f2 && Math.max(...M.score) >= M.target / 2) { M.f2 = true; flowOut(b); flowIn(b); b.flowT = 24; M.zone[1] = Math.min(1, M.zone[1] + .4); b.wind = b.en = 1; b.tired = false; A.sfx('roar', { v: 1 }); kick(1, .04, .1, 1); inkHit(b.spec.c2); word('ВТОРОЕ ДЫХАНИЕ', { font: 'dela', size: .66, y: .3, rot: -.05, col: '#fff', stroke: b.spec.c1, dur: 1.3, anim: 'slam' }); }
+  if (f.rage && !M.f2 && (M.rd ? M.rd.n > 1 : Math.max(...M.score) >= M.target / 2)) { M.f2 = true; flowOut(b); flowIn(b); b.flowT = 24; M.zone[1] = Math.min(1, M.zone[1] + .4); b.wind = b.en = 1; b.tired = false; A.sfx('roar', { v: 1 }); kick(1, .04, .1, 1); inkHit(b.spec.c2); word('ВТОРОЕ ДЫХАНИЕ', { font: 'dela', size: .66, y: .3, rot: -.05, col: '#fff', stroke: b.spec.c1, dur: 1.3, anim: 'slam' }); }
 }
 function stepFlow(dt, play) {
   if (play && M.cfg.foe) bossRules();
@@ -357,9 +357,9 @@ function endRound() {
   r.ending = true; const w = a > b ? 0 : 1; r.wins[w]++; hudRound(); A.sfx('buzzer', { v: .8 }); A.sfx('cheer', { v: w ? .3 : .9 }); const done = r.wins[w] > r.of / 2;
   if (done) { M.over = true; later(.8, () => { M.score = [...r.wins]; finish(M.teams[w][0]); }); return; }
   word(w ? 'РАУНД ЕГО' : 'РАУНД ТВОЙ', { font: 'dela', size: .75, y: .25, rot: -.05, col: '#fff', stroke: M.teams[w][0].spec.c1, dur: 1.4, anim: 'slam' });
-  later(1.6, () => { r.ending = r.gold = false; r.n++; r.t = r.len; spotOff(); M.score = [0, 0]; ui.hud.score(0, 0); hudRound(); wipe(() => setup(M.teams[1 - w][0])); word('РАУНД ' + r.n, { font: 'dela', size: .6, y: .1, col: '#fff', stroke: '#14110f', dur: .8, anim: 'slam' }); });
+  later(1.6, () => { r.ending = r.gold = false; r.n++; r.t = r.len; spotOff(); M.score = [0, M.cfg.foe?.lead || 0]; ui.hud.score(M.score[0], M.score[1]); hudRound(); wipe(() => setup(M.teams[1 - w][0])); word('РАУНД ' + r.n, { font: 'dela', size: .6, y: .1, col: '#fff', stroke: '#14110f', dur: .8, anim: 'slam' }); });
 }
-function roundClock(dt) { const r = M.rd; if (!r || r.gold || r.ending) return; r.t = Math.max(0, r.t - dt); if (r.t <= 10 && Math.ceil(r.t) !== r.tick && r.t > 0) { r.tick = Math.ceil(r.t); A.sfx('tick', { v: .7 }); } if (r.t > 0 || ['shot', 'net', 'pass'].includes(B.st) || M.holder && ['shoot', 'dunk'].includes(M.holder.state)) return; endRound(); }
+function roundClock(dt) { const r = M.rd; if (!r || r.gold || r.ending) return; r.t = Math.max(0, r.t - dt); if (r.t < 30 && r.t > 1) lateRise(); if (r.t <= 10 && Math.ceil(r.t) !== r.tick && r.t > 0) { r.tick = Math.ceil(r.t); A.sfx('tick', { v: .7 }); } if (r.t > 0 || ['shot', 'net', 'pass'].includes(B.st) || M.holder && ['shoot', 'dunk'].includes(M.holder.state)) return; endRound(); }
 // ---- a tap runs the scene to its end, silently
 export function skip(force) { // ultimates always play to the end; only tests may force them through
   if (!M || M.over || Cine.wantTap || (S.mode === 'cine' && force !== true)) return; const cine = S.mode === 'cine' && Cine.g, on = () => M && !Cine.wantTap && (cine ? S.mode === 'cine' && Cine.g : M.intro || M.after && !M.over); if (!on()) return; if (!cine && M.after && M.t - M.afterT < .5) return;
@@ -432,7 +432,7 @@ export function updateMatch(dt, rdt) {
       if (S.auto) auto(h, dt); else if (B.st === 'pass' && B.to === h && Math.hypot(ix, iy) < .35 && !B.isAlley) { h.mx = clamp((B.tx - h.pos.x) * 2, -1, 1); h.mz = clamp((B.tz - h.pos.z) * 2, -1, 1); }
       for (const p of M.all) { if (p !== M.hero && M.live) { think(p, dt); arena.steer(p); } if (S.mode !== 'play') return; } holderClock(dt); stepAim(dt); roundClock(dt); rams(); fields(dt); stepSpot(dt); arena.step(dt);
     }
-    ui.hud.clock(M.rd ? M.rd.t : Math.max(0, M.clock));
+    ui.hud.clock(M.rd ? M.rd.t : Math.max(0, M.clock), !!M.rd);
     for (const p of M.all) { if (p.state === 'shoot') stepShot(p); else if (p.state === 'dunk') stepDunk(p); else if (p.state === 'pass' && p.has && p.st > .13) throwBall(p); } if (S.loose && M.live) pickup(); bodies();
   }
   for (const p of M.all) p.update(dt, rdt, p.foe, ball); ballStep(dt); lods(); for (const p of M.all) p.ch.update(dt, rdt); ball.update(dt); { const h = (M.hero || M.all[0]).pos; court.dark.pool.set(h.x, h.z, ball.pos.x, ball.pos.z); } drawSpot(rdt, S.mode !== 'play' || inVoid()); arena.draw(rdt, S.mode !== 'play' && S.mode !== 'pick' || inVoid()); const h = M.hero, r = M.rival;

@@ -188,7 +188,7 @@ const hud = {
   skill: setSkill,
   flow(mask) { [D.me, D.op].forEach((n, t) => { [...$('.tm', n).children].forEach((q, i) => q.classList.toggle('flw', !!(mask >> i + t * 5 & 1))); }); },
   round(r) { D.me.dataset.w = r ? '●'.repeat(r.wins[0]) : ''; D.op.dataset.w = r ? '●'.repeat(r.wins[1]) : ''; if (r) put(D.goal, r.gold ? 'Золотой' : 'Раунд ' + r.n); },
-  clock(s) { const n = Math.max(0, Math.ceil(s)); if (n === D.ckn) return; D.ckn = n; put(D.ckb, '' + n); D.ck.classList.toggle('low', n <= 5); },
+  clock(s, min) { const n = Math.max(0, Math.ceil(s)); if (n === D.ckn) return; D.ckn = n; put(D.ckb, min ? `${n / 60 | 0}:${String(n % 60).padStart(2, '0')}` : '' + n); D.ck.classList.toggle('low', n <= 5); },
   zone(a, b) { D.za.style.transform = `scaleX(${cl(a, 0, 1)})`; D.zb.style.transform = `scaleX(${cl(b, 0, 1)})`; D.me.classList.toggle('full', a >= 1); D.op.classList.toggle('full', b >= 1); const r = a >= 1; if (r !== ultReady) { ultReady = r; D.b.ult.classList.toggle('rdy', r); } },
   cards(two) { two.forEach((L, t) => { const n = t ? D.op : D.me; let b = $('.hcd', n); if (!b) n.append(b = el('<div class="hcd" aria-hidden="true"></div>')); b.innerHTML = L.map(q => `<i style="--s:${q.c}"${q.l > 1 ? ` data-l="${q.l}"` : ''}>${q.k}</i>`).join(''); }); },
   mode(m) { if (m !== mode) { mode = m; label(); } }, dunk(d) { if (!!d !== isDunk) { isDunk = !!d; label(); } },
