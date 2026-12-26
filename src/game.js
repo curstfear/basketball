@@ -15,7 +15,7 @@ import { think, auto, assignMarks, newBrain } from './ai.js';
 import { marks, contact } from './marks.js';
 import { prog, TALENTS } from './prog.js';
 import { byId } from './roster.js';
-import { skill, wants, fields } from './skills.js';
+import { skill, wants, fields, missed } from './skills.js';
 import { spotOff, stepSpot, takeSpot, paySpot, drawSpot } from './spot.js';
 import { roleOf, UP, NONE } from './roles.js';
 import { initRules, offerDue, offer, bonus, afterScore, lateRise, trapped, newBall, caught, winC, missC, leapC, snapped, back, has, own, suit, mut } from './rules.js';
@@ -61,7 +61,7 @@ function intro() {
   const nm = p => word(p.spec.name, { font: 'dela', size: .62, x: 0, y: -.52, rot: -.09, col: '#fff', stroke: p.spec.c1, dur: .85, anim: 'slam' }); nm(r); A.sfx('impact', { v: .7 }); kick(.4, .02); later(.95, () => { flash('#fff', .8); kick(.4, .02); A.sfx('don'); nm(h); });
   later(1.95, () => { M.intro = false; rift(0); M.all.forEach(p => { p.cine = null; }); if (n > 2) { h.ch.setLod?.(1); r.ch.setLod?.(1); } r.ch.face(0); S.cam = null; flash('#fff', .5); word(M.rd ? 'РАУНД 1' : 'ДО ' + M.target, { font: 'dela', size: .5, y: .1, col: '#fff', stroke: '#14110f', dur: .7, anim: 'slam' }); A.sfx('drop', { v: .7 }); setup(h, true); });
 }
-export function give(p) { if (M.holder !== p) caught(p); B.st = 'held'; B.who = p; B.to = null; for (const q of M.all) q.has = q === p; M.holder = p; B.hit = B.through = B.make = B.dead = false; S.loose = false; p.hand = -1; p.ai.plan = null; p.ai.hold = 0; p.ai.cutting = 0; if (p.team === 0) control(p); focus(); }
+export function give(p) { if (M.holder !== p) caught(p); B.st = 'held'; B.who = p; B.to = B.claim = null; for (const q of M.all) q.has = q === p; M.holder = p; B.hit = B.through = B.make = B.dead = false; S.loose = false; p.hand = -1; p.ai.plan = null; p.ai.hold = 0; p.ai.cutting = 0; if (p.team === 0) control(p); focus(); }
 // The attacked hoop is always the origin, so a change of possession turns the whole world by 180 degrees around midcourt. Camera turns with it: on screen nothing jumps.
 function flipWorld() {
   M.flip ^= 1; const L = COURT.L, m = v => { v.x = -v.x; v.z = L - v.z; }, n = v => { v.x = -v.x; v.z = -v.z; };
@@ -328,7 +328,7 @@ function undone(dt) {
 }
 function ricochet(p, dt) { // the ball flies into a rival, knocks him down and comes back off the floor
   const c = p.ric, b = ball.pos; c.t += dt; if (p.state !== 'skill') { p.ric = null; return; } const u = c.t / .2, w = (c.t - .2) / .3; if (u < 1) { c.f.ch.chestPos(tv); b.lerpVectors(c.a, tv, u); } else { if (!c.hit) { c.hit = 1; c.b = b.clone(); c.on(); } p.ch.palm(-1, tv); b.lerpVectors(c.b, tv, clamp(w)); const h = Math.abs(1 - 2 * clamp(w)); b.y = lerp(BALL_R, b.y, h ** .8); if (w > .5 && !c.fl) { c.fl = 1; A.sfx('bounce'); } if (w >= 1) p.ric = null; } ball.spin.set(-20, 0, 8); btrail.on = true; btrail.push(b); }
-function loose() { if (B.st === 'shot' && !B.hit) { if (B.who) { B.who.hot = 0; back(B.who); } B.hit = true; B.t = 0; B.st = 'free'; S.loose = true; btrail.on = false; ball.setGlow(null, 0); if (S.cam && B.q === 2) S.cam = null;  } }
+function loose() { if (B.st === 'shot' && !B.hit) { if (B.who) { B.who.hot = 0; back(B.who); } missed(); B.hit = true; B.t = 0; B.st = 'free'; S.loose = true; btrail.on = false; ball.setGlow(null, 0); if (S.cam && B.q === 2) S.cam = null;  } }
 function through() {
   const p = B.who; M.aim = null; ui.hud.target?.(null); if (p?.team === 0 && !B.dead) style(B.pts * 60 * (B.q === 2 ? 1.6 : 1), B.q === 2 ? 'ИДЕАЛЬНО' : null); B.through = true; if (B.dead || !p) return; B.st = 'net'; S.loose = false; const perfect = B.q === 2, three = B.pts > 2; if (B.pts > 3) { sfxText('ドカン', { col: p.spec.aura, side: 1 }); word('4 ОЧКА', { font: 'dela', size: .5, y: .1, col: '#fff', stroke: p.spec.ink, dur: .9, anim: 'slam' }); kick(.9, .04, .12, .7); burst('ember', HOOP, { n: 30, col: p.spec.aura, col2: p.spec.auraB, spd: 7 }); } hoop.swish(perfect ? 1 : .7); A.sfx('swish', { v: 1 }); A.sfx('bucket', { v: perfect || three ? 1 : .85 }); focusPost(HOOP); B.v.y = Math.max(B.v.y, -7) * .55;
   if (perfect || three) { A.sfx('pure', { v: perfect ? 1 : .8 }); sig(p, perfect ? .9 : .6, .06); inkHit(p.spec.c2); hitstop(.08); slow(.3, .55); kick(.8, .04, .12, 1); ring(HOOP, { col: p.spec.auraB, r: 2.6, life: .5, axis: 'y', width: .25 }); ring(HOOP, { col: p.spec.aura, r: 1.6, life: .35, axis: 'y', width: .3 }); elem(p, HOOP, 26); word(three ? pick(['ТРИ', 'ИЗ КОСМОСА', 'ЧИСТО']) : pick(['ЧИСТО', 'ИДЕАЛЬНО']), { font: 'dela', size: .85, y: .36, rot: -.05, col: '#fff', stroke: p.spec.c1, dur: .95, anim: 'slam' }); sfxText('スパッ', { col: p.spec.c2, side: pick([-1, 1]) }); }
