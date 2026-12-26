@@ -11,9 +11,9 @@ const put = (k, v) => { try { localStorage.setItem(k, v); } catch { mem[k] = v; 
 const json = (k, d) => { try { return JSON.parse(get(k)) ?? d; } catch { return d; } };
 
 // ---------- economy ----------
-export const STATS = [{ id: 'shot', name: 'Бросок' }, { id: 'dunk', name: 'Данк' }, { id: 'spd', name: 'Скорость' }, { id: 'def', name: 'Защита' }, { id: 'dash', name: 'Рывок' }];
+export const STATS = [{ id: 'shot', name: 'Бросок' }, { id: 'dunk', name: 'Данк' }, { id: 'spd', name: 'Скорость' }, { id: 'def', name: 'Защита' }, { id: 'dash', name: 'Рывок' }, { id: 'flow', name: 'Поток' }];
 export const STEPS = 5, STEP_COST = [80, 150, 260, 420, 640], STEP_LEVEL = [1, 2, 4, 6, 9];
-const GAIN = { shot: .05, dunk: .05, spd: .045, def: .055, dash: .2 };
+const GAIN = { shot: .05, dunk: .05, spd: .045, def: .055, dash: .2, flow: .2 };
 const PRICE = { ren: 0, yuki: 0, kai: 0, kage: 450, ryuga: 3600 }; // until the roster carries its own
 export const price = id => byId(id)?.price ?? PRICE[id] ?? 1500;
 const MAXL = 20, need = l => 90 + l * 55; // xp from level l to l + 1
@@ -103,11 +103,11 @@ export const prog = {
   buy(id) { const p = price(id); if (this.owned(id) || !this.met(id) || S.coins < p) return false; spend(p); S.own.push(id); save(); return true; },
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
   commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; spend(n); save(); return true; },
-  ups(id) { if (id === 'my') { const a = S.my?.at || {}, o = {}; for (const { id: k } of STATS) o[k] = (a[k] || 0) >> 1; return o; } return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, ...S.up[id] }; },
-  power(id) { const u = this.ups(id); return Math.round(({ D: 10, C: 22, B: 34, A: 46, S: 58 }[byId(id)?.rank] ?? 10) + STATS.reduce((a, q) => a + (u[q.id] || 0), 0) * 1.4 + this.tal(id).filter(v => v !== null && v !== undefined).length * 2); }, // one number: how strong is he. The league compares it with the rival's
+  ups(id) { if (id === 'my') { const a = S.my?.at || {}, o = {}; for (const { id: k } of STATS) o[k] = (a[k] || 0) >> 1; return o; } return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, flow: 0, ...S.up[id] }; },
+  power(id) { const u = this.ups(id); return Math.round(({ D: 10, C: 22, B: 34, A: 46, S: 58 }[byId(id)?.rank] ?? 10) + STATS.reduce((a, q) => a + (u[q.id] || 0) * (q.id === 'flow' ? 1 : 1.4), 0) + this.tal(id).filter(v => v !== null && v !== undefined).length * 2); }, // one number: how strong is he. The league compares it with the rival's
   upInfo(id, stat) { const n = this.ups(id)[stat]; if (n >= STEPS) return { n, max: true }; const cost = STEP_COST[n], level = STEP_LEVEL[n]; return { n, cost, level, lvlOk: this.level(id) >= level, ok: this.owned(id) && S.coins >= cost && this.level(id) >= level }; },
   up(id, stat) { const i = this.upInfo(id, stat); if (!i.ok) return false; spend(i.cost); bump('up', 1); (S.up[id] ||= {})[stat] = i.n + 1; save(); return true; },
-  stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, dash: 0, ...s }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },
+  stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s, dash: 0, flow: 0 }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },
   base(id) { const s = byId(id)?.st || {}; return { def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s }; },
   // cosmetics: null trail colours mean the fighter's own
   cos() { const o = {}; for (const k in COS) o[k] = COS[k].find(b => b.id === S[k]) || COS[k][0]; return o; },

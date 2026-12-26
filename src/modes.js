@@ -18,7 +18,7 @@ const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !not.include
 export const NAMES = ['Рей', 'Тору', 'Хиро', 'Акира', 'Сора', 'Рио', 'Юто', 'Нао', 'Кен', 'Мей', 'Алекс', 'Макс', 'Дэн', 'Ник', 'Лео', 'Саша', 'Зен', 'Ария', 'Ника', 'Тео'];
 export const LEAGUES = [{ name: 'Двор', diff: .28, boss: 'kai', court: 'kai', prize: 150 }, { name: 'Город', diff: .5, boss: 'ren', court: 'ren', prize: 300 }, { name: 'Страна', diff: .72, boss: 'yuki', court: 'yuki', prize: 500 }, { name: 'Мир', diff: .94, boss: 'kage', court: 'kage', prize: 800 }, { name: 'Легенды', diff: 1.16, boss: 'ryuga', court: 'ryuga', prize: 1500 }];
 const SIZES = [1, 3, 1, 2, 1, 3], PLAY = 6, NEED = 3; // six games, then a semi-final and a final for those with three wins
-export const ATTR = [['shot', 'Бросок'], ['dunk', 'Данк'], ['spd', 'Скорость'], ['def', 'Защита'], ['dash', 'Рывок']], AMAX = 10;
+export const ATTR = [['shot', 'Бросок'], ['dunk', 'Данк'], ['spd', 'Скорость'], ['def', 'Защита'], ['dash', 'Рывок'], ['flow', 'Поток']], AMAX = 10;
 const aCost = n => 1 + n;
 export const FANS = [500, 2000, 6000, 15000, 40000], SPONSOR = [80, 200, 400, 800, 1500];
 export const WEEK = { // one choice before every game. It can be changed until the match is over: everything is paid out after it
@@ -34,11 +34,11 @@ const season = () => ({ wl: [], opp: mix(TEAMS.map((_, i) => i)).slice(0, 8), we
 export const my = {
   get on() { return S().my; },
   draft: () => ({ name: any(NAMES), body: any(ids), role: any(ids.filter(i => byId(i).rank === 'D')), kit: any(KITS.slice(1)).id, hair: 'h_own', num: 1 + rnd(99), at: {} }),
-  create(d) { S().my = { ...d, at: { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0 }, dp: 3, fans: 0, sp: 0, lg: 0, cups: 0, years: 1, ...season() }; prog.commit(); sync(); this.deal(); },
+  create(d) { S().my = { ...d, at: { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, flow: 0 }, dp: 3, fans: 0, sp: 0, lg: 0, cups: 0, years: 1, ...season() }; prog.commit(); sync(); this.deal(); },
   look(d) { Object.assign(S().my, d); prog.commit(); sync(); },
-  ovr: (m = S().my) => 60 + Math.floor(Object.values(m.at || {}).reduce((q, x) => q + x, 0) / (AMAX * 5) * 39),
-  attr(k) { const m = S().my, n = m.at[k]; return { n, max: n >= AMAX, cost: aCost(n), ok: n < AMAX && m.dp >= aCost(n) }; },
-  up(k) { const a = this.attr(k), m = S().my; if (!a.ok) return false; m.dp -= a.cost; m.at[k]++; prog.commit(); sync(); return true; },
+  ovr: (m = S().my) => 60 + Math.floor(Object.values(m.at || {}).reduce((q, x) => q + x, 0) / (AMAX * ATTR.length) * 39),
+  attr(k) { const m = S().my, n = m.at[k] || 0; return { n, max: n >= AMAX, cost: aCost(n), ok: n < AMAX && m.dp >= aCost(n) }; },
+  up(k) { const a = this.attr(k), m = S().my; if (!a.ok) return false; m.dp -= a.cost; m.at[k] = a.n + 1; prog.commit(); sync(); return true; },
   // the season: six games and the play-off
   round() { const m = S().my, i = m.wl.length, w = m.wl.filter(x => x).length; return { i, wins: w, po: i >= PLAY, name: i < PLAY ? `Игра ${i + 1} из ${PLAY}` : i === PLAY ? 'Полуфинал' : 'Финал', need: NEED }; },
   game() { const m = S().my, r = this.round(), L = LEAGUES[m.lg], size = r.i < PLAY ? SIZES[r.i] : r.i === PLAY ? 3 : 1, t = TEAMS[m.opp[r.i]], seed = m.years * 7 + r.i + m.lg, mates = foes(size - 1, [L.boss], seed + 2, m.lg), opp = r.i > PLAY ? [L.boss] : r.i === PLAY ? [L.boss, ...foes(size - 1, [...mates, L.boss], seed, m.lg)] : foes(size, [...mates, L.boss], seed, m.lg); return { size, team: t, me: ['my', ...mates], opp, court: r.i > PLAY ? L.court : COURTS[(m.lg + r.i) % 5], diff: cl(L.diff + r.i * .018 + Math.max(0, m.years - 1 - m.lg) * .02, 0, 1) }; },
@@ -89,7 +89,7 @@ export const club = {
 
 // ---------- tower ----------
 const PK = PERKS.filter(p => p.id !== 'p_gold');
-export const BUFFS = { ...Object.fromEntries(PK.map(p => [p.id, { name: p.name, text: p.text }])), shot: { name: 'Меткость', text: 'Окно идеала шире на 28%', n: 2 }, dunk: { name: 'Прыжок', text: 'Взлёт в данк дальше, накрыть труднее', n: 2 }, spd: { name: 'Ноги', text: 'Быстрее бег, меньше устаёшь', n: 2 }, def: { name: 'Стена', text: 'Чаще отбор, блок издалека', n: 2 }, dash: { name: 'Реактор', text: 'Рывок длиннее и чаще', n: 2 }, lead: { name: 'Фора', text: 'Каждый бой начинаешь на 2 очка впереди', n: 2 }, zone: { name: 'Заряд', text: 'Каждый бой начинаешь с третью ульты', n: 2 }, life: { name: 'Вторая жизнь', text: 'Ещё одно право на ошибку', n: 9 } };
+export const BUFFS = { ...Object.fromEntries(PK.map(p => [p.id, { name: p.name, text: p.text }])), shot: { name: 'Меткость', text: 'Окно идеала шире на 28%', n: 2 }, dunk: { name: 'Прыжок', text: 'Взлёт в данк дальше, накрыть труднее', n: 2 }, spd: { name: 'Ноги', text: 'Быстрее бег, меньше устаёшь', n: 2 }, def: { name: 'Стена', text: 'Чаще отбор, блок издалека', n: 2 }, dash: { name: 'Реактор', text: 'Рывок длиннее и чаще', n: 2 }, flow: { name: 'Поток', text: 'В потоке легче попасть, и он дольше', n: 2 }, lead: { name: 'Фора', text: 'Каждый бой начинаешь на 2 очка впереди', n: 2 }, zone: { name: 'Заряд', text: 'Каждый бой начинаешь с третью ульты', n: 2 }, life: { name: 'Вторая жизнь', text: 'Ещё одно право на ошибку', n: 9 } };
 const TROOM = ['kai', 'sakura', 'ren', 'beach', 'yuki', 'kage', 'volcano', 'sky', 'ryuga', 'moon']; // a new place every three floors
 const TRULE = [['lead', 2, 'начинает с 2 очками'], ['zone', .6, 'ульта почти готова'], ['flow', true, 'сразу в потоке'], ['rage', true, 'в середине боя второе дыхание']];
 export const tower = {
@@ -100,7 +100,7 @@ export const tower = {
   rules(f) { const n = this.boss(f) ? (f > 15 ? [3, 2, 0] : f > 5 ? [3, 2] : [3]) : f < 3 ? [] : f > 15 ? [f % 3, (f + 1) % 3] : [f % 3]; return n.map(i => TRULE[i]); },
   count(k) { return S().tw.buff.filter(x => x === k).length; },
   take(k) { const r = S().tw; if (!r?.deal?.includes(k)) return false; r.deal = null; if (k === 'life') r.life++; else r.buff.push(k); prog.commit(); return true; },
-  cfg() { const r = S().tw, g = this.game(), up = {}; for (const k of ['shot', 'dunk', 'spd', 'def', 'dash']) up[k] = this.count(k) * 2; return { size: 1, me: [r.hero], opp: [g.opp], court: g.court, diff: g.diff, target: g.target, mode: 'points', ctx: 'tower', boss: g.bs, foe: g.rules.length ? Object.fromEntries(g.rules) : null, kits: null, buff: { pk: r.buff.filter(x => x.startsWith('p_')), up, lead: this.count('lead') * 2, zone: this.count('zone') * .34 } }; },
+  cfg() { const r = S().tw, g = this.game(), up = {}; for (const k of ['shot', 'dunk', 'spd', 'def', 'dash', 'flow']) up[k] = this.count(k) * 2; return { size: 1, me: [r.hero], opp: [g.opp], court: g.court, diff: g.diff, target: g.target, mode: 'points', ctx: 'tower', boss: g.bs, foe: g.rules.length ? Object.fromEntries(g.rules) : null, kits: null, buff: { pk: r.buff.filter(x => x.startsWith('p_')), up, lead: this.count('lead') * 2, zone: this.count('zone') * .34 } }; },
   after(win) {
     const r = S().tw, g = this.game(), out = { lines: [], text: '', coins: 0 };
     if (win) { prog.earn(g.pay); r.won += g.pay; out.lines.push(`Этаж ${r.fl} пройден`, `Добыча +${g.pay} монет`); S().twBest = Math.max(this.best, r.fl); r.fl++; r.deal = mix(Object.keys(BUFFS).filter(k => BUFFS[k].n ? this.count(k) < BUFFS[k].n : !r.buff.includes(k) && !prog.perk(k))).slice(0, 3); out.text = 'Выбери усиление перед следующим этажом'; }

@@ -147,13 +147,13 @@ voidMesh.frustumCulled = false; voidMesh.renderOrder = -1000; voidMesh.visible =
 export function setVoid(mode, a, b, c, dir = 0, px = .5, py = .5) {
   if (mode === null) { voidMesh.visible = false; world.visible = true; return; }
   voidMesh.visible = true; world.visible = false;
-  voidU.uMode.value = mode; voidU.uA.value.set(a); voidU.uB.value.set(b); voidU.uC.value.set(c || b); voidU.uDir.value = dir; voidU.uP.value.set(px, py);
+  voidU.uMode.value = mode; voidU.uA.value.set(a); voidU.uB.value.set(b); voidU.uC.value.set(c || b); if (calm.show()) for (const u of [voidU.uA, voidU.uB, voidU.uC]) { const v = u.value, l = v.r * .3 + v.g * .59 + v.b * .11; if (l > .78) v.multiplyScalar(.78 / l); } /* no glaring white behind the ults */ voidU.uDir.value = dir; voidU.uP.value.set(px, py);
 }
 export const inVoid = () => voidMesh.visible;
 
 // ---- sizing with dynamic resolution
 // what the player picked: q auto | low | mid | high | max, glow, full (detailed models for everybody), shake
-export const gset = { q: 'auto', glow: true, mirror: true, full: false, shake: true };
+export const gset = { q: 'auto', glow: true, mirror: true, full: false, shake: true, flash: true };
 const DENS = { low: 1, mid: 1.5, high: 2, max: 3 }, AUTO = [1, .86, .74]; let auto = 0, W = 1, H = 1, dark = false;
 function density() { const d = devicePixelRatio || 1; if (gset.q === 'auto') return Math.min(d, 2) * AUTO[auto]; const k = DENS[gset.q]; return d < 1.5 ? d * { low: .7, mid: .85, high: 1, max: 1.5 }[gset.q] : Math.min(d, k); }
 export function setGfx(o) { Object.assign(gset, o); if (!DENS[gset.q]) gset.q = 'auto'; Object.assign(ad, { t: 0, n: 0, bad: 0, was: 0, good: 0, hold: 0, wait: 30, up: 0, need: 8 }); auto = 0; if (renderer) resize(); }
@@ -209,15 +209,19 @@ export function warmAll() {
   try { renderer.render(scene, camera); renderer.render(overlay, ocam); } finally { rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); renderer.setRenderTarget(null); for (let i = 0; i < L.length; i += 3) { L[i].visible = L[i + 1]; L[i].frustumCulled = L[i + 2]; } }
 }
 
+let st = 0; // seconds of real time
 // ---- screen effect envelopes (values decay to rest)
 export const fx = { shake: 0, chroma: 0, zoom: 0, lines: 0, linesHold: 0, bars: 0, barsTo: 0, flash: 0, tear: 0, ink: [], fov: 0, roll: 0 };
 const _p = V();
 export function focusPost(v3) { _p.copy(v3).project(camera); if (_p.z < 1) postU.uCenter.value.set(clamp(_p.x * .5 + .5, .1, .9), clamp(_p.y * .5 + .5, .1, .9)); }
-export function flash(col, a = 1) { const c = new THREE.Color(col); postU.uFlash.value.set(c.r, c.g, c.b, a); fx.flash = a; }
+// Flashes tire the eyes, so there is one gate for all of them: faint, never close to each other, no black-white blinking, and in plain play almost none
+export const calm = { show: () => false, f: -9, k: -99 }; // show(): an ult or the replay is on
+const tint = (col, a) => { const c = new THREE.Color(col); postU.uFlash.value.set(c.r, c.g, c.b, a); fx.flash = a; };
+export function flash(col, a = 1) { const on = calm.show(); if (!gset.flash || !(a > 0) || st - calm.f < (on ? 1.2 : 6) && st >= calm.f) return; calm.f = st; tint(col, Math.min(on ? .26 : .14, a * .34)); }
+export const dip = () => { if (gset.flash) tint('#0b0709', .3); }; // a cut between two shots: a short soft shade in place of a white screen
 // ink(frames): list of [seconds, dark, light, threshold]
-export function ink(...frames) { fx.ink = frames.map(f => ({ d: f[0], a: f[1], b: f[2], th: f[3] ?? .45 })); }
-export const inkHit = (col = '#e8281e') => ink([.05, '#0a0508', '#ffffff', .4], [.05, '#ffffff', '#0a0508', .45], [.05, '#0a0508', col, .42], [.04, '#ffffff', '#0a0508', .5]);
-let st = 0;
+export function ink(...frames) { const on = calm.show(); if (!gset.flash || st - calm.k < (on ? 3 : 20) && st >= calm.k) return; calm.k = st; const f = frames[0]; fx.ink = [{ d: Math.max(f[0], .09), a: f[1], b: f[2], th: f[3] ?? .45 }]; } // one still frame
+export const inkHit = (col = '#e8281e', big = false) => { if (big || calm.show()) ink([.09, '#0a0508', '#ffffff', .4]); }; // in play only for the rare big moments
 export const camBase = { pos: V(0, 3, 9), look: V(0, 2, 0), fov: 60, roll: 0 };
 export function updateFx(dt) { // real time
   st += dt; postU.uTime.value = (postU.uTime.value + dt) % 600;

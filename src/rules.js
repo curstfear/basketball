@@ -63,7 +63,7 @@ export function lateRise() { // by rounds: half a minute left and behind
   if (M.live) for (const u of [0, 1]) if (M.score[u] < M.score[1 - u]) rise(u);
 }
 function rise(u) {
-  if (!own(u, 'phoenix') || M.phx?.[u]) return; M.phx = { ...M.phx, [u]: true }; M.score[u] = Math.min(M.target - 1, M.score[u] + has(u, 'phoenix')); M.zone[u] = 1; ui.hud.score(M.score[0], M.score[1], u); const h = M.teams[u][0]; M.later(.7, () => { word('ФЕНИКС', { font: 'dela', size: .85, y: .3, rot: -.05, col: '#ffe27a', stroke: '#5a1a08', dur: 1.2, anim: 'slam' }); A.sfx('levelup', { v: 1 }); flash('#ff8a2a', .6); inkHit('#ff8a2a'); burst('ember', h.ch.chestPos(tv), { n: 50, col: '#ff8a2a', col2: '#ffe27a', spd: 9, life: 1 }); });
+  if (!own(u, 'phoenix') || M.phx?.[u]) return; M.phx = { ...M.phx, [u]: true }; M.score[u] = Math.min(M.target - 1, M.score[u] + has(u, 'phoenix')); M.zone[u] = 1; ui.hud.score(M.score[0], M.score[1], u); const h = M.teams[u][0]; M.later(.7, () => { word('ФЕНИКС', { font: 'dela', size: .85, y: .3, rot: -.05, col: '#ffe27a', stroke: '#5a1a08', dur: 1.2, anim: 'slam' }); A.sfx('levelup', { v: 1 }); flash('#ff8a2a', .6); inkHit('#ff8a2a', true); burst('ember', h.ch.chestPos(tv), { n: 50, col: '#ff8a2a', col2: '#ffe27a', spd: 9, life: 1 }); });
 }
 export function trapped(p) { // a block or a steal pays
   const t = p.team, v = has(t, 'trap'); if (!v || M.trap[t] >= v || M.over || !M.rd && M.score[t] + 1 >= M.target) return; M.trap[t]++; M.score[t]++; ui.hud.score(M.score[0], M.score[1], t); ui.hud.toast('Расплата: +1', { col: t ? '#ff5a5a' : '#ffd400', dur: 1200 }); A.sfx('cardPay', { v: .8 });

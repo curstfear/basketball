@@ -1,6 +1,6 @@
-@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=3d8f82dc) format("woff2"); font-display: block; }
-@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=3674b963) format("woff2"); font-display: swap; }
-@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=548f44cd) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=c7344fef) format("woff2"); font-display: block; }
+@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=380bddc3) format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=8588b484) format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --ink: #0b0709; --paper: #fff; --ac: #e3261b; --on: #fff;
@@ -521,3 +521,5 @@ button.dn { filter: brightness(.86); }
 .mk.ball i { left: -13px; top: -22px; width: 26px; height: 20px; background: #ffd400; clip-path: polygon(0 0, 100% 0, 50% 100%); animation: bly .3s ease-in-out infinite alternate; } .mk.ball::before { content: ""; position: absolute; left: -18px; top: -26px; width: 36px; height: 29px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: bly .3s ease-in-out infinite alternate; }
 @keyframes bly { to { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .mk.away i, .mk.ball i, .mk.ball::before { animation: none; } }
+@media (max-height: 430px) { .myp .sts { gap: 2px; } .myp .st.o { min-height: 0; } .myp .st.o button { height: 28px; min-height: 28px; padding-top: 0; padding-bottom: 0; } }
+@media (max-height: 350px) { .myp .dp { margin: 0; } .myp .sts { gap: 0; } .myp .st.o button { height: 25px; min-height: 25px; } }
