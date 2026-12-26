@@ -1,6 +1,6 @@
-@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=7a6bd10a) format("woff2"); font-display: block; }
-@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=ada7e521) format("woff2"); font-display: swap; }
-@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=f23507c0) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=d0954b97) format("woff2"); font-display: block; }
+@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=e46119cd) format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=3d217f67) format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --ink: #0b0709; --paper: #fff; --ac: #e3261b; --on: #fff;
