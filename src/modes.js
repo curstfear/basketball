@@ -12,7 +12,7 @@ const mix = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(
 const S = () => prog._save, COURTS = ['kai', 'ren', 'yuki', 'kage', 'ryuga', 'sakura', 'beach', 'volcano', 'sky', 'moon'];
 export const TEAMS = [['Асфальт', '#5a6072'], ['Гроза', '#e0b400'], ['Лисы', '#e8622a'], ['Полночь', '#3a2a8a'], ['Маяк', '#1b8dff'], ['Акулы', '#0f8f9a'], ['Вороны', '#22222c'], ['Кобры', '#2f9a3a'], ['Метеор', '#d81e5a'], ['Тигры', '#e88a00'], ['Призраки', '#8a5ad8'], ['Драконы', '#c81a1a'], ['Волки', '#6a7a94'], ['Сакура', '#ff6aa8']];
 const RK = { D: 0, C: 1, B: 1, A: 2, S: 4 }, rk = id => RK[byId(id).rank]; // the strongest fighters wait in the high leagues
-const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !not.includes(i) && rk(i) <= max), o = []; for (let i = 0; o.length < n; i++) { const x = L[(seed * 3 + i * (1 + seed % 3)) % L.length]; if (!o.includes(x)) o.push(x); else if (i > 40) o.push(L.find(q => !o.includes(q))); } return o; };
+const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !byId(i).final && !not.includes(i) && rk(i) <= max), o = []; for (let i = 0; o.length < n; i++) { const x = L[(seed * 3 + i * (1 + seed % 3)) % L.length]; if (!o.includes(x)) o.push(x); else if (i > 40) o.push(L.find(q => !o.includes(q))); } return o; };
 
 // ---------- my career ----------
 export const NAMES = ['Рей', 'Тору', 'Хиро', 'Акира', 'Сора', 'Рио', 'Юто', 'Нао', 'Кен', 'Мей', 'Алекс', 'Макс', 'Дэн', 'Ник', 'Лео', 'Саша', 'Зен', 'Ария', 'Ника', 'Тео'];
@@ -94,9 +94,9 @@ const TROOM = ['kai', 'sakura', 'ren', 'beach', 'yuki', 'kage', 'volcano', 'sky'
 const TRULE = [['lead', 2, 'начинает с 2 очками'], ['zone', .6, 'ульта почти готова'], ['flow', true, 'сразу в потоке'], ['rage', true, 'в середине боя второе дыхание']];
 export const tower = {
   get run() { return S().tw; }, get best() { return S().twBest || 0; },
-  start(hero) { S().tw = { hero: prog.owned(hero) ? hero : prog.hero, fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids).sort((a, b) => Math.max(1, rk(a)) - Math.max(1, rk(b))) }; prog.commit(); },
+  start(hero) { S().tw = { hero: prog.owned(hero) ? hero : prog.hero, fl: 1, life: 1, buff: [], deal: null, won: 0, order: mix(ids.filter(i => !byId(i).final)).sort((a, b) => Math.max(1, rk(a)) - Math.max(1, rk(b))) }; prog.commit(); },
   boss: f => f % 5 === 0,
-  game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) { const L = ['kage', 'gin', 'riko', 'rex', 'ryuga', 'sena', 'rei', 'anj', 'vlad', 'astra', 'akuma', 'zero'].filter(x => x !== r.hero); o = L[(f / 5 - 1) % L.length]; } return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 3) % 10], diff: cl(.5 + (f - 1) * .07 + (bs ? .12 : 0), 0, 1.7), target: (bs ? 13 : 9) + (f > 10 ? 2 : 0), pay: 14 + f * 3 + (bs ? 40 + f * 3 : 0), rules: this.rules(f) }; },
+  game() { const r = S().tw, f = r.fl, bs = this.boss(f); let o = r.order[(f - 1) % r.order.length]; if (o === r.hero) o = r.order[f % r.order.length]; if (bs) { const L = ['kage', 'gin', 'riko', 'rex', 'ryuga', 'sena', 'rei', 'anj', 'vlad', 'astra', 'akuma', 'zero', 'absolute'].filter(x => x !== r.hero); o = L[(f / 5 - 1) % L.length]; } return { opp: o, bs, court: TROOM[Math.floor((f - 1) / 3) % 10], diff: cl(.5 + (f - 1) * .07 + (bs ? .12 : 0), 0, 1.7), target: (bs ? 13 : 9) + (f > 10 ? 2 : 0), pay: 14 + f * 3 + (bs ? 40 + f * 3 : 0), rules: this.rules(f) }; },
   rules(f) { const n = this.boss(f) ? (f > 15 ? [3, 2, 0] : f > 5 ? [3, 2] : [3]) : f < 3 ? [] : f > 15 ? [f % 3, (f + 1) % 3] : [f % 3]; return n.map(i => TRULE[i]); },
   count(k) { return S().tw.buff.filter(x => x === k).length; },
   take(k) { const r = S().tw; if (!r?.deal?.includes(k)) return false; r.deal = null; if (k === 'life') r.life++; else r.buff.push(k); prog.commit(); return true; },

@@ -129,6 +129,11 @@ export const ROSTER = [
     c1: '#15131a', c2: '#7dff3a', ink: '#050407', aura: '#8dff4a', auraB: '#f0ffc8', voidA: '#040806', voidB: '#1f6a18', voidC: '#b8ff50',
     skin: '#cbbcae', hair: '#120f16', hairB: '#3f7a2a', eye: '#9dff3a', shorts: '#15131a', shoe: '#15131a', shoeB: '#7dff3a', band: '#efe6d2', num: 66,
     style: 'oni', sleeve: '#15131a', scale: 1.09, bulk: 1.1, st: { shot: 1, dunk: 1, spd: 1, def: 1 }, ultKind: 'akuma', price: 65000, rank: 'S' },
+  { id: 'absolute', name: 'Абсолют', jp: '絶対', kanji: '絶', role: 'Начало и конец', ult: 'Конец света', ultJp: '終焉', line: 'Ты играешь в баскетбол. Я играю тобой.', body: 'ryuga', final: true, regal: true,
+    c1: '#090918', c2: '#ffe2a0', ink: '#05040c', aura: '#ffdf9a', auraB: '#ffffff', voidA: '#04030c', voidB: '#3a22b0', voidC: '#ffe2a0',
+    skin: '#ecd6c8', hair: '#0f0c22', hairB: '#ffe9b8', eye: '#ffdf9a', shorts: '#090918', shoe: '#090918', shoeB: '#ffe2a0', band: null, num: '∞',
+    style: 'absolute', sleeve: null, scale: 1.1, bulk: 1.05, st: { shot: 1.22, dunk: 1.22, spd: 1.2, def: 1.22 }, ultKind: 'absolute', price: 150000, rank: 'S' },
 ];
+export const COMMON = ROSTER.filter(r => !r.final); // whom one may run into by chance. The last boss waits at the end
 let custom = null; export const setCustom = s => { custom = s; }; // 'my': the player made in my career
 export const byId = id => (id === 'my' ? custom : ROSTER.find(r => r.id === id));

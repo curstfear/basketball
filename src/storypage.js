@@ -43,4 +43,4 @@ Object.assign(ACT, {
   tkskip() { sfx('click'); finish(); },
 });
 // back from a match: first the talk that belongs to the victory, then the next match is already chosen
-LIVE.story = () => { if (story.fresh) return queueMicrotask(() => start({ id: '1-1', ch: 0, note: [['n', 'Кампания выросла: теперь в ней сорок матчей, и соперники злее.'], ['n', 'Поэтому она начинается сначала. Монеты за главы можно получить ещё раз.']] }, 'note', () => go('story'))); const id = story.post; if (!id) return; const s = stage(id); story.posted(); queueMicrotask(() => start(s, 'post', () => { pickNext(); const f = story.shown(); if (f) reveal(f); else go('story'); })); };
+LIVE.story = () => { if (story.fresh) return queueMicrotask(() => start({ id: '1-1', ch: 0, note: [['n', 'Кампания выросла: теперь в ней сорок три матча, и соперники злее.'], ['n', 'Поэтому она начинается сначала. Монеты за главы можно получить ещё раз.']] }, 'note', () => go('story'))); const id = story.post; if (!id) return; const s = stage(id); story.posted(); queueMicrotask(() => start(s, 'post', () => { pickNext(); const f = story.shown(); if (f) reveal(f); else go('story'); })); };

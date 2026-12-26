@@ -314,3 +314,13 @@ Object.assign(DR, {
 });
 Object.assign(C, { snatch: DR.snatch, doublecross: DR.doublecross, shamgod: DR.shamgod });
 export { P, mirror, mixPose };
+
+// ---- the Absolute: he never strains. Weight nowhere, chin up, one hand is always enough
+const fl = { hy: .115, lf: [.075, .115, .03], lp: .75, rf: [.10, .185, -.07], rp: .95, lk: [.12, 0, 1], rk: [.3, 0, 1] };
+export const absStand = P({ hy: .0, hx: .02, hr: [0, -.18, .03], sp: [-.05, .06, -.02], ch: [-.10, .08, 0], hd: [.10, .06, .03], lh: [-.16, -.70, -.26], le: [1, -.1, -.7], lt: .4, rh: [.36, -.52, .52], re: [.6, -.9, -.2], rt: .1, rb: .1, lf: [.13, 0, .05], rf: [.11, 0, -.05] });
+export const absFloat = P({ ...fl, sp: [-.06, 0, 0], ch: [-.12, 0, 0], hd: [.13, 0, 0], lh: [.42, -.74, .10], le: [.8, -.2, -.8], lt: .7, lb: -.3, rh: [.44, -.70, .16], re: [.8, -.2, -.8], rt: .7, rb: -.3 });
+export const absCross = P({ ...fl, ch: [-.10, 0, 0], sp: [-.04, 0, 0], hd: [.12, 0, .02], lh: [-.38, -.28, .42], le: [1, -.7, .1], lt: 1.2, rh: [-.42, -.2, .48], re: [1, -.7, .1], rt: 1.2 });
+export const absCall = P({ ...fl, hr: [0, -.2, 0], ch: [-.08, -.06, 0], hd: [.10, .20, .05], lh: [.22, .02, .92], le: [.6, -.8, 0], lt: 2.7, lb: -.55, rh: [.3, -.84, -.1], rt: .8 });
+export const absWide = P({ ...fl, hy: .15, sp: [-.10, 0, 0], ch: [-.20, 0, 0], hd: [-.08, 0, 0], lh: [.80, -.26, .24], le: [.4, -.9, -.4], lt: 2.3, lb: -.5, rh: [.80, -.26, .24], re: [.4, -.9, -.4], rt: 2.3, rb: -.5 });
+const absBack = P({ lh: [.40, .20, .42], le: [.8, -.6, -.3], lt: 2.9, lb: -.9 }, absCall), absPush = P({ lh: [.10, .10, 1], le: [.5, -.9, 0], lt: PI, lb: -1.25, hd: [.06, .1, 0] }, absCall);
+Object.assign(C, { absRise: [[0, absFloat], [.7, absWide, E.io], [1.9, absWide, E.lin], [2.5, absFloat, E.io]], absCall: [[0, absFloat], [.4, absCall, E.io], [1.6, absCall, E.lin], [2.1, absFloat, E.io]], absSkill: [[0, absFloat], [.10, absBack, E.out], [.19, absPush, E.whip], [.36, absPush, E.lin], [.5, idle, E.io]] });

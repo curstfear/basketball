@@ -59,7 +59,7 @@ const MARGIN = 4;
 export const starGoals = n => ['Победа', `Отрыв ${MARGIN} очка и больше`, n.goal.text];
 // opponents of a node: the boss leads his own match, the rest rotate through the roster
 const RK = { C: 1, B: 1, A: 2, S: 4 }, byRank = x => ROSTER.find(r => r.id === x).rank; // strong fighters wait in the later districts
-export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !((RK[byRank(x)] || 0) > d)) out.push(x); } return out; }
+export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.filter(r => !r.final).map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !((RK[byRank(x)] || 0) > d)) out.push(x); } return out; }
 
 // every fighter grows his own way: at these levels one of the two is chosen, and can be changed at any time
 export const TALENTS = [
@@ -69,7 +69,8 @@ export const TALENTS = [
   { level: 15, a: ['crown', 'Коронный удар', 'Ульта даёт ещё одно очко'], b: ['lead', 'Вожак', 'Вся команда бежит быстрее'] },
 ];
 // ---------- save ----------
-let S = null; export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold
+let S = null; export const TRIAL = ['absolute']; // lent to everybody for a while: free, nothing is written to the save. Empty the list and he is for sale again
+export const START = ['ren', 'yuki', 'kai']; // one of them is free, the others cost gold
 const blank = () => ({ v: V, coins: 0, own: [], up: {}, xp: {}, cosOwn: ['classic', 'own'], ball: 'classic', trail: 'own', base: null, perks: [], perkOwn: [], slot2: false, my: null, club: null, tw: null, twBest: 0, stars: {}, tasks: [], bag: [], tv: 0, swaps: SWAPS, chest: 0, plays: 0, wins: 0, streak: 0, best: 0, hero: 'ren', earned: 0 });
 // a fresh task: never one that hangs on the board, a different kind if possible, and only a doable one
 function newTask(not) {
@@ -96,15 +97,15 @@ export const prog = {
   tip(id) { if (!Array.isArray(S.tips)) S.tips = S.plays > 2 ? [...SEEN] : []; if (S.tips.includes(id)) return false; S.tips.push(id); save(); return true; }, // true only the first time ever
   get coins() { return S.coins; }, get hero() { return S.hero; }, set hero(id) { if (this.owned(id)) { S.hero = id; save(); } }, get plays() { return S.plays; }, get wins() { return S.wins; }, get streak() { return S.streak; },
   get first() { return !S.base; }, choose(id) { if (S.base || !START.includes(id)) return false; S.base = [id]; S.hero = id; save(); return true; },
-  owned(id) { return !!S.base?.includes(id) || S.own.includes(id); }, price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && this.met(id) && S.coins >= price(id); },
-  met(id) { return this.owned(id) || START.includes(id) || !!S.met?.includes(id); }, // a fighter is sold only after a match against him, in the league or in the campaign
-  meet(L) { const n = [...new Set(L)].filter(id => byId(id) && id !== 'my' && !this.met(id)); if (n.length) { S.met = [...(S.met || []), ...n]; save(); } return n; },
+  owned(id) { return !!S.base?.includes(id) || S.own.includes(id) || TRIAL.includes(id) && !!S.base; }, trial: TRIAL, lent: id => TRIAL.includes(id) && !S.own.includes(id), price, get crew() { return ROSTER.filter(r => this.owned(r.id)).length; }, canBuy(id) { return !this.owned(id) && this.met(id) && S.coins >= price(id); },
+  met(id, real) { return !real && this.owned(id) || S.own.includes(id) || START.includes(id) || !!S.met?.includes(id); }, // a fighter is sold only after a match against him, in the league or in the campaign
+  meet(L) { const n = [...new Set(L)].filter(id => byId(id) && id !== 'my' && !this.met(id, true)); if (n.length) { S.met = [...(S.met || []), ...n]; save(); } return n; },
   give(id) { if (!this.owned(id)) { S.own.push(id); save(); } },
   buy(id) { const p = price(id); if (this.owned(id) || !this.met(id) || S.coins < p) return false; spend(p); S.own.push(id); save(); return true; },
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
   commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; spend(n); save(); return true; },
   ups(id) { if (id === 'my') { const a = S.my?.at || {}, o = {}; for (const { id: k } of STATS) o[k] = (a[k] || 0) >> 1; return o; } return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, flow: 0, ...S.up[id] }; },
-  power(id) { const u = this.ups(id); return Math.round(({ D: 10, C: 22, B: 34, A: 46, S: 58 }[byId(id)?.rank] ?? 10) + STATS.reduce((a, q) => a + (u[q.id] || 0) * (q.id === 'flow' ? 1 : 1.4), 0) + this.tal(id).filter(v => v !== null && v !== undefined).length * 2); }, // one number: how strong is he. The league compares it with the rival's
+  power(id) { const u = this.ups(id); return Math.round(({ D: 10, C: 22, B: 34, A: 46, S: 58 }[byId(id)?.rank] ?? 10) + (byId(id)?.final ? 14 : 0) + STATS.reduce((a, q) => a + (u[q.id] || 0) * (q.id === 'flow' ? 1 : 1.4), 0) + this.tal(id).filter(v => v !== null && v !== undefined).length * 2); }, // one number: how strong is he. The league compares it with the rival's
   upInfo(id, stat) { const n = this.ups(id)[stat]; if (n >= STEPS) return { n, max: true }; const cost = STEP_COST[n], level = STEP_LEVEL[n]; return { n, cost, level, lvlOk: this.level(id) >= level, ok: this.owned(id) && S.coins >= cost && this.level(id) >= level }; },
   up(id, stat) { const i = this.upInfo(id, stat); if (!i.ok) return false; spend(i.cost); bump('up', 1); (S.up[id] ||= {})[stat] = i.n + 1; save(); return true; },
   stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s, dash: 0, flow: 0 }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },

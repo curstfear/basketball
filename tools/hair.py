@@ -119,7 +119,7 @@ def spots(h, S, N, vmin=-9, vmax=9, seed=1, edge=.05):
     return c
 
 def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
-    h = Head(mesh, H); st = S['hair']; G = Grow(h, {'flame': 4, 'pony': 5, 'swept': 6, 'veil': 7, 'mane': 8, 'buns': 9, 'braids': 10, 'flat': 11, 'beard': 12, 'topknot': 13, 'spiky': 14, 'twin': 15, 'mohawk': 16, 'curls': 17, 'bob': 18, 'beast': 19, 'hime': 20, 'rise': 21, 'part': 22, 'slick': 23, 'drills': 24, 'wolf': 25, 'long': 26, 'dreads': 27, 'cap': 28, 'bunny': 29, 'wave': 30, 'queue': 31, 'angel': 32, 'buzz': 33, 'cosmos': 34, 'oni': 35}[st]); rs = G.rs; U = np.array([0, 1., 0]); Z = np.array([0, 0, 1.]); X = np.array([1., 0, 0])
+    h = Head(mesh, H); st = S['hair']; G = Grow(h, {'flame': 4, 'pony': 5, 'swept': 6, 'veil': 7, 'mane': 8, 'buns': 9, 'braids': 10, 'flat': 11, 'beard': 12, 'topknot': 13, 'spiky': 14, 'twin': 15, 'mohawk': 16, 'curls': 17, 'bob': 18, 'beast': 19, 'hime': 20, 'rise': 21, 'part': 22, 'slick': 23, 'drills': 24, 'wolf': 25, 'long': 26, 'dreads': 27, 'cap': 28, 'bunny': 29, 'wave': 30, 'queue': 31, 'angel': 32, 'buzz': 33, 'cosmos': 34, 'oni': 35, 'absolute': 36}[st]); rs = G.rs; U = np.array([0, 1., 0]); Z = np.array([0, 0, 1.]); X = np.array([1., 0, 0])
     W0 = h.surf(np.pi, 1.15)  # whorl near the crown
     def flow(p, w=W0):  # direction combed away from the whorl, tangent to the skull
         o = nrm(p - h.c); t = p - w; t = t - o * (t @ o); return o, nrm(t + 1e-6)
@@ -133,7 +133,7 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
     def star(c, ax, R_, th):  # a five-pointed star, one fat pyramid on each side
         u = nrm(np.cross(U, ax)); w = np.cross(ax, u); P = [c + ax * th, c - ax * th * .3] + [c + (u * np.sin(a) + w * np.cos(a)) * (R_ if i % 2 == 0 else R_ * .45) for i, a in enumerate(np.arange(10) / 10 * 2 * np.pi)]
         extra.append((np.array(P), np.array([[2 + i, 2 + (i + 1) % 10, 0, 0] for i in range(10)] + [[2 + (i + 1) % 10, 2 + i, 1, 1] for i in range(10)]), None))
-    if st in ('swept', 'veil', 'flame', 'mane', 'spiky', 'beast', 'rise', 'bob', 'hime', 'part', 'slick', 'drills', 'wolf', 'long', 'dreads', 'bunny', 'wave', 'queue', 'angel', 'buzz', 'cosmos', 'oni'): G.solid(S, lambda lo, la, v, u: .0045 * sm(0, .15, u), (32, 9), (16, 5), vmin=.10)  # nothing shows through between the clumps
+    if st in ('swept', 'veil', 'flame', 'mane', 'spiky', 'beast', 'rise', 'bob', 'hime', 'part', 'slick', 'drills', 'wolf', 'long', 'dreads', 'bunny', 'wave', 'queue', 'angel', 'buzz', 'cosmos', 'oni', 'absolute'): G.solid(S, lambda lo, la, v, u: .0045 * sm(0, .15, u), (32, 9), (16, 5), vmin=.10)  # nothing shows through between the clumps
     if st == 'flame':
         for lon, lat, v, p in spots(h, S, 40, vmin=.45, seed=2, edge=.0):  # crown spikes
             o, t = flow(p); fz = max(0, np.cos(lon)) * (1 - v); d = o * .62 + U * .62 - Z * .30 + t * .15 + rs.normal(size=3) * .10; L = (.062 + .045 * sm(.55, 1, v)) * rs.uniform(.85, 1.2); G.lock(p - o * .006, d, L, rs.uniform(.021, .027), U * 2 - Z * 5 + rs.normal(size=3) * 3, 3, 6)
@@ -414,6 +414,13 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
             o, t = flow(p, h.surf(0, .95)); bk = (1 - np.cos(lon)) / 2; L = (.12 + .27 * bk ** 1.1) * rs.uniform(.8, 1.2); G.lock(p - o * .003, o * .6 + t * .5 - Z * .45 + U * .25 * v + rs.normal(size=3) * .14, L, rs.uniform(.021, .029), -U * (9 + 4 * bk) - Z * 3 * (1 - bk) + rs.normal(size=3) * 2.4, 3, 10, lift=.012)
         for lon, sx, L in ((-58, -.6, .19), (-44, -.55, .15), (-28, -.4, .125), (-12, -.2, .12), (4, .1, .10), (18, .35, .12), (32, .5, .13), (46, .6, .155), (60, .65, .19)): p = h.at(np.radians(lon), .78); o = nrm(p - h.c); G.lock(p, o * .8 + U * .45 + X * sx * .4, L, .0155, -U * 21 + X * sx * 4 - Z * 2, 3, 9, lift=.013)
         for q in (1, -1): b0 = h.at(q * np.radians(33), .88, -.008); C = G.path(b0, X * q * .55 + U * .55 + Z * .55, .175, lambda u, z, q=q: U * 11 - X * q * 9 * sm(.35, 1, u) - Z * 6, 12, .0); blade(C, .0175 * (1 - np.linspace(0, 1, 12)) ** .75 + .0008, 1., Z)
+    elif st == 'absolute':  # hair with a will of its own: a huge mane that weighs nothing, streams back in broad clumps and turns up at the ends
+        for lon, lat, v, p in spots(h, S, 62, seed=51, edge=.0):
+            if abs(lon) < .80 and v < .74: continue
+            o, t = flow(p, h.surf(0, .9)); bk = (1 - np.cos(lon)) / 2; hi = sm(.45, .95, v); sd = np.sign(o[0] + 1e-6); L = (.17 + .33 * bk ** .8) * rs.uniform(.80, 1.12); up = rs.uniform(-.25, .35)
+            G.lock(p - o * .004, o * .75 + t * .35 - Z * .30 + U * (.10 + .75 * hi + .3 * up), L, rs.uniform(.036, .048), lambda u, q, sd=sd, hi=hi, up=up, bk=bk: -U * ((13 - 8 * hi) * (1 - sm(.35, .75, u)) - (10 + 10 * up) * sm(.5, 1, u)) - Z * (5 + 5 * bk) + X * sd * (7 * sm(.2, .8, u) * (1 - .6 * hi)), 4, 11, lift=.014, spread=1.1)
+        for lon, sx, up, L in ((-64, -.75, .25, .25), (-47, -.6, .45, .165), (-31, -.45, .62, .135), (-15, -.30, .78, .115), (2, .06, .85, .105), (17, .32, .78, .12), (33, .48, .6, .14), (49, .6, .42, .175), (65, .75, .25, .27)): p = h.at(np.radians(lon), .80); o = nrm(p - h.c); G.lock(p, o * .75 + U * up + X * sx * .5, L, .0185, lambda u, q, sx=sx: -U * (25 - 18 * sm(.6, 1, u)) + X * sx * (9 - 15 * sm(.3, .8, u) + 20 * sm(.8, 1, u)) - Z * 2, 3, 10, lift=.014)
+        for lon, sx, L in ((-58, -.9, .17), (-30, -.5, .20), (-4, -.08, .225), (22, .42, .205), (52, .9, .17)): p = h.at(np.radians(lon), 1.0); o = nrm(p - h.c); G.lock(p, o * .35 + U * .95 - Z * .45 + X * sx * .4, L, .032, U * 2 - Z * 13 + X * sx * 5, 4, 9, lift=.012)  # the crest over the forehead
     else:  # mane
         for lon, lat, v, p in spots(h, S, 78, seed=13, edge=.0):
             o, t = flow(p, h.surf(0, .95)); bk = (1 - np.cos(lon)) / 2; L = (.085 + .20 * bk ** 1.3 + .03 * sm(.4, 1, v)) * rs.uniform(.85, 1.2); d = o * .55 + U * .30 * sm(.45, 1, v) - Z * (.55 + .1 * bk) + t * .45 + rs.normal(size=3) * .12
@@ -423,7 +430,7 @@ def make_hair(S, mesh, H, J, Part, HAIR, BAND, NB, HEAD, NECK, CHEST):
     from humans_n import normals_q
     def pack(G):
         P = np.array(G.P); F = np.array(G.F); bw = np.zeros((len(P), NB)); dn = sm(J[NECK][1] + .02, J[NECK][1] - .16, P[:, 1]) * .55; bw[:, HEAD] = 1 - dn; bw[:, CHEST] = dn
-        if st in ('pony', 'mane', 'braids', 'beard', 'buns', 'twin', 'bob', 'beast', 'hime', 'spiky', 'mohawk', 'curls', 'rise', 'part', 'slick', 'drills', 'wolf', 'dreads', 'cap', 'bunny', 'buzz', 'cosmos'): bw[:, HEAD] = 1; bw[:, CHEST] = 0
+        if st in ('pony', 'mane', 'braids', 'beard', 'buns', 'twin', 'bob', 'beast', 'hime', 'spiky', 'mohawk', 'curls', 'rise', 'part', 'slick', 'drills', 'wolf', 'dreads', 'cap', 'bunny', 'buzz', 'cosmos', 'absolute'): bw[:, HEAD] = 1; bw[:, CHEST] = 0
         n = normals_q(P, F); rd = P - np.array(G.cc); rd /= np.linalg.norm(rd, axis=1, keepdims=True); u_ = np.array(G.UV)[:, 1:2]; k_ = .62 * (1 - .55 * u_); n = n * (1 - k_) + rd * k_; n /= np.linalg.norm(n, axis=1, keepdims=True)
         return Part(HAIR, P, F, np.array(G.UV), F, bw, np.array(G.fl), np.array(G.ax), nrm=n)
     G.lite = light(G, S.get('hair1', 1500))

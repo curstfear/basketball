@@ -36,9 +36,11 @@ export const ROLES = {
   rex: R('Киборг', 'Бьёт точно с любой точки, его не сдвинуть', 'медленный', { three: 1.4, mid: 1.4, body: 1.45, block: .35, cont: 1.2, thru: .25, sprint: .8, wind: 1.1, a3: 2.2, am: 1.3, ad: 1.2, af: .6, moves: ['step', 'hesi'] }),
   astra: R('Звёздная', 'Лучшая трёха, взлетает откуда угодно, не устаёт', 'теряется в контакте', { three: 1.6, mid: 1.4, take: 1.1, thru: .55, wind: .6, ankle: 1.3, lag: 1.45, sprint: .35, spd: .3, body: 1, cont: 1.35, steal: 1.3, block: .45, reb: 1.2, a3: 2.2, am: 1, ad: 1.6, as: 1.2, moves: ['step', 'spin', 'behind', 'cross'] }),
   akuma: R('Демон', 'Ломает любую защиту, у кольца его не пройти', 'слабых мест не видно, цена огромная', { take: 1.1, thru: .8, steal: 1.5, block: .85, cont: 1.55, reb: 1.5, body: 1.5, mid: 1.4, three: 1.3, lag: 1.35, ankle: 1.3, wind: .75, spd: .15, a3: .6, am: 1, ad: 2.4, as: 1.5, aj: 1.2, moves: ['spin', 'hesi', 'cross'] }),
+  absolute: R('Идеал', 'Лучший во всём сразу: бросок, данк, финты, защита', '', { three: 2, mid: 1.9, off: 1.4, take: 1.3, thru: .95, ankle: 1.9, feet: .45, lag: 1.8, steal: 2, block: 1.15, cont: 2, reb: 2, body: 2, assist: .5, spd: .3, sprint: .2, wind: .5, a3: 1.4, am: 1, ad: 2, af: 1.3, as: 1.6, aj: 1.25, ap: 1.1, moves: ['hesi', 'step', 'spin', 'behind', 'cross'] }),
 };
+export const minus = r => (r.minus ? `Минус: ${r.minus}.` : 'Слабых мест нет.');
 // what a fighter is taken for: the second filter of the list
-export const TYPES = [['dunk', 'Данк', ['ren', 'bruno', 'taro', 'riko', 'ryuga', 'zero', 'vlad', 'lola', 'anj', 'akuma']], ['shot', 'Бросок', ['yuki', 'dan', 'jin', 'rei', 'sena', 'nami', 'rex', 'astra']], ['drib', 'Финты', ['kai', 'mika', 'nana', 'kage', 'noa', 'bit', 'hiro', 'jay']], ['def', 'Защита', ['tetsu', 'amara', 'goro', 'gin', 'aiko', 'lei']]];
+export const TYPES = [['dunk', 'Данк', ['ren', 'bruno', 'taro', 'riko', 'ryuga', 'zero', 'vlad', 'lola', 'anj', 'akuma', 'absolute']], ['shot', 'Бросок', ['yuki', 'dan', 'jin', 'rei', 'sena', 'nami', 'rex', 'astra', 'absolute']], ['drib', 'Финты', ['kai', 'mika', 'nana', 'kage', 'noa', 'bit', 'hiro', 'jay', 'absolute']], ['def', 'Защита', ['tetsu', 'amara', 'goro', 'gin', 'aiko', 'lei', 'absolute']]];
 export const roleOf = id => ROLES[id] || ROLES.ryuga;
 const c = (x, n = 2) => String(+x.toFixed(n)).replace('.', ',');
 // one upgrade step = one clear change. n is 0..5

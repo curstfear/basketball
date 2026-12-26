@@ -9,6 +9,7 @@ import { LIGHT } from './char.js';
 import { RIM, BEAT, COURT } from './const.js';
 import { A } from './audio.js';
 import { Rec } from './edit.js';
+import { absolute } from './ultabs.js';
 import { Cine, world, leap, hold, counter, denied, slamHit, hangOn, blown, after, cam, orbit, face, hitText } from './cine.js';
 
 const E = PO.E, HOOP = V(0, RIM.y, 0), a1 = V(), a2 = V(), a3 = V(), TAU = Math.PI * 2;
@@ -58,7 +59,9 @@ function* finish(p, foe, X, left, o = {}) {
   slamHit(p, foe, X, { shatter: o.shatter }); o.hit?.(); hangOn(p); hitText(o.text, p); if (o.jp) sfxText(o.jp, { col: p.spec.c2, side: o.side || 1 }); return true;
 }
 
+export { finish, drop, live };
 export const MORE = {
+  absolute,
   // ---- Таро: up the empty air, from step to step, and down in a triple somersault
   * taro(p, foe, X, x0, z0) {
     const s = p.spec, c = p.ch; world(p, foe); hold(p, X); flash('#fff', .8); A.sfx('dash'); fx.linesHold = .6; const f = V(x0 * .45, 0, z0 * .45); foe.pos.copy(f); face(p, foe.pos); p.act(PO.dash, { fade: .03, hold: true }); const g = trailOf(p, .4);

@@ -4,6 +4,7 @@ import { gunzipSync } from 'fflate';
 import { outdoors, dim, FAR as MIR, scene, V, canvasTex, clamp, lerp, smooth } from './gfx.js';
 import { byId } from './roster.js';
 import { Flow } from './flow.js';
+import { Regalia, SKY } from './regalia.js';
 
 export const HIPS = 0, SPINE = 1, CHEST = 2, HEAD = 3, UAL = 4, FAL = 5, HAL = 6, UAR = 7, FAR = 8, HAR = 9, THL = 10, SHL = 11, FTL = 12, THR = 13, SHR = 14, FTR = 15,
   NECK = 16, CLL = 17, CLR = 18, F1L = 19, F2L = 20, F1R = 21, F2R = 22, TOL = 23, TOR = 24, TWL = 25, TWR = 26, NB = 27;
@@ -122,9 +123,16 @@ vec3 tm(vec3 x){ vec3 e=max(x-.74,0.); return min(x,.74)+.30*(1.-exp(-e*3.1)); }
 uniform vec3 c1,c2,cSh,cShoe,cShoeB,cHair,cHairB,cEye,cBand,cGlow,cSleeve,cLeg; uniform vec4 uSl; uniform vec3 uSlS,uSlD;
 ${CUT}
 float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
+#ifdef ABS
+uniform vec3 uAbC; uniform float uAbT; ${SKY}
+float crk(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(float(x),float(y)),o=vec2(rh(i+g),rh(i+g+17.3)); float d=length(g+o-f); if(d<a){ b=a; a=d; } else b=min(b,d); } return b-a; }
+#endif
 void main(){
  float k=floor(vK+.5); vec3 fB=min(fwidth(vB)*.75+1e-5,vec3(.006)); float dT=tank(vB), fD=min(fwidth(dT)*.75+1e-5,.004); if(gone(k,vB)) discard;
- vec3 N=normalize(vN), Vw=normalize(cameraPosition-vW), H=normalize(uLightDir+Vw), a=vec3(1.); float ao=vM.y, sp=0., gl=30., soft=.09, rimK=.5, sss=0., wrap=0.;
+ vec3 N=normalize(vN), Vw=normalize(cameraPosition-vW), H=normalize(uLightDir+Vw), a=vec3(1.),eC=vec3(0.); float eK=0.,ao=vM.y, sp=0., gl=30., soft=.09, rimK=.5, sss=0., wrap=0.;
+#ifdef ABS
+ vec3 aV=(viewMatrix*vec4(vW,1.)).xyz,aW=(viewMatrix*vec4(uAbC,1.)).xyz; vec2 aQ=aV.xy-aW.xy+aW.xy/min(aW.z,-.5)*.8;
+#endif
  vec4 tS=texture2D(uSkin,vUv), tB=texture2D(uShoeT,vUv);
 #ifndef LITE
  vec4 tC=texture2D(uCloth,vUv);
@@ -141,15 +149,32 @@ void main(){
    a=mix(a,c2,1.-smoothstep(.017-fD,.017+fD,d)); a=mix(a,vec3(.97),1.-smoothstep(.002-fD,.002+fD,abs(d-.019))); // stripes keep a soft edge at any distance
    float fr=vNb.z>0.?0.:1.; vec2 q=vec2((fr<.5?vB.x:-vB.x)/.30+.5,(vB.y-(uCutA.z-(fr<.5?.40:.40)))/.30); if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&d>.02){ vec4 t=texture2D(uNum,vec2((q.x+fr)*.5,q.y)); a=mix(a,t.rgb/max(t.a,.01),t.a); }
   } else { a=cSh; float an=abs(vB.z+.0+(.5-vB.y)*.03), ax=abs(vB.x); float lim=.026+.05*smoothstep(1.,uCutB.x,vB.y); float outer=step(.12+.03*smoothstep(1.,.7,vB.y),ax)*step(.35,abs(vNb.x)); a=mix(a,c2,outer*(1.-smoothstep(lim-fB.z,lim+fB.z,an))); a=mix(a,vec3(.97),outer*(1.-smoothstep(.0045-fB.z,.0045+fB.z,abs(an-lim)))); a=mix(a,c2,1.-smoothstep(.018-fB.y,.018+fB.y,vB.y-uCutB.x)); a=mix(a,vec3(.97),1.-smoothstep(.003-fB.y,.003+fB.y,abs(vB.y-uCutB.x-.021))); }
-  a*=1.-ms; sp=.10; gl=9.; rimK=.45;
+ #ifdef ABS
+  vec3 aB=k==1.?c1:cSh; eK=(1.-smoothstep(.0,.10,distance(a,aB)))*.93; eC=space(aQ*1.5,uAbT)*1.25*mix(vec3(1.),aB*2.2+.35,.30); if(eK<.5){ eC=a*(1.05+.25*sin(vB.y*7.-uAbT*2.4)); eK=.62; }
+#endif
+ a*=1.-ms; sp=.10; gl=9.; rimK=.45;
  } else if(k==0.){
   a=tS.rgb; sss=1.; sp=.11; gl=22.; rimK=.6; soft=.17;
   a=mix(a,cHair*.8,smoothstep(.25,.75,vM.w));
-  if(vB.y<uCutB.y){ a=vec3(.96); float s=uCutB.y-vB.y; if(s>.022&&s<.036||s>.046&&s<.052) a=c2; a*=.94+.06*sin(vB.y*900.); sss=0.; sp=.03; }
+  if(vB.y<uCutB.y){ a=vec3(.96); float s=uCutB.y-vB.y; if(s>.022&&s<.036||s>.046&&s<.052) a=c2; 
+#ifdef ABS
+ a=vec3(.055,.05,.11); if(s>.022&&s<.036||s>.046&&s<.052) a=c2;
+#endif
+ a*=.94+.06*sin(vB.y*900.); sss=0.; sp=.03; }
   else if(uSl.w>.5&&vB.y<.62&&vB.x<0.){ a=cLeg; sss=0.; sp=.22; }
+#ifdef ABS
+  { float hd=smoothstep(uCutA.z+.045,uCutA.z+.075,vB.y),m=smoothstep(.40,.60,rn(vec2(vB.x*6.5+3.,vB.y*5.+vB.z*3.))); m*=1.-hd; vec2 cq=vec2(vB.x+vB.z*.7,vB.y-vB.z*.35)*mix(9.,20.,hd); float cr=crk(cq),fw=fwidth(cr)+.004,ln=1.-smoothstep(.022,.022+fw*1.6,cr); float pu=.72+.40*sin(vB.y*8.-uAbT*2.6); eC=mix(vec3(.78,.0,.03),vec3(1.,.16,.08),pu*.8)*1.18; eK=ln*m*step(uCutB.y,vB.y); a=mix(a,a*vec3(1.05,.52,.48),(1.-smoothstep(.0,.20,cr))*m*.85); }
+#endif
   if(uSl.x>.5){ float s=dot(vB-uSlS,uSlD); if(vB.x<-uCutA.x*.95&&s>uSl.y&&s<uSl.z){ a=cSleeve; if(s<uSl.y+.014) a=c2; sss=0.; sp=.22; gl=16.; } }
  } else if(k==3.){ a=mix(mix(cShoeB,cShoe,smoothstep(.4,.6,tB.r))*(tB.g*2.),vec3(.97),smoothstep(.4,.6,tB.b)); if(vB.y<.040) a=vec3(.95)*(.8+.2*step(.012,vB.y)); sp=.35; gl=40.;
- } else if(k==4.){ a=vec3(.95); a*=.94+.06*sin(vB.y*900.); sp=.02; if(vB.y<uCutB.z){ a=mix(cShoeB,cShoe,.0); if(vB.y>uCutB.z-.012) a=c2; sp=.2; }
+#ifdef ABS
+ if(vB.y<.040){ eC=mix(cShoeB,prism(vB.z*2.-uAbT*.25),.55)*1.25; eK=.95; } else { a=mix(a,cShoe,.8*step(.8,a.r)*step(.8,a.b)); eC=space(aQ*2.,uAbT)*1.4; eK=(1.-smoothstep(.05,.25,max(a.r,a.g)))*.8; }
+#endif
+ } else if(k==4.){ a=vec3(.95);
+#ifdef ABS
+ a=vec3(.055,.05,.11);
+#endif
+ a*=.94+.06*sin(vB.y*900.); sp=.02; if(vB.y<uCutB.z){ a=mix(cShoeB,cShoe,.0); if(vB.y>uCutB.z-.012) a=c2; sp=.2; }
 #ifdef LITE
  } else if(k==9.){ if(texture2D(uCards,vUv).r<.3) discard; a=uBrow; sp=0.; rimK=0.; wrap=1.;
  } else if(k==5.){
@@ -160,11 +185,17 @@ void main(){
   a=mix(cHair*.74,cHair,smoothstep(.0,.35,vUv.y)); a=mix(a,cHairB,smoothstep(.45,1.,vUv.y+(ln-.5)*.35)*.75); a*=.92+.10*ln+.06*l2+.10*(r-.5);
   vec3 p1=dFdx(vW),p2=dFdy(vW); float y1=dFdx(vUv.y),y2=dFdy(vUv.y); vec3 T=normalize(p1*y2-p2*y1+1e-9); float th=dot(T,H)+(ln-.5)*.12; float an=pow(max(1.-th*th,0.),34.); float s=smoothstep(.45,.62,an)*smoothstep(-.1,.25,dot(N,uLightDir)); a+=(cHairB*.5+.22)*s*.42; soft=.10; rimK=.75; ao=.55+.45*smoothstep(0.,.4,vUv.y);
 #endif
+#ifdef ABS
+  { float y=smoothstep(.30,1.,vUv.y+(vM.w-.5)*.35); eC=mix(space(aQ*1.7,uAbT)*1.5,mix(vec3(1.,.80,.44),vec3(1.,.96,.86),smoothstep(.6,1.,y))*1.1,smoothstep(.55,1.,y)); eK=.42+.5*y; }
+#endif
  } else if(k==6.){
   vec2 c=vUv.x-vUv.y*.0>.5?vec2(.7045,.7885):vec2(.2925,.3805); vec2 e=(vUv-c)/.118; float rr=length(e); vec3 t=texture2D(uEyeT,c+(vUv-c)*.80).rgb; float iris=1.-smoothstep(1.13,1.2,rr); float lum=t.g;
   vec3 ic=cEye*(.35+1.25*lum)*(1.15-.45*e.y*.6); ic=mix(ic,cEye*.18,smoothstep(.92,1.15,rr)); ic*=1.-.55*smoothstep(.1,.95,e.y); ic=mix(ic,vec3(.02,.01,.03),1.-smoothstep(.40,.48,rr));
   a=mix(vec3(.93,.92,.95)*(1.-.35*smoothstep(.2,1.3,e.y)),ic,iris); vec3 g=mix(cGlow*1.15,vec3(1.),1.-smoothstep(.25,.62,rr)); a=mix(a,mix(vec3(1.)*.96,g,iris),uGlow);
   float cl=1.-smoothstep(.26,.32,length(e-vec2(-.42,.42))); cl=max(cl,1.-smoothstep(.10,.15,length(e-vec2(.38,-.42)))); a=mix(a,vec3(1.),cl*(1.-uGlow)); a=mix(a*mix(uShade,vec3(1.),.72),a,uGlow);
+#ifdef ABS
+  { float pu=.90+.10*sin(uAbT*3.1); vec2 w=e+vec2(0.,.30); float ir=length(w), an=atan(w.y,w.x); vec2 q=vec2(w.x/(.19*(1.-.75*min(1.,w.y*w.y*1.4))+.012),w.y/.86); float sl=1.-smoothstep(.80,1.08,max(abs(q.x),abs(q.y))); float ray=.82+.30*sin(an*23.)*smoothstep(.25,.6,ir); vec3 r=mix(vec3(1.,.55,.14),vec3(1.,.05,.02),smoothstep(.18,.60,ir))*ray*1.35*pu; r=mix(r,vec3(.40,.0,.0),smoothstep(.74,.92,ir)); vec3 sc=vec3(.10,.0,.015)+vec3(.75,.02,.02)*exp(-max(ir-.92,0.)*4.2)*pu; r=mix(r,sc,smoothstep(.90,1.0,ir)); r=mix(r,vec3(.03,.0,.0),sl); r=mix(r,vec3(1.,.93,.88),1.-smoothstep(.12,.18,length(w-vec2(-.36,.34)))); gl_FragColor=vec4(mix(r,vec3(1.),uHit),1.); return; }
+#endif
   a=mix(a,uGlow>.3?mix(a,cGlow,.6):uSil,uSilK*(1.-uGlow)); gl_FragColor=vec4(mix(a,vec3(1.),uHit),1.); return;
  } else if(k==7.){ a=cBand; a*=.95+.05*sin(vB.y*700.); sp=.04; soft=.12; }
  else { a=vec3(.93,.91,.88); ao*=.8; sp=.3; }
@@ -177,7 +208,7 @@ void main(){
  o*=mix(vec3(.50,.42,.52),vec3(1.),smoothstep(.08,.85,ao)); float nh=max(dot(N,H),0.), nv=max(dot(N,Vw),0.), s=pow(nh,gl);
  o+=uAmb*sp*(smoothstep(.25,.75,s)*.55+s*.6)*l; if(sss>.5) o+=uAmb*(pow(nh,58.)*.20+pow(nh,9.)*.055)*l; else if(k<3.) o+=a*uSky*pow(1.-nv,3.)*.30;
  float fr=1.-nv, back=clamp(dot(-Vw,uLightDir)*.5+.62,0.,1.); float rm=smoothstep(.52,.86,fr)*smoothstep(-.35,.35,d+N.y*.3); o=mix(o,mix(uRim,a+uRim*.4,.35),rm*rimK*(.42+.62*back)); o+=uSky*pow(fr,3.5)*.10*(1.-l);
- o=tm(o); vec3 ks=mix(uSil,uRim,smoothstep(.68,.74,fr)*step(-.15,d)*.85); o=mix(o,ks,uSilK); gl_FragColor=vec4(mix(o,vec3(1.),uHit),1.); }`;
+ o=tm(o); o=mix(o,eC+uSky*pow(1.-nv,3.)*.35,eK*(1.-uSilK)); vec3 ks=mix(uSil,uRim,smoothstep(.68,.74,fr)*step(-.15,d)*.85); o=mix(o,ks,uSilK); gl_FragColor=vec4(mix(o,vec3(1.),uHit),1.); }`;
 
 function skel() { const s = new THREE.Skeleton(Array.from({ length: NB }, () => new THREE.Bone()), Array.from({ length: NB }, () => new THREE.Matrix4())); s.update = () => { }; s.computeBoneTexture(); return s; }
 function mk(geo, mat, sk, order) { const m = new THREE.SkinnedMesh(geo, mat); m.bind(sk, new THREE.Matrix4()); m.frustumCulled = false; m.renderOrder = order; return m; }
@@ -200,8 +231,8 @@ export class Char {
     this.numS = lod > 0; this.num = numTex(s, this.numS); this.u = { uSil: C('#0a0508'), uSilK: { value: 0 }, uHit: { value: 0 }, uGlow: { value: 0 }, uEx: base.uEx };
     const hair = new THREE.Color(s.hair), look = { ...this.u, uShade: LIGHT.shade, uRim: LIGHT.rim, uAmb: LIGHT.amb, uSky: LIGHT.sky, uBounce: LIGHT.bounce, uLM: LIGHT.lm, uLR: LIGHT.lr, uLF: LIGHT.uF, uLK: outdoors, uLampC: LIGHT.lamp, uDim: dim };
     const brow = hair.clone().multiplyScalar(s.style === 'pony' ? .62 : .42).lerp(new THREE.Color('#2a1418'), s.style === 'pony' ? .1 : .55);
-    this.uNum = { value: this.num }; const bodyU = uni({ ...look, uCards: { value: shared.cards }, uBrow: { value: brow }, uSkin: { value: h.skin }, uCloth: { value: shared.cloth }, uShoeT: { value: shared.shoe }, uEyeT: { value: shared.eye }, uNum: this.uNum, c1: C(s.c1), c2: C(s.c2), cSh: C(s.shorts), cShoe: C(s.shoe), cShoeB: C(s.shoeB), cHair: C(s.hair), cHairB: C(s.hairB), cEye: C(s.eye), cBand: C(s.band || s.c2), cGlow: C(s.aura), cSleeve: C(s.sleeve || '#fff'), cLeg: C(s.leg || '#fff'), uSl: { value: new THREE.Vector4(s.sleeve ? 1 : 0, al * .2, al * .93, s.leg ? 1 : 0) }, uSlS: { value: J[UAR] }, uSlD: { value: arm } });
-    this.mats = [null, null]; this.mat = i => this.mats[i] || (this.mats[i] = new THREE.ShaderMaterial({ side: THREE.DoubleSide, stencilWrite: true, stencilRef: 7, stencilZPass: THREE.ReplaceStencilOp, defines: i ? { LITE: 1 } : {}, vertexShader: VS(''), fragmentShader: FS, uniforms: bodyU }));
+    this.uNum = { value: this.num }; const bodyU = uni({ ...(s.regal ? { uAbC: { value: V() }, uAbT: LIGHT.time } : {}), ...look, uCards: { value: shared.cards }, uBrow: { value: brow }, uSkin: { value: h.skin }, uCloth: { value: shared.cloth }, uShoeT: { value: shared.shoe }, uEyeT: { value: shared.eye }, uNum: this.uNum, c1: C(s.c1), c2: C(s.c2), cSh: C(s.shorts), cShoe: C(s.shoe), cShoeB: C(s.shoeB), cHair: C(s.hair), cHairB: C(s.hairB), cEye: C(s.eye), cBand: C(s.band || s.c2), cGlow: C(s.aura), cSleeve: C(s.sleeve || '#fff'), cLeg: C(s.leg || '#fff'), uSl: { value: new THREE.Vector4(s.sleeve ? 1 : 0, al * .2, al * .93, s.leg ? 1 : 0) }, uSlS: { value: J[UAR] }, uSlD: { value: arm } });
+    this.mats = [null, null]; this.mat = i => this.mats[i] || (this.mats[i] = new THREE.ShaderMaterial({ side: THREE.DoubleSide, stencilWrite: true, stencilRef: 7, stencilZPass: THREE.ReplaceStencilOp, defines: { ...(i ? { LITE: 1 } : {}), ...(s.regal ? { ABS: 1 } : {}) }, vertexShader: VS(''), fragmentShader: FS, uniforms: bodyU }));
     this.uOut = C(s.ink);
     const out = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: uni({ uC: this.uOut }), vertexShader: VS('float ds=length(cameraPosition-w.xyz); float kw=vK==5.?.45:(vK==0.&&vB.y>uNeck)?.55:1.; w.xyz+=vN*clamp(ds*.00125,.0012,.012)*kw;', 'if(vK==6.||vK>=8.) gl_Position=vec4(3.,3.,3.,1.);').replace('void main', `uniform float uNeck;\nvoid main`), fragmentShader: `varying float vK; varying vec3 vB; ${CUT} uniform vec3 uC; void main(){ if(gone(floor(vK+.5),vB)) discard; gl_FragColor=vec4(uC,1.); }` }); out.uniforms.uNeck = { value: J[HEAD].y - .02 };
     const card = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: uni({ ...look, uMap: { value: shared.cards }, uA: { value: brow }, uB: C('#1a0c12') }), vertexShader: VS('w.xyz+=vN*.0012+normalize(cameraPosition-w.xyz)*mix(.002,.006,step(.5,vM.w));'), fragmentShader: `varying vec2 vUv; varying vec4 vM; uniform sampler2D uMap; uniform vec3 uA,uB,uSil; uniform float uSilK,uHit; void main(){ float a=texture2D(uMap,vUv).r; a=smoothstep(.12,.6,a); if(a<.03) discard; vec3 c=mix(uB,uA,step(.5,vM.w)); c=mix(c,uSil,uSilK); gl_FragColor=vec4(mix(c,vec3(1.),uHit),a); }` });
@@ -214,7 +245,7 @@ export class Char {
     this.mkGhost = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: uni({ uSway: { value: V() }, uC: C(s.aura), uA: { value: 0 } }), vertexShader: VS(''), fragmentShader: `${noCut} uniform vec3 uC; uniform float uA; varying vec3 vN,vW; void main(){ if(gone(floor(vK+.5),vB)) discard; float r=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor=vec4(uC*(.7+r*.8),uA*(.35+.65*step(.35,r))); }` });
     this.bs = new THREE.Sphere(V(), 1.7 * s.scale); this.bsS = new THREE.Sphere(V(), 2.6 * s.scale); this.group = new THREE.Group(); this.meshes = {};
     this.add('shadow', h.geo1, shadow, 0, this.bsS); this.add('out', h.geo, out, 1); this.add('body', h.geo, this.mat(lod ? 1 : 0), 2); if (h.cards) this.add('face', h.cards, card, 3); scene.add(this.group);
-    this.ghosts = []; this.gi = 0; this.tails = s.band && h.tail ? new Tails(this, s.band) : null; this.setLod(lod); this.solve(); live.add(this);
+    this.ghosts = []; this.gi = 0; this.tails = s.band && h.tail ? new Tails(this, s.band) : null; this.setLod(lod); this.solve(); live.add(this); if (s.regal) { this.reg = new Regalia(this, { CHEST, HEAD }, LIGHT.time); this.abC = bodyU.uAbC.value; this.eyeMin = 1; }
   }
   add(k, geo, mat, order, bs = this.bs) { const m = this.meshes[k] = mk(geo, mat, this.skel, order); m.boundingSphere = bs; m.frustumCulled = true; if (k === 'body') m.layers.enable(MIR); this.group.add(m); return m; }
   setLod(n) { // 0 = full mesh for the hero and close-ups, 1 = light one; safe to call every frame
@@ -225,9 +256,9 @@ export class Char {
   aura() { return this.meshes.aura || this.add('aura', this.h.geo1, this.mkAura(), 4); }
   newGhost() { const g = mk(this.h.geo1, this.mkGhost(), skel(), 5); g.visible = false; g.life = 0; g.rate = 3; this.ghosts.push(g); scene.add(g); return g; }
   warm() { this.mat(0); this.mat(1); this.aura().visible = false; (this.flow ||= this.mkFlow()).show(false); const m = this.meshes.body, k = m.clone(); k.material = this.mat(1 - (this.lod && this.h.geo1 !== this.h.geo ? 1 : 0)); this.group.add(k); this.meshes.warm = k; if (!this.ghosts.length) this.newGhost(); } // call on one fighter before warmAll(): the other body shader, aura, flow and ghost get ready too
-  dispose() { live.delete(this); scene.remove(this.group); this.flow?.dispose(); this.ghosts.forEach(g => { scene.remove(g); g.material.dispose(); g.skeleton.dispose(); }); if (this.tails) { scene.remove(this.tails.mesh); this.tails.mesh.geometry.dispose(); this.tails.mesh.material.dispose(); } Object.values(this.meshes).forEach(m => m.material.dispose()); this.mats.forEach(m => m?.dispose()); this.num.dispose(); this.skel.dispose(); }
+  dispose() { live.delete(this); scene.remove(this.group); this.reg?.dispose(); this.flow?.dispose(); this.ghosts.forEach(g => { scene.remove(g); g.material.dispose(); g.skeleton.dispose(); }); if (this.tails) { scene.remove(this.tails.mesh); this.tails.mesh.geometry.dispose(); this.tails.mesh.material.dispose(); } Object.values(this.meshes).forEach(m => m.material.dispose()); this.mats.forEach(m => m?.dispose()); this.num.dispose(); this.skel.dispose(); }
   face(i) { const t = this.exT; t[0] = i === 1 ? 1 : 0; t[1] = i === 2 ? 1 : 0; t[2] = i === 3 ? 1 : 0; this.glowT = i === 1 ? 1 : 0; if (!this._seen) { this._seen = 1; this.expr(1); } }
-  expr(k) { for (let i = 0; i < 4; i++) this.ex[i] += (this.exT[i] - this.ex[i]) * k; this.u.uEx.value.fromArray(this.ex); this.u.uGlow.value += (Math.max(this.glowT, this.eyeK) - this.u.uGlow.value) * k; }
+  expr(k) { for (let i = 0; i < 4; i++) this.ex[i] += (this.exT[i] - this.ex[i]) * k; this.u.uEx.value.fromArray(this.ex); this.u.uGlow.value += (Math.max(this.glowT, this.eyeK, this.eyeMin || 0) - this.u.uGlow.value) * k; }
   sil(k, col) { this.u.uSilK.value = k; if (col) this.u.uSil.value.set(col); }
   ghost(life = .35, a = .8, col) { const g = this.ghosts.find(q => !q.visible) || (this.ghosts.length < 6 ? this.newGhost() : this.ghosts[this.gi++ % 6]); g.skeleton.boneMatrices.set(this.skel.boneMatrices); g.skeleton.boneTexture.needsUpdate = true; g.visible = true; g.life = 1; g.rate = 1 / life; g.a = a; g.material.uniforms.uC.value.set(col || this.spec.aura); g.material.uniforms.uSway.value.copy(this.sway); }
   clearGhosts() { this.ghosts.forEach(g => { g.visible = false; g.life = 0; }); }
@@ -284,7 +315,7 @@ export class Char {
     const mid = (1 - smooth(.22, .5, Math.abs(P.x + d.x * hl - c.x))) * smooth(-.05, .1, P.z + d.z * hl - c.z) * (1 - smooth(s.y + .3, s.y + .45, P.y)); if (mid > 0) P.y = lerp(P.y, Math.min(P.y, s.y - .36), mid); const k = dt > 0 && K.t > 0 ? 1 - Math.exp(-16 * dt) : 1; K.t = 1; K.p.lerp(P, k); K.d.lerp(d, k).normalize(); K.n.set(-K.d.x * .16, 1, -K.d.z * .16).normalize(); I.p.copy(K.p); I.d = K.d; I.n = K.n; I.w = 1; const g = this.grip[1]; this.grip[1] = .3; this.solve(); this.grip[1] = g; I.w = 0;
   }
   get visible() { return this._vis; }
-  set visible(v) { this._vis = v; this.group.visible = v; if (!v) { if (this.tails) this.tails.mesh.visible = false; if (this.flow?.on) this.flow.show(false); } } // at once: a hidden fighter is not updated any more
+  set visible(v) { this._vis = v; this.group.visible = v; if (this.reg) this.reg.show(v); if (!v) { if (this.tails) this.tails.mesh.visible = false; if (this.flow?.on) this.flow.show(false); } } // at once: a hidden fighter is not updated any more
   shoulder(sg, out = V()) { const i = sg > 0 ? UAL : UAR, j = this.h.J[i]; return this.pt(i, j.x, j.y, j.z, out); }
   headPos(out = V()) { const h = this.h.head; return this.pt(HEAD, h.x, h.y, h.z, out); }
   chestPos(out = V()) { return this.pt(CHEST, 0, 1.3, 0, out); }
@@ -295,7 +326,7 @@ export class Char {
     this.bound(); this.chestPos(v1); if (dt > 0) { v2.copy(v1).sub(this.last).multiplyScalar(1 / Math.max(dt, .004)); if (!this._l || v2.length() > 30) { v2.set(0, 0, 0); this._l = 1; } this.vel.lerp(v2, 1 - Math.exp(-14 * dt)); this.last.copy(v1);
       v3.copy(this.vel).multiplyScalar(-.06).clampLength(0, .42); this.swv.addScaledVector(v3.sub(this.sway), dt * 200).multiplyScalar(Math.exp(-11 * dt)); this.sway.addScaledVector(this.swv, dt).clampLength(0, .5); }
     this.auraK = lerp(this.auraK, this.auraTo, 1 - Math.exp(-8 * rdt)); this.uAura.value = this.auraK; if (this.auraK > .03 && this.visible) this.aura().visible = true; else if (this.meshes.aura) this.meshes.aura.visible = false;
-    if (this.flowTo > .03 && !this.flow) this.flow = this.mkFlow(); if (this.flow) { this.flow.n = this.flowN; this.flow.update(rdt, this.flowTo); }
+    const fT = this.reg && this.u.uSilK.value < .9 ? Math.max(this.flowTo, this.calmAura ?? .5) : this.flowTo; if (fT > .03 && !this.flow) this.flow = this.mkFlow(); if (this.flow) { this.flow.n = this.flowN; this.flow.update(rdt, fT); } if (this.reg) { this.chestPos(this.abC); this.reg.update(dt, rdt, Math.max(this.flowTo, this.auraK)); }
     for (const g of this.ghosts) if (g.visible) { g.life -= rdt * g.rate; if (g.life <= 0) g.visible = false; else g.material.uniforms.uA.value = g.life * g.a; }
     this.blinkT -= rdt; const calm = this.exT[0] + this.exT[1] + this.exT[2] === 0; this.exT[3] = calm && this.blinkT < .09 ? 1 : 0; if (this.blinkT < 0) this.blinkT = 1.2 + Math.random() * 3.5; this.expr(1 - Math.exp(-26 * rdt));
     this.group.visible = this.visible; this.tails?.update(dt); this.u.uHit.value *= Math.exp(-14 * rdt);

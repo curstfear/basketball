@@ -198,7 +198,7 @@ function mirror() {
 export function render() {
   mirror();
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
-  renderer.clearDepth(); renderer.render(overlay, ocam);
+  renderer.clearDepth(); renderer.render(overlay, ocam); if (want) photo();
   const vo = voidMesh.visible, on = world.visible && !vo; camera.getWorldDirection(sf); const fd = sf.dot(sunDir); sv.copy(camera.position).addScaledVector(sunDir, 50).project(camera); postU.uSun.value.set(sv.x * .5 + .5, sv.y * .5 + .5, on && fd > 0 ? postU.uSunK.value * smooth(.35, .95, fd) : 0);
   if (gset.glow) glow(); else if (!dark) { dark = true; renderer.setRenderTarget(gA); renderer.clear(); postU.tGlow.value = gA.texture; } renderer.setRenderTarget(null); renderer.render(postScene, ocam);
 }
@@ -209,9 +209,13 @@ export function warmAll() {
   try { renderer.render(scene, camera); renderer.render(overlay, ocam); } finally { rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); renderer.setRenderTarget(null); for (let i = 0; i < L.length; i += 3) { L[i].visible = L[i + 1]; L[i].frustumCulled = L[i + 2]; } }
 }
 
+// a photograph of the frame for the ult that breaks the screen like a pane of glass
+const copyM = FS2('void main(){gl_FragColor=texture2D(t,v);}'); let shotRT = null, want = false; export const snap = { tex: { value: null }, blind: false, take(b = false) { want = true; this.blind = b; }, get ready() { return !want; }, drop() { shotRT?.dispose(); shotRT = null; this.tex.value = null; } };
+function photo() { want = false; const w = rt.width >> (rt.width > 1700 ? 1 : 0), h = rt.height >> (rt.width > 1700 ? 1 : 0); shotRT ||= new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); shotRT.setSize(w, h); pass(copyM, rt.texture, shotRT, 0, 0); snap.tex.value = shotRT.texture; if (snap.blind) { renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.setRenderTarget(null); } }
+
 let st = 0; // seconds of real time
 // ---- screen effect envelopes (values decay to rest)
-export const fx = { shake: 0, chroma: 0, zoom: 0, lines: 0, linesHold: 0, bars: 0, barsTo: 0, flash: 0, tear: 0, ink: [], fov: 0, roll: 0 };
+export const fx = { shake: 0, chroma: 0, zoom: 0, lines: 0, linesHold: 0, bars: 0, barsTo: 0, flash: 0, tear: 0, grey: 0, greyTo: 0, ink: [], fov: 0, roll: 0 };
 const _p = V();
 export function focusPost(v3) { _p.copy(v3).project(camera); if (_p.z < 1) postU.uCenter.value.set(clamp(_p.x * .5 + .5, .1, .9), clamp(_p.y * .5 + .5, .1, .9)); }
 // Flashes tire the eyes, so there is one gate for all of them: faint, never close to each other, no black-white blinking, and in plain play almost none
@@ -227,7 +231,7 @@ export function updateFx(dt) { // real time
   st += dt; postU.uTime.value = (postU.uTime.value + dt) % 600;
   fx.shake *= Math.exp(-7 * dt); fx.chroma *= Math.exp(-6 * dt); fx.zoom *= Math.exp(-7 * dt); fx.lines *= Math.exp(-4 * dt);
   fx.flash *= Math.exp(-9 * dt); fx.tear *= Math.exp(-8 * dt); fx.fov *= Math.exp(-6 * dt); fx.roll *= Math.exp(-6 * dt);
-  fx.bars = damp(fx.bars, fx.barsTo, 14, dt);
+  fx.bars = damp(fx.bars, fx.barsTo, 14, dt); fx.grey = damp(fx.grey, fx.greyTo, 12, dt); postU.uSat.value = 1.08 - 1.04 * fx.grey;
   postU.uChroma.value = fx.chroma; postU.uZoom.value = Math.min(.5, fx.zoom); postU.uLines.value = Math.max(fx.lines, fx.linesHold);
   postU.uFlash.value.w = fx.flash < .02 ? 0 : fx.flash; postU.uBars.value = fx.bars < .002 ? 0 : fx.bars; postU.uTear.value = fx.tear;
   const f = fx.ink[0];

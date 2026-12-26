@@ -1,4 +1,4 @@
-// The campaign: five chapters, a short script, special rules of every match. Rules and saves only, no DOM
+// The campaign: six chapters, a short script, special rules of every match. Rules and saves only, no DOM
 import { prog, GOALS } from './prog.js';
 import { byId } from './roster.js';
 
@@ -7,7 +7,7 @@ import { byId } from './roster.js';
 const R = { // special rules: what the page says and what the match gets
   behind: n => ({ text: `Начинаешь со счёта 0:${n}`, foe: { lead: n } }), rounds: { text: 'Три раунда по 2 минуты', mode: 'time' }, gold: { text: 'Короткий бой: до трёх очков', target: 3 },
   hot: { text: 'Горячая точка горит весь матч', hot: true }, flow: { text: 'Соперник сразу в потоке', foe: { flow: true } }, zone: { text: 'У соперника готова ульта', foe: { zone: 1 } }, rage: { text: 'Босс: к середине матча у него второе дыхание', foe: { rage: true } },
-  both: { text: 'Босс: сразу в потоке, потом второе дыхание', foe: { flow: true, rage: true } }, wild: { text: 'Босс: готова ульта, потом второе дыхание', foe: { rage: true, zone: 1 } }, last: { text: 'Последний бой: 0:3, поток и готовая ульта', foe: { lead: 3, flow: true, rage: true, zone: 1 } },
+  both: { text: 'Босс: сразу в потоке, потом второе дыхание', foe: { flow: true, rage: true } }, wild: { text: 'Босс: готова ульта, потом второе дыхание', foe: { rage: true, zone: 1 } }, last: { text: 'Последний бой: 0:3, поток и готовая ульта', foe: { lead: 3, flow: true, rage: true, zone: 1 } }, end: { text: 'Финал: до 21, поток, второе дыхание и готовая ульта', foe: { flow: true, rage: true, zone: 1 } },
 };
 const G = GOALS;
 export const GATE = 14; // stars of a chapter that open the next one
@@ -60,7 +60,12 @@ export const CHAPTERS = [
     { name: 'Король двора', boss: true, opp: ['ryuga'], to: 15, rule: R.both, diff: 1.5, goal: G.steal(3), pre: [['ryuga', 'Я король этих ступеней. Зеро выйдет, только если упаду я.', 'cross'], ['h', 'Тогда падай.', 'point']], post: [['ryuga', 'Хм. Давно я не смотрел на небо с пола.', 'cross'], ['ryuga', 'Но за мной стоит ад. Буквально.', 'roar']] },
     { name: 'Врата', boss: true, opp: ['akuma'], to: 15, rule: R.wild, diff: 1.5, goal: G.dunk(4), pre: [['akuma', 'Ставка простая. Мне нужна только твоя душа.', 'cross'], ['h', 'А мне твоё кольцо.', 'point']], post: [['akuma', 'Впервые за триста лет ушёл с пустыми руками.', 'cross']] },
     { name: 'Все на всех', me: ['mika', 'bruno', 'amara', 'tetsu'], opp: ['ryuga', 'riko', 'noa', 'astra', 'akuma'], to: 15, diff: 1.5, goal: G.pass(4), pre: [['astra', 'Ты тоже чувствуешь? Земля отпускает.', 'skyHold'], ['mika', 'А мы держимся! Команда, вперёд!', 'point']] },
-    { name: 'Зеро', boss: true, opp: ['zero'], to: 21, rule: R.last, diff: 1.5, goal: G.ult(2), pre: [['zero', 'Помнишь старый мяч из Парка, с нулём на боку? Это мой.', 'skyHold'], ['h', 'Ты тоже из нашего двора?'], ['zero', 'Оттуда. Я забирал площадки одну за другой и ждал, кто за ними придёт.', 'cross'], ['zero', 'И вот ты здесь. Покажи, чего стоит наш двор.', 'point']], post: [['zero', 'Наконец-то. Город снова ваш.', 'cross'], ['n', 'В ту ночь открылись все площадки. Играли все и до самого утра.'], ['mika', 'Ну что, ещё партию?', 'point'], ['h', 'До одиннадцати.', 'point'], ['n', 'Конец. Спасибо, что играешь']] },
+    { name: 'Зеро', boss: true, opp: ['zero'], to: 21, rule: R.last, diff: 1.5, goal: G.ult(2), pre: [['zero', 'Помнишь старый мяч из Парка, с нулём на боку? Это мой.', 'skyHold'], ['h', 'Ты тоже из нашего двора?'], ['zero', 'Оттуда. Я забирал площадки одну за другой и ждал, кто за ними придёт.', 'cross'], ['zero', 'И вот ты здесь. Покажи, чего стоит наш двор.', 'point']], post: [['zero', 'Наконец-то. Город снова ваш.', 'cross'], ['n', 'В ту ночь открылись все площадки. Играли все и до самого утра.'], ['zero', 'Подождите. Вы думаете, я забирал площадки для себя?', 'cross'], ['zero', 'Я прятал их. От него.', 'skyHold'], ['n', 'Над городом погасли звёзды']] },
+  ] },
+  { name: 'Предел', title: 'По ту сторону неба', court: 'moon', boss: 'absolute', gift: { coins: 15000 }, st: [
+    { name: 'Трещина', me: ['zero'], opp: ['astra', 'anj'], to: 15, rule: R.flow, diff: 1.5, goal: G.pass(3), pre: [['zero', 'Небо треснуло. Он близко. Держись рядом со мной.', 'cross'], ['astra', 'Он уже говорит через нас. Прости. Мы не можем остановиться.', 'skyHold']] },
+    { name: 'Ни звука', opp: ['zero'], to: 15, rule: R.both, diff: 1.5, goal: G.perfect(3), pre: [['zero', 'Я проиграл ему один раз. Второй раз проигрывать нельзя.', 'cross'], ['zero', 'Обыграй меня в полную силу. Иначе к нему не ходи.', 'point']], post: [['zero', 'Хорошо. Дальше без меня. Удачи.', 'cross']] },
+    { name: 'Абсолют', boss: true, opp: ['absolute'], to: 21, rule: R.end, diff: 1.5, goal: G.ult(2), pre: [['absolute', 'Ты играешь в баскетбол. Я играю тобой.', 'absCross'], ['h', 'Проверим.', 'point'], ['absolute', 'Каждый твой бросок уже был. Каждый промах тоже.', 'absCall'], ['absolute', 'Хочешь выиграть? Сделай то, чего ещё не было.', 'absFloat']], post: [['absolute', '…', 'absCross'], ['absolute', 'Этого не было ни разу.', 'absCross'], ['absolute', 'Спасибо. Я уже и забыл, как это бывает.', 'absStand'], ['n', 'Звёзды зажглись снова. Кто-то внизу уже стучал мячом.'], ['mika', 'Ну что, ещё партию?', 'point'], ['n', 'Конец. Спасибо, что играешь']] },
   ] },
 ];
 export const STAGES = CHAPTERS.flatMap((c, i) => c.st.map((s, j) => Object.assign(s, { id: `${i + 1}-${j + 1}`, ch: i, n: j })));
@@ -68,7 +73,7 @@ export const stage = id => STAGES.find(s => s.id === id);
 // the longer campaign starts from the beginning: an old save steps aside once, `fresh` makes the page say so
 const V2 = 2, save = () => { const S = prog._save, o = S.story; if (o && o.v === V2) return o; const had = !!o && Object.keys(o.st || {}).length > 0; if (had) S.story1 = o; return S.story = { v: V2, st: {}, seen: {}, post: null, show: o?.show || null, gift: {}, fresh: had }; }, bits = n => [1, 2, 4].map(b => !!(n & b));
 // the player's own fighter cannot stand on both sides: somebody else takes that part. Zero alone may meet his double
-export const cast = (id, h = prog.hero) => (id === h && id !== 'zero' ? (byId(id).fem || ['yuki', 'mika', 'amara'].includes(id) ? 'nana' : 'dan') : id);
+export const cast = (id, h = prog.hero) => (id === h && id !== 'zero' && id !== 'absolute' ? (byId(id).fem || ['yuki', 'mika', 'amara'].includes(id) ? 'nana' : 'dan') : id);
 export const story = {
   get total() { return STAGES.length * 3; }, stars: () => STAGES.reduce((q, s) => q + story.count(s.id), 0), bits: id => bits(save().st[id] || 0), count: id => bits(save().st[id] || 0).filter(Boolean).length,
   won: id => !!save().st[id], open(id) { const i = STAGES.findIndex(s => s.id === id); return i <= 0 || this.won(STAGES[i - 1].id) && !(STAGES[i].n === 0 && this.need(STAGES[i].ch)); }, next() { return STAGES.find(s => !this.won(s.id)) || null; },
@@ -78,7 +83,7 @@ export const story = {
   goals: s => ['Победа', 'Отрыв 3 очка и больше', s.goal.text].map((t, i) => (i === 1 && s.rule?.mode ? 'Все раунды твои, 2:0' : t)),
   rule: s => s.rule?.text || `Матч до ${s.to}`, size: s => (s.me?.length || 0) + 1,
   seen(id) { return !!save().seen[id]; }, see(id) { save().seen[id] = 1; prog.commit(); }, get post() { return save().post; }, posted() { save().post = null; prog.commit(); }, shown() { const id = save().show; if (id) { save().show = null; prog.commit(); } return id; }, // a fighter who has just joined
-  cfg(s) { const r = s.rule || {}; return { size: this.size(s), me: [prog.hero, ...(s.me || []).map(i => cast(i))], opp: s.opp.map(i => cast(i)), court: CHAPTERS[s.ch].court, diff: s.diff, target: r.target || s.to || 11, mode: r.mode || 'points', ctx: 'story', stage: s.id, boss: !!s.boss, hot: !!r.hot, foe: { ...r.foe, pow: [0, .15, .4, .7, 1][s.ch] }, kits: null }; },
+  cfg(s) { const r = s.rule || {}; return { size: this.size(s), me: [prog.hero, ...(s.me || []).map(i => cast(i))], opp: s.opp.map(i => cast(i)), court: CHAPTERS[s.ch].court, diff: s.diff, target: r.target || s.to || 11, mode: r.mode || 'points', ctx: 'story', stage: s.id, boss: !!s.boss, hot: !!r.hot, foe: { ...r.foe, pow: [0, .15, .4, .7, 1, 1.25][s.ch] }, kits: null }; },
   after(win, score, st, cfg) {
     const s = stage(cfg.stage), had = save().st[s.id] || 0, c = CHAPTERS[s.ch], out = { lines: [`Глава ${s.ch + 1}, матч ${s.n + 1}`], text: '', coins: 0, retry: !win }; // rounds are scored by rounds won
     const got = win ? 1 | (score[0] - score[1] >= (s.rule?.mode ? 2 : 3) ? 2 : 0) | ((st[s.goal.st] || 0) >= s.goal.n ? 4 : 0) : 0, now = had | got; out.goals = this.goals(s).map((t, i) => [t, bits(now)[i], bits(got)[i]]);

@@ -9,7 +9,7 @@ export function timeStep(rdt) {
   if (S.slowT > 0) { S.slowT -= rdt; S.ts = S.slowS; if (S.slowT <= 0 && S.slowSnd) { S.slowSnd = false; A.lowpass(20000, .18); A.rate(1, .15); } } else S.ts = damp(S.ts, 1, 16, rdt);
   return rdt * S.ts;
 }
-export function clearTime() { S.slowT = 0; S.stopT = 0; S.ts = 1; if (S.slowSnd) { S.slowSnd = false; A.lowpass(20000, .1); A.rate(1, .1); } }
+export function clearTime() { fx.greyTo = 0; S.slowT = 0; S.stopT = 0; S.ts = 1; if (S.slowSnd) { S.slowSnd = false; A.lowpass(20000, .1); A.rate(1, .1); } }
 export const portrait = () => aspect < 1;
 // wide shots need more room on a tall phone screen: k multiplies camera distance
 export const fit = () => (aspect < 1 ? 1.42 : 1);

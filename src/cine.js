@@ -15,7 +15,7 @@ const E = PO.E, HOOP = V(0, RIM.y, 0), a1 = V(), a2 = V(), a3 = V();
 export const Cine = {
   g: null, w: 0, tw: [], dt: 0, ts: 1, tapped: 0, wantTap: false,
   play(gen) { this.stop(); this.g = gen; this.w = 0; this.ts = 1; this.age = 0; this.step(0); },
-  stop() { this.g = null; this.tw.length = 0; this.dt = 0; this.wantTap = false; S.eye = null; if (dragon) dragon.visible = false; moon.visible = false; moon.eclipse = 0; clearProps(); },
+  stop() { this.g = null; this.tw.length = 0; this.dt = 0; this.wantTap = false; S.eye = null; if (dragon) dragon.visible = false; moon.visible = false; moon.eclipse = 0; fx.greyTo = 0; clearProps(); },
   hit(ok) { if (this.wantTap) { this.tapped = performance.now(); this.good = ok; } },
   tween(d, fn, ease = E.io) { this.tw.push({ d, t: 0, fn, ease }); fn(ease(0), 0); },
   step() { const r = this.g.next(); if (r.done) { this.stop(); return; } this.w += r.value ?? 0; },

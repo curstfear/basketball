@@ -22,6 +22,7 @@ export const STY = {
   jay: { hy: -.03, lean: .02, wide: .03, arm: 1.4, out: .08, bob: 2.3, sway: 2.2, head: -.03 }, lola: { hy: .02, lean: .04, wide: -.02, arm: 1.3, out: .07, bob: 3, sway: 1.1, head: -.02 },
   nami: { hy: 0, lean: -.02, wide: -.01, arm: 1, out: .03, bob: 1, sway: 1.9, head: .03 }, lei: { hy: -.07, lean: .1, wide: .05, arm: .6, out: .06, bob: .7, sway: .9, head: -.04 },
   anj: { hy: .03, lean: -.04, wide: -.03, arm: .8, out: .05, bob: 1.2, sway: .8, head: .05 }, rex: { hy: -.01, lean: 0, wide: .06, arm: .6, out: .15, bob: .4, sway: .7, head: .01 },
+  absolute: { hy: .04, lean: -.09, wide: .01, arm: .45, out: .04, back: .10, bob: .25, sway: .6, head: .09 },
   astra: { hy: .03, lean: -.05, wide: -.02, arm: .9, out: .08, bob: 1.5, sway: 1.5, head: .06 }, akuma: { hy: -.04, lean: .1, wide: .06, arm: .9, out: .16, bob: .7, sway: 1.8, head: -.06 },
 };
 const styOf = p => p.sty || (p.sty = STY[p.spec.kin || p.spec.id] || STY.ren);
@@ -61,7 +62,7 @@ export function bite(f, x, z, k = 1) { f.biteX = -x; f.biteZ = -z; f.biteT = f.b
 export function lifeAir(p, b, u, k = 1) { const e = env(u, .2, .8) * k, a = u * 9.5; b[33] += Math.sin(a) * .12 * e; b[40] -= Math.sin(a) * .12 * e; b[32] += Math.cos(a) * .05 * e; b[39] -= Math.cos(a) * .05 * e; b[4] += Math.sin(a * .5) * .07 * e; b[9] -= .1 * e * u; b[12] += .07 * e * u; b[5] += Math.sin(a * .6) * .05 * e; }
 
 // on the rim: a pendulum. The legs arrive later than the hips; strong ones pull up, light ones kick
-const PULL = new Set(['ryuga', 'goro', 'bruno', 'ren', 'riko', 'tetsu', 'zero', 'gin', 'vlad', 'rex', 'akuma']), KICK = new Set(['kai', 'mika', 'kage', 'taro', 'nana', 'noa', 'bit', 'hiro', 'sena', 'jay', 'lola', 'lei', 'astra']);
+const PULL = new Set(['ryuga', 'goro', 'bruno', 'ren', 'riko', 'tetsu', 'zero', 'gin', 'vlad', 'rex', 'akuma', 'absolute']), KICK = new Set(['kai', 'mika', 'kage', 'taro', 'nana', 'noa', 'bit', 'hiro', 'sena', 'jay', 'lola', 'lei', 'astra']);
 export function lifeHang(p, b, t, D) {
   const id = p.spec.kin || p.spec.id, e = Math.exp(-1.25 * t), a = Math.sin(7 * t - .8) * e, l = Math.sin(7 * t - 1.7) * e; b[3] -= a * .16; b[33] += l * .4 + .1; b[40] += l * .34 - .06; b[32] += Math.max(0, l) * .22; b[39] += Math.max(0, l) * .16; b[9] += a * .1; b[1] += Math.sin(t * 4.2) * .02; let up = 0;
   if (D > .5) { const k = Math.sin(Math.PI * clamp((t - .16) / (D - .2))); if (PULL.has(id)) { up = k; for (const j of [15, 23]) if (b[j + 1] > .6) b[j + 1] -= .42 * k; b[32] += .22 * k; b[39] += .22 * k; b[12] -= .25 * k; b[9] -= .15 * k; } else if (KICK.has(id)) { b[32] += .42 * k; b[33] += .5 * k; b[39] += .36 * k; b[40] += .42 * k; b[3] -= .2 * k; } else { b[4] += .5 * k; b[7] += .25 * k; b[15] += .3 * k; } }

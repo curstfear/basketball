@@ -27,7 +27,7 @@ export function pickTable(n, { cards, foe, first, have = {}, done }) {
 // ---------- home ----------
 const purse = () => `<button class="purse" data-do="go:shop" aria-label="Монеты: ${prog.coins}. Магазин">${coin}<b>${num(prog.coins)}</b></button>`;
 PAGES.home = () => {
-  const s = byId(prog.hero), x = prog.xp(s.id), L = ladder.s, can = ROSTER.some(r => prog.canBuy(r.id)) || prog.talFree(s.id), n = story.next(), c = CHAPTERS[n ? n.ch : 4], g = daily.game(), nw = prog.newCards(), rw = L.i + 1 > L.best && rewOf(L.i + 1), door = ladder.door;
+  const s = byId(prog.hero), x = prog.xp(s.id), L = ladder.s, can = ROSTER.some(r => prog.canBuy(r.id)) || prog.talFree(s.id), n = story.next(), c = CHAPTERS[n ? n.ch : CHAPTERS.length - 1], g = daily.game(), nw = prog.newCards(), rw = L.i + 1 > L.best && rewOf(L.i + 1), door = ladder.door;
   return `<div class="swipe"></div><div class="logo"><span class="lg-t">Данк</span><span class="lg-jp" aria-hidden="true">ダンク</span></div>
   <div class="hm-t">${purse()}<button class="ico" data-do="go:shop" aria-label="Магазин">${G.shop}</button><button class="ico${prog.ready() ? ' dot' : ''}" data-do="go:tasks" aria-label="Задания">${G.tasks}</button><button class="ico" data-do="go:settings" aria-label="Настройки">${G.gear}</button></div>
   <button class="me-p${can ? ' dot2' : ''}" data-do="fighter:${s.id}" aria-label="Бойцы. Сейчас ${s.name}, уровень ${x.level}">${tile(s.id)}<span><b>${s.name}</b><small>Уровень ${x.level}. Все бойцы</small>${bar(x.k)}</span></button>

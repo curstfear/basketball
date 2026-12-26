@@ -22,7 +22,7 @@ const TOP = 7.4, GRIPA = 32; // metres a second, metres a second squared
 const FLY = new Set(['dunk', 'hang', 'shoot', 'block']);
 export class Player {
   constructor(spec, alt, o) {
-    this.ch = new Char(spec, alt, o); this.an = new Anim(this); this.sk = spec.st; this.up = NONE; this.R = roleOf(spec.id).p; this.hot = 0; this.fl = 0; this.flowT = 0; this.assist = 0; this.team = 0; this.mates = []; this.opps = []; this.dashN = this.dashM = 2; this.catchT = 0; this.spec = this.ch.spec; this.v = V(); this.mx = 0; this.mz = 0; this.state = 'move'; this.st = 0; this.has = false; this.hand = -1; this.dph = 0; this.ph = 0;
+    this.ch = new Char(spec, alt, o); this.ch.game = true; this.an = new Anim(this); this.sk = spec.st; this.up = NONE; this.R = roleOf(spec.id).p; this.hot = 0; this.fl = 0; this.flowT = 0; this.assist = 0; this.team = 0; this.mates = []; this.opps = []; this.dashN = this.dashM = 2; this.catchT = 0; this.spec = this.ch.spec; this.v = V(); this.mx = 0; this.mz = 0; this.state = 'move'; this.st = 0; this.has = false; this.hand = -1; this.dph = 0; this.ph = 0;
     this.calm(); this.skT = this.skM = 1; this.cdF = 0; this.cdS = 0; this.cdJ = 0; this.combo = 0; this.comboT = 0; this.y = 0; this.lift = 0; this.lag = 0; this.exposed = 0;
     this.en = 1; this.wind = 1; this.pk = {}; this.sprint = false; this.boost = 0; this.sep = 0; this.kind = 'cross'; this.runK = 0; this.ai = null; this.cine = null; this.stat = { pts: 0, dunk: 0, three: 0, ankle: 0, block: 0, steal: 0, perfect: 0, ult: 0, best: 0 };
   }
