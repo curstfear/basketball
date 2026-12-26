@@ -35,7 +35,7 @@ export const STYLE = {
   anj: { w: .95, up: .24, fr: 2, wv: .07, c: ['#ffffff', '#ffe08a', '#ffb800'], wings: 1.25, parts: { halo: [.5, 12] } },
   rex: { w: 1.2, up: .08, fr: 2.6, sp: [.13, 12], hz: 5, wv: 0, c: ['#ffe2b8', '#ff7a14', '#ff5200'], blades: [4, .95, .1], parts: { orbit: ['bar', 8, .95] } },
   astra: { w: 1.05, up: .42, fr: 2, wv: .1, c: ['#ffe0fa', '#a060ff', '#ff50d0'], tails: [4, 1.15, .07], parts: { halo: [.6, 0], orbit: ['shard', 12, .9] } },
-  absolute: { w: 1.5, up: .74, fr: 2.4, sp: [.11, 14], wv: .06, c: ['#ffd8b0', '#8a0c20', '#ffe2a0'], prism: .8, tails: [3, 1.45, .085] },
+  absolute: { w: 1.25, up: .6, fr: 2.4, sp: [.11, 14], wv: .06, c: ['#ffd8b0', '#8a0c20', '#ffe2a0'], prism: .8, tails: [3, 1.45, .085] },
   akuma: { w: 1.2, up: .72, fr: 3, sp: [.16, 18], wv: .03, c: ['#eaffb0', '#38c81a', '#0a2a08'], horns: [.32, .05], tails: [3, 1.4, .1], parts: { bolts: [4] } },
 };
 // the player's own fighter keeps the shape of his body type and burns in his own colours
@@ -43,7 +43,7 @@ export const styleOf = s => { if (STYLE[s.id]) return STYLE[s.id]; const a = new
 
 const CVS = `uniform vec4 uBox; uniform float uZ; varying vec2 vP; void main(){ vP=mix(uBox.xy,uBox.zw,position.xy); gl_Position=projectionMatrix*vec4(vP,uZ,1.);
  float zb=min(uZ+2.2,-.3); vec4 b=projectionMatrix*vec4(0.,0.,zb,1.); gl_Position.z=b.z/b.w*gl_Position.w; }`; // one depth for the whole card, a step towards the camera: the floor does not cut its hem
-const CFS = `precision highp float; varying vec2 vP; uniform vec4 uSeg[${MAX}]; uniform vec2 uRad[${MAX}]; uniform int uCnt; uniform vec2 uUp2,uVl,uC0; uniform vec3 uCa,uCb,uCc; uniform vec4 uSp; uniform float uPr,uLick,uFr,uWv,uHz,uTime,uW,uPx;
+const CFS = `precision highp float; varying vec2 vP; uniform vec4 uSeg[${MAX}]; uniform vec2 uRad[${MAX}]; uniform int uCnt; uniform vec2 uUp2,uVl,uC0; uniform vec3 uCa,uCb,uCc; uniform vec4 uSp; uniform float uSee,uPr,uLick,uFr,uWv,uHz,uTime,uW,uPx;
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 float sd(vec2 p){ float d=9.; for(int i=0;i<${MAX};i++){ if(i>=uCnt) break; vec4 s=uSeg[i]; vec2 pa=p-s.xy,ba=s.zw-s.xy; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.),e=length(pa-ba*h)-mix(uRad[i].x,uRad[i].y,h),m=max(.12-abs(d-e),0.)/.12; d=min(d,e)-m*m*.03; } return d; }
@@ -58,8 +58,8 @@ void main(){ vec2 sd2=vec2(uUp2.y,-uUp2.x),r=vP-uC0; float s=dot(r,sd2),u=dot(r,
  float cw=max(.03+.022*step(.1,uPr),uPx*2.6),aa=mpp*1.1;
  float flow=vn(vec2(s*3.1+sin(u*3.-t*2.)*.4,u*1.7-t*2.6)); float hot=smoothstep(.0,.05,-d0-.085-.17*flow),mid=smoothstep(.0,.04,-d0+.015-.15*vn(vec2(s*4.3+7.,u*1.9-t*3.1)));
  vec3 fc=mix(mix(uCb,uCc,.4*smoothstep(-.14,.06,d0)),mix(uCb,uCa,.62),hot*.55+mid*.3); float fa=mix(.82,.7,hot);
- float inn=smoothstep(aa,-aa,d+cw),out1=smoothstep(aa,-aa,d); vec3 rc=mix(uCc,.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+vec3(0.,.33,.67))),uPr); if(uPr>.1){ vec3 r2=.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+.10+vec3(0.,.33,.67))); float k1=smoothstep(-.02,.02,-d0+.03-.20*vn(vec2(s*3.6+7.,u*1.5-t*3.1))),k2=smoothstep(-.015,.015,-d0-.05-.22*flow); vec3 nt=mix(vec3(.09,.03,.26),r2*r2*.5,.45); fc=mix(mix(nt,r2*.80,k1),mix(r2,vec3(1.,.98,.95),.62),k2); fa=mix(mix(.80,.76,k1),.86,k2); } vec3 c=mix(rc,fc,inn); float a=mix(1.,fa,inn)*out1;
- float gl=exp(-max(dg,0.)*11.)*.5*(1.-out1); c=mix(c,rc,1.-out1); a=max(a,gl); a*=smoothstep(.02,.3,uW); if(a<.012) discard; gl_FragColor=vec4(c,a); }`;
+ float inn=smoothstep(aa,-aa,d+cw),out1=smoothstep(aa,-aa,d); vec3 rc=mix(uCc,.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+vec3(0.,.33,.67))),uPr); if(uPr>.1){ vec3 r2=.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+.10+vec3(0.,.33,.67))); float k1=smoothstep(-.02,.02,-d0+.03-.20*vn(vec2(s*3.6+7.,u*1.5-t*3.1))),k2=smoothstep(-.015,.015,-d0-.05-.22*flow); vec3 nt=mix(vec3(.09,.03,.26),r2*r2*.5,.45); fc=mix(mix(nt,r2*.80,k1),mix(r2,vec3(1.,.98,.95),.62),k2); fa=mix(mix(.80,.76,k1),.86,k2); } vec3 c=mix(rc,fc,inn); float a=mix(mix(.85,1.,uSee),fa*uSee,inn)*out1;
+ float gl=exp(-max(dg,0.)*11.)*.5*(.4+.6*uSee)*(1.-out1); c=mix(c,rc,1.-out1); a=max(a,gl); a*=smoothstep(.02,.3,uW); if(a<.012) discard; gl_FragColor=vec4(c,a); }`;
 
 // ---- parts that are not one with the cloud. Every vertex: aP (t along, phase, edge 0..1, kind), aQ (extra)
 class Build {
@@ -90,22 +90,22 @@ void main(){ float k=aP.w,W=min(uW,1.); vec4 w; vE=aP.z; vec3 o=position;
  else if(k<6.5){ float t=aP.x,a=t*7.6+uTime*2.6+aP.y*6.28318,r=(.5+.1*sin(t*5.+uTime))*uSc*W; vec3 c=uAt+vec3(cos(a)*r,(.12+1.6*t+.05*sin(a*2.))*uSc,sin(a)*r); w=vec4(c+vec3(0.,o.y*.075*sin(3.14159*t)*uSc,0.),1.); w.xyz-=uFl*.3; }
  else { float f=floor(uTime*13.)+aP.y*17.,i=floor(aP.x*9.+.5),a=h1(f)*6.28; float r=(.28+.34*h1(f+i*3.1))*uSc,y=(.1+h1(f+5.)*.7+aP.x*(.6+.5*h1(f+2.)))*uSc; vec3 c=uAt+vec3(cos(a+aP.x*1.5)*r,y,sin(a+aP.x*1.5)*r); vec3 rt=normalize(cross(vec3(0.,1.,0.),cameraPosition-c)); w=vec4(c+(rt+vec3(0.,.35,0.))*o.y*.022*sin(3.14159*(aP.x*.9+.05))*step(.3,h1(f+9.))*W,1.); }
  gl_Position=projectionMatrix*viewMatrix*w; }`;
-const PFS = `precision highp float; varying float vE; uniform vec3 uCa,uCb,uCc; uniform float uW; void main(){ vec3 c=mix(mix(uCa,uCb,smoothstep(.3,.5,vE)),uCc,smoothstep(.68,.78,vE)); gl_FragColor=vec4(c,.95*smoothstep(.02,.3,uW)); }`;
+const PFS = `precision highp float; varying float vE; uniform vec3 uCa,uCb,uCc; uniform float uW,uSee; void main(){ vec3 c=mix(mix(uCa,uCb,smoothstep(.3,.5,vE)),uCc,smoothstep(.68,.78,vE)); gl_FragColor=vec4(c,.95*smoothstep(.02,.3,uW)*(.1+.9*uSee)); }`;
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), COL = c => ({ value: new THREE.Color(c) }), card = new THREE.BufferGeometry(); card.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); card.setIndex([0, 1, 2, 0, 2, 3]);
 export class Flow {
   constructor(ch, K) {
     const s = this.s = styleOf(ch.spec); this.ch = ch; this.K = K; this.k = 0; this.n = 1; this.nn = 1; this.on = false; this.fl = new THREE.Vector3(); this.seg = Array.from({ length: MAX }, () => new THREE.Vector4()); this.rad = Array.from({ length: MAX }, () => new THREE.Vector2()); this.uW = { value: 0 };
-    const sp = s.sp || [0, 1], lb = s.lb || [0, 1]; this.u = { uSeg: { value: this.seg }, uRad: { value: this.rad }, uCnt: { value: 0 }, uBox: { value: new THREE.Vector4() }, uZ: { value: -5 }, uUp2: { value: new THREE.Vector2(0, 1) }, uVl: { value: new THREE.Vector2() }, uC0: { value: new THREE.Vector2() }, uCa: COL(s.c[0]), uCb: COL(s.c[1]), uCc: COL(s.c[2]), uSp: { value: new THREE.Vector4(sp[0], sp[1], lb[0], lb[1]) }, uPr: { value: s.prism || 0 }, uLick: { value: s.up }, uFr: { value: s.fr }, uWv: { value: s.wv }, uHz: { value: s.hz || 0 }, uTime: K.time, uW: this.uW, uPx: { value: .01 } };
+    const sp = s.sp || [0, 1], lb = s.lb || [0, 1]; this.u = { uSeg: { value: this.seg }, uRad: { value: this.rad }, uCnt: { value: 0 }, uBox: { value: new THREE.Vector4() }, uZ: { value: -5 }, uUp2: { value: new THREE.Vector2(0, 1) }, uVl: { value: new THREE.Vector2() }, uC0: { value: new THREE.Vector2() }, uCa: COL(s.c[0]), uCb: COL(s.c[1]), uCc: COL(s.c[2]), uSp: { value: new THREE.Vector4(sp[0], sp[1], lb[0], lb[1]) }, uPr: { value: s.prism || 0 }, uSee: { value: 1 }, uLick: { value: s.up }, uFr: { value: s.fr }, uWv: { value: s.wv }, uHz: { value: s.hz || 0 }, uTime: K.time, uW: this.uW, uPx: { value: .01 } };
     this.cloud = new THREE.Mesh(card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 7, stencilZPass: THREE.KeepStencilOp, vertexShader: CVS, fragmentShader: CFS, uniforms: this.u })); this.cloud.frustumCulled = false; this.cloud.renderOrder = 4; this.cloud.onBeforeRender = (r, sc, cam) => this.fit(cam); ch.group.add(this.cloud); this.meshes = [this.cloud];
-    if (s.parts) { this.pu = { uCs: { value: new THREE.Matrix4() }, uAt: { value: new THREE.Vector3() }, uFl: { value: this.fl }, uTime: K.time, uW: this.uW, uSc: { value: ch.scale }, uCa: COL(s.c[0]), uCb: COL(s.c[1]), uCc: COL(s.c[2]) }; const m = new THREE.Mesh(partsGeo(s.parts), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, vertexShader: PVS, fragmentShader: PFS, uniforms: this.pu })); m.frustumCulled = false; m.renderOrder = 4.2; ch.group.add(m); this.meshes.push(m); }
+    if (s.parts) { this.pu = { uSee: this.u.uSee, uCs: { value: new THREE.Matrix4() }, uAt: { value: new THREE.Vector3() }, uFl: { value: this.fl }, uTime: K.time, uW: this.uW, uSc: { value: ch.scale }, uCa: COL(s.c[0]), uCb: COL(s.c[1]), uCc: COL(s.c[2]) }; const m = new THREE.Mesh(partsGeo(s.parts), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, vertexShader: PVS, fragmentShader: PFS, uniforms: this.pu })); m.frustumCulled = false; m.renderOrder = 4.2; ch.group.add(m); this.meshes.push(m); }
     this.show(false);
   }
   show(v) { this.on = v; for (const m of this.meshes) m.visible = v; }
   cut() { this.k = 0; this.show(false); }
   update(rdt, to) {
     const ch = this.ch; this.k += (to - this.k) * (1 - Math.exp(-(to > this.k ? 9 : 5) * rdt)); const v = this.k > .03 && ch.visible && !ch.playback; if (v !== this.on) this.show(v); if (!v) return;
-    this.uW.value = this.k; v1.copy(ch.vel).setY(ch.vel.y * .5).multiplyScalar(.05).clampLength(0, .32); this.fl.lerp(v1, 1 - Math.exp(-7 * rdt)); this.nn += (this.n - this.nn) * (1 - Math.exp(-4 * rdt)); if (this.pu) { this.pu.uCs.value.fromArray(ch.skel.boneMatrices, this.K.CHEST * 16); this.pu.uAt.value.copy(ch.pos); }
+    this.u.uSee.value = ch.game && !ch.calmAura ? (this.s.prism ? .34 : .5) : 1; /* in play the court, the ball and the rival have to be seen through it */ this.uW.value = this.k; v1.copy(ch.vel).setY(ch.vel.y * .5).multiplyScalar(.05).clampLength(0, .32); this.fl.lerp(v1, 1 - Math.exp(-7 * rdt)); this.nn += (this.n - this.nn) * (1 - Math.exp(-4 * rdt)); if (this.pu) { this.pu.uCs.value.fromArray(ch.skel.boneMatrices, this.K.CHEST * 16); this.pu.uAt.value.copy(ch.pos); }
   }
   // bones to capsules in view metres at the depth of the body
   fit(cam) {
