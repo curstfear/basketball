@@ -75,7 +75,7 @@ function defend(p, a, df, dt) {
   const D = d2(p.pos, h.pos); if (L0 > 1.4 && p.dashN > 0 && Math.random() < dt * (df * 1.2 + Math.max(0, df - .6) * 5)) { dash(p); return; }
   if ((h.state === 'shoot' || h.state === 'dunk') && a.seen !== h.state + M.poss) { a.seen = h.state + M.poss; const q = h.focus > 0 ? 0 : h.state === 'dunk' ? lerp(.4, .95, df) : lerp(.35, .9, df); if (Math.random() < q * Math.max(p.R.aj, df - .1) && D < 2.6 + p.R.block * .5 + df * .5) a.jump = h.state === 'dunk' ? rand(.28, .46) : rand(.2, lerp(.4, .3, df)); }
   if (h.state === 'move') a.seen = null; if (a.jump > 0) { a.jump -= dt; if (a.jump <= 0) block(p); }
-  if (press > 0 !== !!a.prs) { a.prs = press > 0; if (a.prs) a.steal = Math.max(a.steal, lerp(1.7, .5, df)); } a.steal -= dt * (1 + press * df); if (h.state === 'move' && a.steal < 0 && !(h.safe > 0) && D < 1.75 && M.live) { a.steal = Math.max(.6, lerp(rand(2.2, 3.8), rand(.9, 1.8), df)) * (M.size > 1 ? 1.3 : 1) / p.R.as; if (h.team === 1) { if (Math.random() < .3) steal(p); return; } p.set('wind', .06); A.sfx('tick', { v: .7 }); p.ch.auraK = .7; tip('dodge', 'Вспышка? Сразу «Рывок» или финт, и он упадёт'); }
+  if (press > 0 !== !!a.prs) { a.prs = press > 0; if (a.prs) a.steal = Math.max(a.steal, lerp(1.7, .5, df)); } a.steal -= dt * (1 + press * df); if (h.state === 'move' && a.steal < 0 && !(h.safe > 0) && D < 1.75 && M.live) { a.steal = Math.max(.6, lerp(rand(2.2, 3.8), rand(.9, 1.8), df)) * (M.size > 1 ? 1.3 : 1) * (p.team ? 1 - Math.max(0, M.gap) * .3 : 1) / p.R.as; if (h.team === 1) { if (Math.random() < .3) steal(p); return; } p.set('wind', .06); A.sfx('tick', { v: .7 }); p.ch.auraK = .7; tip('dodge', 'Вспышка? Сразу «Рывок» или финт, и он упадёт'); }
 }
 
 let aim = 0;

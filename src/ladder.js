@@ -22,25 +22,28 @@ export const rewOf = i => REW[i] || (i > 15 ? { coins: 1500, pack: 2, n: 1 } : n
 export const OPEN = { my: ['Моя карьера', 2], tower: ['Башня', 3], club: ['Мой клуб', 5] };
 export const rewShort = r => [r.hero && `Боец ранга ${r.hero}`, r.pack && (r.pack > 1 ? 'Золотой набор' : 'Набор карт') + (r.n > 1 ? ` х${r.n}` : ''), r.coins && `${r.coins} монет`, r.open && `«${OPEN[r.open][0]}»`].filter(Boolean).join(', ');
 export const rewText = r => !r ? '' : [r.hero && `боец ранга ${r.hero}`, r.pack && `${r.n > 1 ? r.n + ' ' : ''}${r.pack > 1 ? (r.n > 1 ? 'золотых набора' : 'золотой набор') : r.n > 1 ? 'набора' : 'набор'} карт`, r.coins && `${r.coins} монет`, r.open && `режим «${OPEN[r.open][0]}»`].filter(Boolean).join(', ');
-const PTS = [30, 45, 65], LOSS = [16, 14, 12], RK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+// how hard is every step: the brains of the rival and his strength. A fighter who is weaker than that has to be trained
+const BASE = [.74, .92, 1.02, 1.05, 1.12, 1.18, 1.22, 1.27, 1.31, 1.35, 1.39, 1.42, 1.45, 1.48, 1.5], STR = [14, 22, 28, 34, 42, 50, 56, 64, 72, 78, 84, 90, 94, 98, 102], DSTR = [34, 54, 75, 92, 104], DDIF = [1.12, 1.25, 1.36, 1.46, 1.6];
+const base = i => BASE[i] ?? 1.55, strOf = i => STR[i] ?? Math.min(116, 104 + (i - TOP) * 2);
+const PTS = [18, 32, 48], LOSS = [20, 16, 12], RK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
 
 export const ladder = {
   get s() { const s = S(); if (!s.lg) { const old = s.plays > 5, i = old ? Math.min(5, Math.floor((s.wins || 0) / 14)) : 0; s.lg = { i, p: 0, best: i, of: null, run: 0 }; if (old) s.openAll = true; prog.commit(); } return s.lg; },
   open(k) { this.s; return !OPEN[k] || !!S().openAll || this.s.best >= OPEN[k][1]; },
   get door() { const s = this.s; return s.i % 3 === 2 && s.p >= 100 && s.i < TOP; }, // the last points of a letter are taken only from its boss
-  offers() { const s = this.s; for (const o of s.of || []) if (o.mode !== 'time') { Object.assign(o, { mode: 'time', target: 0, mut: o.mut.filter(q => q !== 'blitz') }); if (o.door) o.text = DOORS[Math.floor(s.i / 3)]?.text || o.text; } /* offers saved before the league went by rounds */ if (!s.of?.length || this.door !== !!s.of[0].door) { if (this.door) s.of = [this.boss()]; else { s.of = []; for (const k of [0, 1, 2]) s.of.push(this.make(k)); } prog.commit(); } return s.of; },
-  boss() { const l = Math.floor(this.s.i / 3), d = DOORS[l], me = prog.hero; return { door: true, k: 2, opp: [d.boss === me ? 'jin' : d.boss], court: d.court, size: 1, mode: 'time', target: 0, mut: [], diff: cl(.62 + this.s.i * .075, .4, 1.6), foe: { ...d.foe, cards: d.cards }, text: d.text }; },
+  offers() { const s = this.s; if (s.of?.some(o => !o.str)) s.of = null; /* offers from before the rivals had strength */ if (!s.of?.length || this.door !== !!s.of[0].door) { if (this.door) s.of = [this.boss()]; else { s.of = []; for (const k of [0, 1, 2]) s.of.push(this.make(k)); } prog.commit(); } return s.of; },
+  boss() { const l = Math.floor(this.s.i / 3), d = DOORS[l], me = prog.hero; return { door: true, k: 2, opp: [d.boss === me ? 'jin' : d.boss], court: d.court, size: 1, mode: 'time', target: 0, mut: [], str: DSTR[l], diff: DDIF[l], foe: { ...d.foe, cards: d.cards }, text: d.text }; },
   make(k) {
     const s = this.s, i = s.i, lv = Math.floor(i / 3), r = Math.random(), size = i < 1 && !s.w ? 1 : r < .52 ? 1 : r < .84 ? 2 : 3; let L = ROSTER.filter(q => q.id !== prog.hero && RK[q.rank] <= lv + (k === 2 ? 1 : 0) && RK[q.rank] >= lv - 2 + (k === 2 ? 1 : 0)).map(q => q.id), opp = [];
     const used = (s.of || []).filter(Boolean).map(q => q.opp[0]); const F = L.filter(x => !used.includes(x)); if (F.length >= size) L = F; while (opp.length < size && L.length) opp.push(L.splice(rnd(L.length), 1)[0]);
     const m = Object.keys(RULES).filter(q => q !== 'blitz'), mut = Math.random() < (i < 1 && !s.w ? 0 : [.15, .5, .85][k]) ? [m[rnd(m.length)]] : [], pow = cl((i - 5) / 12, 0, 1.4) * (k === 2 ? 1 : k ? .6 : .3);
-    return { k, opp, court: COURTS[rnd(Math.min(10, 4 + i))], size, mode: 'time', target: 0, mut, diff: cl(.44 + i * .072 + [-.14, 0, .15][k], .3, 1.7), foe: { pow, cards: k === 2 && i > 1 ? [[['turbo', 'reach', 'ring', 'thief', 'anvil', 'sniper'][rnd(6)], i > 8 ? 2 : 1]] : [] } };
+    return { k, opp, court: COURTS[rnd(Math.min(10, 4 + i))], size, mode: 'time', target: 0, mut, str: Math.max(8, strOf(i) + [-6, 0, 8][k]), diff: cl(i < 1 && !s.w ? .45 + k * .12 : base(i) + [-.14, 0, .12][k], .3, 1.7), foe: { pow, cards: k === 2 && i > 1 ? [[['turbo', 'reach', 'ring', 'thief', 'anvil', 'sniper'][rnd(6)], i > 8 ? 2 : 1]] : [] } };
   },
-  pts(o) { return o.door ? 0 : PTS[o.k] + Math.min(4, this.s.run || 0) * 3; }, loss: o => (o.door ? 30 : LOSS[o.k]),
-  cfg(o, me) { return { size: o.size, me, opp: o.opp, court: o.court, diff: o.diff, target: 11, mode: 'time', ctx: 'ladder', boss: !!o.door, foe: o.foe, mut: [...o.mut], kits: null, lad: o }; },
+  pts(o) { return o.door ? 0 : PTS[o.k] + Math.min(3, this.s.run || 0) * 2; }, loss: o => (o.door ? 30 : LOSS[o.k]),
+  cfg(o, me) { return { size: o.size, me, opp: o.opp, court: o.court, diff: o.diff, target: 11, mode: 'time', ctx: 'ladder', gap: (o.str - prog.power(me[0])) / 20, boss: !!o.door, foe: o.foe, mut: [...o.mut], kits: null, lad: o }; },
   give(i) { const r = rewOf(i), out = { i, text: rewText(r) }; if (!r) return out; if (r.coins) prog.earn(r.coins); if (r.pack) prog.addPack(r.pack, r.n); if (r.hero) { const L = ROSTER.filter(q => q.rank === r.hero && !prog.owned(q.id)); if (L.length) { const h = L[rnd(L.length)]; prog.give(h.id); out.hero = h.id; out.text = `боец ${h.name}`; } else { prog.earn(3000); out.text = '3000 монет'; } } return out; },
   after(win, score, st, style, cfg) {
-    const s = this.s, o = cfg.lad, was = { i: s.i, p: s.p }, out = { lad: true, text: '', lines: [], was, got: [] }; let d;
+    const s = this.s, o = cfg.lad, was = { i: s.i, p: s.p }, out = { lad: true, str: [prog.power(cfg.me[0]), o.str], text: '', lines: [], was, got: [] }; let d;
     if (win) { s.w = (s.w || 0) + 1; d = this.pts(o); s.run = (s.run || 0) + 1; if (o.door) { s.i++; s.p = 0; } else { s.p += d; if (s.p >= 100) { if (s.i % 3 === 2 && s.i < TOP) s.p = 100; else { s.i++; s.p -= 100; } } } if (s.w % 3 === 0) { prog.addPack(1); out.pack = true; } }
     else { d = -this.loss(o); s.run = 0; s.p += d; if (s.p < 0) { if (s.i % 3 && s.i < TOP + 99 && was.p === 0) { s.i--; s.p = 70; } else s.p = 0; } }
     while (s.best < s.i) out.got.push(this.give(++s.best)); out.d = d; out.now = { i: s.i, p: s.p }; out.door = this.door; s.of = null; prog.commit(); this.offers(); return out;
