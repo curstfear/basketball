@@ -11,7 +11,7 @@ const cl = (x, a, b) => (x < a ? a : x > b ? b : x), rnd = n => Math.random() * 
 const mix = L => L.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
 const S = () => prog._save, COURTS = ['kai', 'ren', 'yuki', 'kage', 'ryuga', 'sakura', 'beach', 'volcano', 'sky', 'moon'];
 export const TEAMS = [['Асфальт', '#5a6072'], ['Гроза', '#e0b400'], ['Лисы', '#e8622a'], ['Полночь', '#3a2a8a'], ['Маяк', '#1b8dff'], ['Акулы', '#0f8f9a'], ['Вороны', '#22222c'], ['Кобры', '#2f9a3a'], ['Метеор', '#d81e5a'], ['Тигры', '#e88a00'], ['Призраки', '#8a5ad8'], ['Драконы', '#c81a1a'], ['Волки', '#6a7a94'], ['Сакура', '#ff6aa8']];
-const RK = { D: 0, C: 1, B: 1, A: 2, S: 4 }, rk = id => RK[byId(id).rank]; // the strongest fighters wait in the high leagues
+const RK = { D: 0, C: 1, B: 1, A: 2, S: 4, SSS: 4 }, rk = id => RK[byId(id).rank]; // the strongest fighters wait in the high leagues
 const foes = (n, not, seed, max = 1) => { const L = ids.filter(i => !byId(i).final && !not.includes(i) && rk(i) <= max), o = []; for (let i = 0; o.length < n; i++) { const x = L[(seed * 3 + i * (1 + seed % 3)) % L.length]; if (!o.includes(x)) o.push(x); else if (i > 40) o.push(L.find(q => !o.includes(q))); } return o; };
 
 // ---------- my career ----------

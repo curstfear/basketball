@@ -58,7 +58,7 @@ export const nodeById = id => NODES.find(n => n.id === id);
 const MARGIN = 4;
 export const starGoals = n => ['Победа', `Отрыв ${MARGIN} очка и больше`, n.goal.text];
 // opponents of a node: the boss leads his own match, the rest rotate through the roster
-const RK = { C: 1, B: 1, A: 2, S: 4 }, byRank = x => ROSTER.find(r => r.id === x).rank; // strong fighters wait in the later districts
+const RK = { C: 1, B: 1, A: 2, S: 4, SSS: 4 }, byRank = x => ROSTER.find(r => r.id === x).rank; // strong fighters wait in the later districts
 export function nodeOpp(n) { n = nodeById(n.id || n); const d = CAREER.indexOf(n.district), pool = ROSTER.filter(r => !r.final).map(r => r.id).filter(x => x !== n.district.boss), k = d * 3 + n.district.nodes.findIndex(x => x.id === n.id) * 2, out = n.boss || n.size > 2 ? [n.district.boss] : []; for (let i = 0; out.length < n.size && i < 20; i++) { const x = pool[(k + i) % pool.length]; if (!out.includes(x) && !((RK[byRank(x)] || 0) > d)) out.push(x); } return out; }
 
 // every fighter grows his own way: at these levels one of the two is chosen, and can be changed at any time
@@ -105,7 +105,7 @@ export const prog = {
   level(id) { return lvl(S.xp[id] || 0).level; }, xp(id) { return lvl(S.xp[id] || 0); },
   commit() { save(); }, earn(n) { S.coins += n; S.earned += n; save(); }, pay(n) { if (S.coins < n) return false; spend(n); save(); return true; },
   ups(id) { if (id === 'my') { const a = S.my?.at || {}, o = {}; for (const { id: k } of STATS) o[k] = (a[k] || 0) >> 1; return o; } return { shot: 0, dunk: 0, spd: 0, def: 0, dash: 0, flow: 0, ...S.up[id] }; },
-  power(id) { const u = this.ups(id); return Math.round(({ D: 10, C: 22, B: 34, A: 46, S: 58 }[byId(id)?.rank] ?? 10) + (byId(id)?.final ? 14 : 0) + STATS.reduce((a, q) => a + (u[q.id] || 0) * (q.id === 'flow' ? 1 : 1.4), 0) + this.tal(id).filter(v => v !== null && v !== undefined).length * 2); }, // one number: how strong is he. The league compares it with the rival's
+  power(id) { const u = this.ups(id); return Math.round(({ D: 10, C: 22, B: 34, A: 46, S: 58, SSS: 72 }[byId(id)?.rank] ?? 10) + STATS.reduce((a, q) => a + (u[q.id] || 0) * (q.id === 'flow' ? 1 : 1.4), 0) + this.tal(id).filter(v => v !== null && v !== undefined).length * 2); }, // one number: how strong is he. The league compares it with the rival's
   upInfo(id, stat) { const n = this.ups(id)[stat]; if (n >= STEPS) return { n, max: true }; const cost = STEP_COST[n], level = STEP_LEVEL[n]; return { n, cost, level, lvlOk: this.level(id) >= level, ok: this.owned(id) && S.coins >= cost && this.level(id) >= level }; },
   up(id, stat) { const i = this.upInfo(id, stat); if (!i.ok) return false; spend(i.cost); bump('up', 1); (S.up[id] ||= {})[stat] = i.n + 1; save(); return true; },
   stats(id) { const s = byId(id)?.st || {}, u = this.ups(id), b = { shot: .6, dunk: .6, spd: .7, def: ((s.spd ?? .7) + (s.dunk ?? .7)) / 2 * .9, ...s, dash: 0, flow: 0 }, o = {}; for (const { id: k } of STATS) o[k] = clamp((k === 'dash' ? 0 : b[k]) + u[k] * GAIN[k], 0, 1.3); return o; },

@@ -8,7 +8,7 @@ import { prog, TALENTS, START, STATS, STEPS, TRAILS, COS, CAREER, nodeById, node
 import { $, el, I, LS, put, pop, call, accent, onAccent, cl, installHint } from './ui.js';
 
 export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм', sakura: 'Сакура', beach: 'Остров', volcano: 'Вулкан', sky: 'Небеса', moon: 'Луна' };
-const CK = Object.keys(COURTS), DIFF = [['Легко', .42], ['Норма', .9], ['Жёстко', 1.32], ['Безумие', 1.5]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+const CK = Object.keys(COURTS), DIFF = [['Легко', .42], ['Норма', .9], ['Жёстко', 1.32], ['Безумие', 1.5]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { D: 0, C: 1, B: 2, A: 3, S: 4, SSS: 5 };
 const ids = ROSTER.map(r => r.id);
 export const num = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const plural = (n, a, b, c) => { const d = n % 10, h = n % 100; return h > 10 && h < 15 ? c : d === 1 ? a : d > 1 && d < 5 ? b : c; };

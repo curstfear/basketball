@@ -25,7 +25,7 @@ export const rewText = r => !r ? '' : [r.hero && `боец ранга ${r.hero}`
 // how hard is every step: the brains of the rival and his strength. A fighter who is weaker than that has to be trained
 const BASE = [.74, .92, 1.02, 1.05, 1.12, 1.18, 1.22, 1.27, 1.31, 1.35, 1.39, 1.42, 1.45, 1.48, 1.5], STR = [14, 22, 28, 34, 42, 50, 56, 64, 72, 78, 84, 90, 94, 98, 102], DSTR = [34, 54, 75, 92, 110], DDIF = [1.12, 1.25, 1.36, 1.46, 1.68];
 const base = i => BASE[i] ?? 1.55, strOf = i => STR[i] ?? Math.min(116, 104 + (i - TOP) * 2);
-const PTS = [18, 32, 48], LOSS = [20, 16, 12], RK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
+const PTS = [18, 32, 48], LOSS = [20, 16, 12], RK = { D: 0, C: 1, B: 2, A: 3, S: 4, SSS: 5 };
 
 // saves from before the meetings: everybody beaten in the campaign and every boss of a passed letter is known already
 export function oldMeetings(st) { const s = S(); if (s.met) return; s.met = []; prog.meet([...st, ...DOORS.slice(0, Math.min(4, Math.floor((s.lg?.best || 0) / 3))).map(d => d.boss)]); if (s.lg) s.lg.of = null; prog.commit(); }
