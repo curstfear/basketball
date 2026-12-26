@@ -383,7 +383,7 @@ function endRound() {
   word(w ? 'РАУНД ЕГО' : 'РАУНД ТВОЙ', { font: 'dela', size: .75, y: .25, rot: -.05, col: '#fff', stroke: M.teams[w][0].spec.c1, dur: 1.4, anim: 'slam' });
   later(1.6, () => { r.ending = r.gold = false; M.ultN = [0, 0]; r.n++; r.t = r.len; spotOff(); M.score = [0, M.cfg.foe?.lead || 0]; ui.hud.score(M.score[0], M.score[1]); hudRound(); wipe(() => setup(M.teams[1 - w][0])); word('РАУНД ' + r.n, { font: 'dela', size: .6, y: .1, col: '#fff', stroke: '#14110f', dur: .8, anim: 'slam' }); });
 }
-function roundClock(dt) { const r = M.rd; if (!r || r.gold || r.ending) return; r.t = Math.max(0, r.t - dt); if (r.t < 30 && r.t > 1) lateRise(); if (r.t <= 10 && Math.ceil(r.t) !== r.tick && r.t > 0) { r.tick = Math.ceil(r.t); A.sfx('tick', { v: .7 }); } if (r.t > 0 || ['shot', 'net', 'pass'].includes(B.st) || M.holder && ['shoot', 'dunk'].includes(M.holder.state)) return; endRound(); }
+function roundClock(dt) { const r = M.rd; if (!r || r.gold || r.ending) return; r.t = Math.max(0, r.t - dt); if (r.t < 20 && r.t > 1) lateRise(); if (r.t <= 10 && Math.ceil(r.t) !== r.tick && r.t > 0) { r.tick = Math.ceil(r.t); A.sfx('tick', { v: .7 }); } if (r.t > 0 || ['shot', 'net', 'pass'].includes(B.st) || M.holder && ['shoot', 'dunk'].includes(M.holder.state)) return; endRound(); }
 // ---- a tap runs the scene to its end, silently
 export function skip(force) { // ultimates always play to the end; only tests may force them through
   if (!M || M.over || Cine.wantTap || (S.mode === 'cine' && force !== true)) return; const cine = S.mode === 'cine' && Cine.g, on = () => M && !Cine.wantTap && (cine ? S.mode === 'cine' && Cine.g : M.intro || M.after && !M.over); if (!on()) return; if (!cine && M.after && M.t - M.afterT < .5) return;

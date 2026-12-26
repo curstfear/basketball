@@ -41,7 +41,7 @@ PAGES.home = () => {
 // ---------- all modes ----------
 PAGES.modes = () => {
   const nx = prog.next(), m = my.on, c = club.on, t = tower.run, B = (k, id, kan, name, text) => { const on = ladder.open(id); return `<button class="mdb${on ? '' : ' no'}" data-do="${on ? k : `shut:${id}`}"><u aria-hidden="true">${kan}</u><b>${name}</b><small>${on ? text : `${I.lock}Нужен ранг ${stepName(OPEN[id][1]).replace(' ', '\u00a0')}`}</small></button>`; };
-  return `${top('Все режимы')}<div class="mds">${B('points', '', '試', 'Быстрый матч', 'Любой состав, от 1х1 до\u00a05х5')}${B('rounds', '', '時', 'Раунды', '3 раунда по 2 минуты')}${B('career', '', '街', 'Улицы', nx ? `${nx.district.name}, звёзд ${prog.allStars()} из 75` : 'Все районы пройдены')}
+  return `${top('Все режимы')}<div class="mds">${B('points', '', '試', 'Быстрый матч', 'Любой состав, от 1х1 до\u00a05х5')}${B('rounds', '', '時', 'Раунды', '3 раунда по минуте')}${B('career', '', '街', 'Улицы', nx ? `${nx.district.name}, звёзд ${prog.allStars()} из 75` : 'Все районы пройдены')}
   ${B('go:my', 'my', '我', 'Моя карьера', m ? `${m.name} ${my.ovr()}, лига «${LEAGUES[m.lg].name}»` : 'Создай своего игрока')}${B('go:tower', 'tower', '塔', 'Башня', t ? `Ты на ${t.fl} этаже` : tower.best ? `Рекорд: ${tower.best} этаж` : 'Один на один без конца')}${B('go:club', 'club', '団', 'Мой клуб', c ? `Дивизион ${c.div}, место ${club.place()} из 8` : 'Состав, лига и база')}</div>`;
 };
 
@@ -51,7 +51,7 @@ const offer = (o, i) => {
   const s = byId(o.opp[0]), r = o.mut.map(m => RULES[m]), a = ARENA[o.court];
   return `<button class="of k${o.k}${o.door ? ' bs' : ''}" style="${col(s)}" data-do="lplay:${i}" aria-label="${o.door ? 'Босс' : HOW[o.k]}: ${o.opp.map(x => byId(x).name).join(', ')}. За победу ${o.door ? 'новый ранг' : `${ladder.pts(o)} очков`}"><i class="of-s" style="${sky(o.court)}"></i><span class="of-h"><b>${o.door ? 'Босс ранга' : HOW[o.k]}</b><em>${o.door ? letter(ladder.s.i + 1) + (ladder.s.i + 1 < TOP ? '' : '+') : `+${ladder.pts(o)}`}</em></span>
   <span class="of-r${o.opp.every(x => prog.met(x)) ? '' : ' nw'}"><i aria-hidden="true">${s.kanji}</i><span><b>${s.name}</b><small>${o.size > 1 ? `и ${o.opp.slice(1).map(x => byId(x).name).join(', ')}` : ROLES[s.id].name}</small></span></span>
-  <span class="of-d"><span class="of-p${o.str > prog.power(prog.hero) + 4 ? ' hi' : ''}"><b>Сила ${o.str}</b> у тебя ${prog.power(prog.hero)}</span><span><b>${COURTS[o.court]}</b> ${a.plain ? 'без сюрпризов' : a.name.toLowerCase()}</span><span>${o.size}х${o.size}, 3 раунда по 2 минуты</span></span>${r.map(q => `<span class="of-m"><b>${q.name}</b> ${q.text}</span>`).join('')}${o.text ? `<span class="of-m"><b>${s.name}</b> ${o.text}</span>` : ''}</button>`;
+  <span class="of-d"><span class="of-p${o.str > prog.power(prog.hero) + 4 ? ' hi' : ''}"><b>Сила ${o.str}</b> у тебя ${prog.power(prog.hero)}</span><span><b>${COURTS[o.court]}</b> ${a.plain ? 'без сюрпризов' : a.name.toLowerCase()}</span><span>${o.size}х${o.size}, 3 раунда по минуте</span></span>${r.map(q => `<span class="of-m"><b>${q.name}</b> ${q.text}</span>`).join('')}${o.text ? `<span class="of-m"><b>${s.name}</b> ${o.text}</span>` : ''}</button>`;
 };
 PAGES.ladder = () => {
   const L = ladder.s, O = ladder.offers(), base = Math.max(0, Math.min(L.i - 1, L.i < TOP ? TOP - 5 : L.i - 1)), road = Array.from({ length: 6 }, (_, k) => base + k), ic = r => (r.hero ? '人' : r.pack ? '札' : r.open ? '新' : '金');

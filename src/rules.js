@@ -59,7 +59,7 @@ export function bonus(p, pts, kind) {
 export function afterScore(t) { // the other side is one basket away from the end: the phoenix
   const u = 1 - t; if (M.rd || M.score[t] >= M.target || M.target - M.score[t] > 3) return; rise(u);
 }
-export function lateRise() { // by rounds: half a minute left and behind
+export function lateRise() { // by rounds: the last seconds and behind
   if (M.live) for (const u of [0, 1]) if (M.score[u] < M.score[1 - u]) rise(u);
 }
 function rise(u) {
