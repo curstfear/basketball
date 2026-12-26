@@ -1,5 +1,5 @@
-// What the Absolute wears all the time, in the menu and in play: an eclipse behind his shoulders, four strips of night sky instead of a cloak,
-// shards of light around him, star dust and a seal on the floor. The same sky lives in the cloth and the hair (see ABS in char.js)
+// What the Absolute wears all the time, in the menu and in play: four strips of night sky instead of a cloak,
+// shards of light around him, star dust and fire in the eyes. The same sky lives in the cloth and the hair (see ABS in char.js)
 import * as THREE from 'three';
 import { scene, camera, V, clamp, lerp } from './gfx.js';
 
@@ -16,26 +16,12 @@ const N = 12, STRIP = [[.155, 1.5, .115, 0], [-.155, 1.5, .115, 1.7], [.06, 1.12
 
 export class Regalia {
   constructor(ch, K, time) {
-    this.ch = ch; this.K = K; const s = ch.spec, col = c => ({ value: new THREE.Color(c) }), u = { uT: time, uC: { value: V() }, uSc: { value: ch.scale }, uS: { value: 0 }, uP: { value: 0 }, uHz: { value: 1 }, uG: col(s.kitGold || '#ffe2a0'), uAt: { value: V() }, uH: { value: 0 } }; this.u = u; this.k = 0; this.gh = 0; this.g = new THREE.Group(); scene.add(this.g);
+    this.ch = ch; this.K = K; const s = ch.spec, col = c => ({ value: new THREE.Color(c) }), u = { uT: time, uC: { value: V() }, uSc: { value: ch.scale }, uS: { value: 0 }, uP: { value: 0 }, uG: col(s.kitGold || '#ffe2a0'), uAt: { value: V() } }; this.u = u; this.k = 0; this.gh = 0; this.g = new THREE.Group(); scene.add(this.g);
     const add = (geo, m, order) => { const q = new THREE.Mesh(geo, m); q.frustumCulled = false; q.renderOrder = order; this.g.add(q); return q; };
-    // the eclipse: a black disc with a burning rim, broken rings turn around it. Always faces the viewer
-    this.halo = add(card, mat(u, `uniform vec3 uC; uniform float uSc,uP,uHz; varying vec2 p; void main(){ p=position.xy; vec4 v=viewMatrix*vec4(uC,1.); v.xy+=position.xy*(1.02+.10*uP)*uSc*uHz; v.z-=.42*uSc; gl_Position=projectionMatrix*v; }`,
-      `varying vec2 p; uniform float uT,uS,uP; uniform vec3 uG; ${SKY} float band(float r,float at,float w){ float f=fwidth(r); return 1.-smoothstep(w,w+f*1.5,abs(r-at)); }
-      void main(){ float r=length(p),a=atan(p.y,p.x)/6.2831853; if(r>1.) discard; float R=.50,t=uT; vec3 pr=prism(a+t*.08+r*.35),gd=mix(uG,vec3(1.,.97,.9),.35); vec3 c=vec3(0.); float al=0.;
-       float d=r-R, cor=exp(-max(d,0.)*(7.5-1.5*uP))*step(0.,d); float ry=rn(vec2(a*34.+7.,t*.5))*.6+rn(vec2(a*80.,t*.9+3.))*.4; ry=mix(ry,rn(vec2(fract(a+.5)*34.+20.,t*.5)),smoothstep(.46,.5,abs(a))); float fl=cor*(.35+.95*ry); c=mix(gd,pr,.62)*1.25; al=fl*.95*(1.-smoothstep(.72,1.,r));
-       if(r<R){ vec3 n=space(p*1.7,t)*.55*smoothstep(R,R*.35,r)+vec3(.006,.005,.02); c=mix(n,gd,smoothstep(R-.05,R,r)*.7); al=.97; }
-       float rim=exp(-abs(d)*42.); c=mix(c,mix(vec3(1.),pr,.25)*1.5,rim); al=max(al,rim);
-       float g1=fract(a*3.+t*.045),b1=band(r,.665,.011)*step(.10,g1)*step(g1,.86); float g2=fract(a*24.-t*.16),b2=band(r,.725,.024)*step(.30,g2)*step(g2,.52); float g3=fract(a*2.-t*.07),b3=band(r,.80,.0055)*step(.06,g3)*step(g3,.78);
-       float k=8.,an=fract(a*k+t*.045*k*.5+.5)-.5,sp=smoothstep(.0,.03,(1.-(r-.80)/.19)*.13-abs(an)*r)*step(.795,r)*step(r,.985); float ln=max(max(b1,b2),max(b3,sp)); c=mix(c,mix(gd,pr,.30)*1.25,ln); al=max(al,ln*.96);
-       al*=1.-uS; if(al<.01) discard; gl_FragColor=vec4(c,al); }`), 1.4);
     // where he stands on show the picture behind him is torn open and the night looks in
     u.uR = { value: 0 }; this.rift = 0; this.tear = add(card, mat(u, `uniform vec3 uC; uniform float uSc,uR; varying vec2 p; void main(){ p=position.xy; vec4 v=viewMatrix*vec4(uC,1.); vec2 q=p*vec2(1.32,2.05)*uSc; q=mat2(.978,-.208,.208,.978)*q; v.xy+=q+vec2(0.,-.25*uSc); v.z-=.95*uSc; gl_Position=projectionMatrix*v; }`,
       `varying vec2 p; uniform float uT,uS,uR; uniform vec3 uG; ${SKY} void main(){ float y=p.y,sd=sign(p.x); float w=pow(max(0.,1.-abs(y)),.62)*.80; float z=y*7.+sd*2.7; float tr=abs(fract(z)-.5)*2.*(.10+.05*rh(vec2(floor(z),sd))),z2=y*19.-sd; tr+=abs(fract(z2)-.5)*.055+(rn(vec2(y*6.+sd*9.,uT*.5))-.5)*.09; float d=(w*uR-tr*min(1.,w*3.))-abs(p.x); float f=fwidth(d); if(d<-.10||uR<.02) discard;
        vec3 c=space(p*vec2(1.7,2.6)+vec2(0.,uT*.03),uT*1.4)*.85; float in1=exp(-max(d,0.)*9.); vec3 e=mix(uG,prism(y*.55+sd*.25-uT*.12),.6); c=mix(c,e*1.25,smoothstep(.030+f,.030,d)); c+=e*in1*.42; float al=smoothstep(-f,f,d); float gl=(1.-smoothstep(0.,.10,-d))*.45; c=mix(e*1.2,c,al); al=max(al,gl)*(1.-uS); gl_FragColor=vec4(c,al); }`), 1.2);
-    // seal on the floor
-    this.seal = add(card, mat(u, `uniform vec3 uAt; uniform float uSc; varying vec2 p; void main(){ p=position.xy; gl_Position=projectionMatrix*viewMatrix*vec4(uAt.x+p.x*.98*uSc,.022,uAt.z+p.y*.98*uSc,1.); }`,
-      `varying vec2 p; uniform float uT,uS,uH,uP; uniform vec3 uG; ${SKY} float line(float d,float w){ float f=fwidth(d); return 1.-smoothstep(w,w+f*1.5,abs(d)); }
-      void main(){ float r=length(p),a=atan(p.y,p.x); if(r>1.) discard; float t=uT; float l=line(r-.94,.007)+line(r-.86,.004)*step(.2,fract(a*2.546+t*.2)); float b=a+t*.25; float w=0.; for(int i=0;i<7;i++){ float q=b+float(i)*.8975979; w=max(w,line(dot(p,vec2(cos(q),sin(q)))-.383,.004)*step(r,.86)); } float g=fract(a*7.6394-t*.5); l+=line(r-.90,.016)*step(.35,g)*step(g,.62); l=max(l,w*.8); vec3 c=mix(uG,prism(a*.159+t*.1),.45)*1.2; float al=max(l*.85,(.20+.18*sin(r*22.-t*5.))*(1.-smoothstep(.2,1.,r))*.55); al*=(1.-uS)*(1.-uH)*(.62+.38*uP); if(al<.01) discard; gl_FragColor=vec4(c,al); }`, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), .6);
     // strips of sky
     const g = this.sg = new THREE.BufferGeometry(), ix = [], uv = []; this.a = new Float32Array(STRIP.length * N * 6); STRIP.forEach((_, k) => { for (let i = 0; i < N; i++) { uv.push(0, i / (N - 1), 1, i / (N - 1)); if (i < N - 1) { const q = (k * N + i) * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } }); g.setAttribute('position', new THREE.BufferAttribute(this.a, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
     this.st = STRIP.map(([x, L, w, ph]) => ({ x, L, w, ph, p: Array.from({ length: N }, () => V()), o: Array.from({ length: N }, () => V()) })); this.init = false;
@@ -60,8 +46,8 @@ export class Regalia {
   show(v) { this.g.visible = v; if (!v) this.init = false; }
   dispose() { scene.remove(this.g); this.g.children.forEach(m => { m.material.dispose(); if (m.geometry !== card) m.geometry.dispose(); }); }
   update(dt, rdt, power = 0) {
-    const c = this.ch, u = this.u, K = this.K, sc = c.scale; if (!c.visible) return; this.g.visible = true; u.uSc.value = sc; u.uS.value = c.u.uSilK.value > .9 ? 1 : 0; this.k += (clamp(power) - this.k) * (1 - Math.exp(-5 * rdt)); u.uP.value = this.k; u.uHz.value = c.game && !(this.rift > .3) ? .82 : 1; const rg = c.game ? 0 : 1; this.rift += ((this.show1 ?? rg) - this.rift) * (1 - Math.exp(-4.5 * rdt)); u.uR.value = this.rift; this.tear.visible = this.rift > .02; u.uPx.value = innerHeight * .75;
-    c.chestPos(u.uC.value); u.uC.value.y += .16 * sc; u.uAt.value.copy(c.pos); u.uH.value = clamp((c.pos.y - .3) / 1.1); const T = u.uT.value;
+    const c = this.ch, u = this.u, K = this.K, sc = c.scale; if (!c.visible) return; this.g.visible = true; u.uSc.value = sc; u.uS.value = c.u.uSilK.value > .9 ? 1 : 0; this.k += (clamp(power) - this.k) * (1 - Math.exp(-5 * rdt)); u.uP.value = this.k; const rg = c.game ? 0 : 1; this.rift += ((this.show1 ?? rg) - this.rift) * (1 - Math.exp(-4.5 * rdt)); u.uR.value = this.rift; this.tear.visible = this.rift > .02; u.uPx.value = innerHeight * .75;
+    c.chestPos(u.uC.value); u.uC.value.y += .16 * sc; u.uAt.value.copy(c.pos); const T = u.uT.value;
     { const b = c.pt(K.CHEST, 0, 1.3, -1.1, v3).sub(c.pt(K.CHEST, 0, 1.3, -.1, v1)), d = v2.copy(camera.position).sub(u.uC.value); const far = d.length(), side = d.dot(b); const near = side > 0 && far < 2.3 * sc || v2.copy(u.uC.value).applyMatrix4(camera.matrixWorldInverse).z > -.3 * sc; if (near) { this.g.visible = false; c.flow?.show(false); } } // the camera stands in his cloak: nothing but colour would be seen
     for (let i = 0; i < 9; i++) { const big = i < 3, a = i / 9 * TAU * 2 + T * (big ? .55 : .8) * (i % 2 ? 1 : -1) * .8 + i, r = (big ? .84 : .66 + .16 * Math.sin(i * 2.3)) * sc, y = (.62 + (i * .37 % 1) * 1.28 + Math.sin(T * 1.3 + i * 1.9) * .09) * sc, s = (big ? .034 : .018) * sc; q0.setFromEuler(e0.set(Math.sin(T + i) * .35, T * 1.2 + i, Math.cos(T * .8 + i * 2) * .3)); this.sh.setMatrixAt(i, m0.compose(v1.set(c.pos.x + Math.sin(a) * r, c.pos.y + y, c.pos.z + Math.cos(a) * r), q0, s0.set(s, s * 4.2, s))); } this.sh.instanceMatrix.needsUpdate = true;
     this.eyes(rdt, sc); this.strips(dt, T, sc); if (dt > 0 && c.vel.x * c.vel.x + c.vel.z * c.vel.z > 26 && (this.gh -= dt) < 0) { this.gh = .1; c.ghost(.34, .42, ['#ffe2a0', '#ff8ad8', '#8ab4ff', '#7affea'][(this.gi = (this.gi || 0) + 1) % 4]); }

@@ -35,7 +35,7 @@ export const STYLE = {
   anj: { w: .95, up: .24, fr: 2, wv: .07, c: ['#ffffff', '#ffe08a', '#ffb800'], wings: 1.25, parts: { halo: [.5, 12] } },
   rex: { w: 1.2, up: .08, fr: 2.6, sp: [.13, 12], hz: 5, wv: 0, c: ['#ffe2b8', '#ff7a14', '#ff5200'], blades: [4, .95, .1], parts: { orbit: ['bar', 8, .95] } },
   astra: { w: 1.05, up: .42, fr: 2, wv: .1, c: ['#ffe0fa', '#a060ff', '#ff50d0'], tails: [4, 1.15, .07], parts: { halo: [.6, 0], orbit: ['shard', 12, .9] } },
-  absolute: { w: 1.1, up: .66, fr: 2.6, sp: [.10, 14], wv: .06, c: ['#ffd8b0', '#8a0c20', '#ffe2a0'], prism: .8, tails: [3, 1.45, .06] },
+  absolute: { w: 1.5, up: .74, fr: 2.4, sp: [.11, 14], wv: .06, c: ['#ffd8b0', '#8a0c20', '#ffe2a0'], prism: .8, tails: [3, 1.45, .085] },
   akuma: { w: 1.2, up: .72, fr: 3, sp: [.16, 18], wv: .03, c: ['#eaffb0', '#38c81a', '#0a2a08'], horns: [.32, .05], tails: [3, 1.4, .1], parts: { bolts: [4] } },
 };
 // the player's own fighter keeps the shape of his body type and burns in his own colours
@@ -55,10 +55,10 @@ void main(){ vec2 sd2=vec2(uUp2.y,-uUp2.x),r=vP-uC0; float s=dot(r,sd2),u=dot(r,
  if(uSp.z>0.){ float x=an*uSp.w*.159155,c=floor(x); d-=uSp.z*uW*(sin(3.14159*fract(x)))*(.45+.55*vn(vec2(c*5.17,t*1.1))); }
  d-=uWv*uW*(.5+.3*sin(an*5.+t*1.9)+.2*sin(an*8.-t*2.7));
  float dg=d; float mpp=max(length(dFdx(vP)),1e-5),g=length(vec2(dFdx(d),dFdy(d)))/mpp; d/=clamp(g,.5,2.4);
- float cw=max(.03,uPx*2.6),aa=mpp*1.1;
+ float cw=max(.03+.022*step(.1,uPr),uPx*2.6),aa=mpp*1.1;
  float flow=vn(vec2(s*3.1+sin(u*3.-t*2.)*.4,u*1.7-t*2.6)); float hot=smoothstep(.0,.05,-d0-.085-.17*flow),mid=smoothstep(.0,.04,-d0+.015-.15*vn(vec2(s*4.3+7.,u*1.9-t*3.1)));
- vec3 fc=mix(mix(uCb,uCc,.4*smoothstep(-.14,.06,d0)),mix(uCb,uCa,.62),hot*.55+mid*.3); float fa=mix(.82,.7,hot)*(1.-.72*step(.1,uPr));
- float inn=smoothstep(aa,-aa,d+cw),out1=smoothstep(aa,-aa,d); vec3 rc=mix(uCc,.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+vec3(0.,.33,.67))),uPr); vec3 c=mix(rc,mix(fc,fc*.6+rc*.5,uPr*.45*(1.-hot)),inn); float a=mix(1.,fa,inn)*out1;
+ vec3 fc=mix(mix(uCb,uCc,.4*smoothstep(-.14,.06,d0)),mix(uCb,uCa,.62),hot*.55+mid*.3); float fa=mix(.82,.7,hot);
+ float inn=smoothstep(aa,-aa,d+cw),out1=smoothstep(aa,-aa,d); vec3 rc=mix(uCc,.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+vec3(0.,.33,.67))),uPr); if(uPr>.1){ vec3 r2=.60+.40*cos(6.2832*(an*.159+u*.22-t*.16+.10+vec3(0.,.33,.67))); float k1=smoothstep(-.02,.02,-d0+.03-.20*vn(vec2(s*3.6+7.,u*1.5-t*3.1))),k2=smoothstep(-.015,.015,-d0-.05-.22*flow); vec3 nt=mix(vec3(.09,.03,.26),r2*r2*.5,.45); fc=mix(mix(nt,r2*.80,k1),mix(r2,vec3(1.,.98,.95),.62),k2); fa=mix(mix(.80,.76,k1),.86,k2); } vec3 c=mix(rc,fc,inn); float a=mix(1.,fa,inn)*out1;
  float gl=exp(-max(dg,0.)*11.)*.5*(1.-out1); c=mix(c,rc,1.-out1); a=max(a,gl); a*=smoothstep(.02,.3,uW); if(a<.012) discard; gl_FragColor=vec4(c,a); }`;
 
 // ---- parts that are not one with the cloud. Every vertex: aP (t along, phase, edge 0..1, kind), aQ (extra)
