@@ -1,4 +1,4 @@
-// Every court plays differently: ice, speed pads, gates, a wave, lava, wind. Same for both teams; places are mirrored together with the court
+// Every court plays differently: ice, speed pads, gates, lava, wind. Same for both teams; places are mirrored together with the court
 import * as THREE from 'three';
 import { V, S, clamp, d2, kick, damp, lerp } from './core.js';
 import { scene, rand, pick, flash, inkHit } from './gfx.js';
@@ -10,19 +10,19 @@ import { A } from './audio.js';
 import { M, B, tip, gain, flowOut } from './game.js';
 
 export const ARENA = {
-  kai: { name: 'Чистая игра', text: 'Обычная площадка, без сюрпризов' },
+  kai: { name: 'Чистая игра', text: 'Обычная площадка, без сюрпризов', plain: true },
   ren: { name: 'Порывы ветра', text: 'Ветер сносит бойцов, издалека попасть труднее' },
   yuki: { name: 'Лёд', text: 'На льду ноги едут, зато и соперника заносит' },
   kage: { name: 'Ускорители', text: 'Пробеги по стрелкам, и полетишь быстрее' },
   ryuga: { name: 'Врата', text: 'Вошёл в один круг, вышел из другого' },
   sakura: { name: 'Лепестки', text: 'Подбирай светящиеся цветы, они заряжают ульту' },
-  beach: { name: 'Прилив', text: 'Волна накрывает полплощадки, в воде бежать тяжело' },
+  beach: { name: 'Чистая игра', text: 'Обычная площадка, без сюрпризов', plain: true },
   volcano: { name: 'Гейзеры', text: 'Пол загорелся красным? Уходи, сейчас рванёт' },
   sky: { name: 'Батуты', text: 'Наступи с мячом, и данк достанет издалека' },
   moon: { name: 'Слабое притяжение', text: 'Все прыгают в данк издалека, мяч летает медленнее' },
 };
 const tv = V(), L = COURT.L, KIND = { ice: 0, pad: 1, gate: 2, lava: 3, jump: 4, bloom: 5 }, COL = { ice: ['#a8e6ff', '#ffffff'], pad: ['#ff2bd6', '#6af6ff'], gate: ['#ff5a2a', '#ffd27a'], gate2: ['#7a5cff', '#d8c8ff'], lava: ['#ff3a12', '#ffd04a'], jump: ['#38c8ff', '#ffffff'], bloom: ['#ff7ab8', '#ffffff'] };
-let Z = [], id = null, T = 0, next = 0, wave = null, wind = null, pool = [], used = 0, waveM = null, windM = null, flips = 0;
+let Z = [], id = null, T = 0, next = 0, wind = null, pool = [], used = 0, windM = null, flips = 0;
 
 const VS = 'varying vec2 vP; void main(){ vP=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
 const FS = `varying vec2 vP; uniform vec3 uA,uB; uniform float uT,uV,uI,uD; uniform int uK;
@@ -46,21 +46,21 @@ const pair = (k, x, z, r, o) => [add(k, x, z, r, { dir: 1, ...o }), add(k, -x, L
 const at = (k, p) => Z.find(q => q.k === k && !q.off && Math.hypot(p.pos.x - q.x, p.pos.z - q.z) < q.r * .92);
 
 export const arena = {
-  get id() { return id; }, zones: () => Z, wave: () => wave && wave.x > 7,
+  get id() { return id; }, zones: () => Z,
   start(court) {
-    Z = []; T = 0; wave = wind = null; id = court && ARENA[court] ? court : null; next = rand(4, 6); flips = 0; M.lowG = id === 'moon';
+    Z = []; T = 0; wind = null; id = court && ARENA[court] ? court : null; next = rand(4, 6); flips = 0; M.lowG = id === 'moon';
     if (id === 'yuki') { pair('ice', -5.6, 6.2, 2.1, { d: 1 }); pair('ice', 4.6, 9.8, 1.9, { d: 4 }); add('ice', 0, L / 2, 1.7, { d: 7 }); }
     if (id === 'kage') { pair('pad', -5.2, 8.6, 1.15); pair('pad', 5.2, 11, 1.15); }
     if (id === 'ryuga') { const g = (a, b) => { a.to = b; b.to = a; }, [a, a2] = pair('gate', -7.6, 10, 1, {}), [b, b2] = pair('gate', 6.6, 3.4, 1, {}); g(a, b); g(a2, b2); }
     if (id === 'sky') { pair('jump', 0, 8.8, 1.05); pair('jump', -6, 5, 1.05); }
   },
-  stop() { Z = []; id = null; wave = wind = null; if (M) M.lowG = false; for (const m of pool) m.g.visible = false; if (waveM) waveM.visible = false; if (windM) windM.visible = false; },
-  flip() { for (const q of Z) { q.x = -q.x; q.z = L - q.z; if (q.dir) q.dir = -q.dir; } if (wave) wave.s = -wave.s; if (wind) wind.d = -wind.d; flips ^= 1; },
+  stop() { Z = []; id = null; wind = null; if (M) M.lowG = false; for (const m of pool) m.g.visible = false; if (windM) windM.visible = false; },
+  flip() { for (const q of Z) { q.x = -q.x; q.z = L - q.z; if (q.dir) q.dir = -q.dir; } if (wind) wind.d = -wind.d; flips ^= 1; },
   steer(p) { // the machine sees the danger too, the better the harder
     if (id === 'volcano') for (const q of Z) if (q.k === 'lava' && !p.busy()) { const x = p.pos.x - q.x, z = p.pos.z - q.z, D = Math.hypot(x, z); if (D < q.r + .3) { q.see ||= {}; q.see[p.n] ??= Math.random() < .25 + M.diff * .42; if (q.see[p.n]) { p.mx = x / (D || 1); p.mz = z / (D || 1); p.sprint = true; } } }
   },
   step(dt) {
-    if (!id) return; T += dt; if (T > 1.2) tip('ar_' + id, ARENA[id].name + '. ' + ARENA[id].text); next -= dt;
+    if (!id) return; T += dt; if (T > 1.2 && !ARENA[id].plain) tip('ar_' + id, ARENA[id].name + '. ' + ARENA[id].text); next -= dt;
     const busy = ['fall', 'dunk', 'hang', 'shoot', 'skill', 'grab', 'emote'];
     if (id === 'yuki') for (const p of M.all) if (p.y < .1 && !(p.fly > 0) && at('ice', p)) { if (!(p.slip > 0) && Math.hypot(p.v.x, p.v.z) > 3.5) { burst('snow', p.pos, { n: 7, spd: 2, size: .12, life: .5 }); if (p === M.hero) A.sfx('slip', { v: .35, rate: 1.3 }); } p.slip = .16; }
     if (id === 'kage') for (const p of M.all) { if ((p.padT = (p.padT || 0) - dt) > 0 || busy.includes(p.state)) continue; const q = at('pad', p); if (!q) continue; p.padT = 2.4; q.hit = 1; p.boost = Math.max(p.boost, 1); p.haste = Math.max(p.haste, 1.6); p.wind = Math.min(1, p.wind + .35); p.en = Math.min(1, p.en + .3); const l = Math.hypot(p.v.x, p.v.z) || 1, k = Math.max(1, 8.5 / l); if (l > 1) { p.v.x *= k; p.v.z *= k; } for (let i = 0; i < 4; i++) M.later(i * .06, () => p.ch.ghost(.35, .8)); burst('spark', p.pos, { n: 12, col: COL.pad[0], col2: COL.pad[1], spd: 5, life: .4 }); A.sfx('padGo', { v: p === M.hero ? .9 : .4 }); if (p === M.hero) kick(.2, .02, .08, .8); }
@@ -71,9 +71,6 @@ export const arena = {
     if (id === 'volcano') {
       if (next < 0) { next = lerp(4.6, 2.4, clamp(M.diff / 1.5)); const n = 1 + (Math.random() < .5) + (M.size > 2); for (let i = 0; i < n; i++) { const p = i ? pick(M.all) : Math.random() < .6 && M.holder || pick(M.all), z = p.pos.z + (i ? rand(-2, 2) : p.v.z * .5); if (z < 1.6 || Z.some(q => Math.hypot(q.x - p.pos.x, q.z - z) < 2)) continue; add('lava', clamp(p.pos.x + (i ? rand(-2, 2) : p.v.x * .5), -9, 9), clamp(z, 1.6, 25), 1.45, { T: 1.35 }); } if (Z.some(q => q.t === 0)) A.sfx('tick', { v: .8, rate: .6 }); }
       for (const q of Z) if (q.t >= q.T && !q.off) { q.off = true; erupt(q); } Z = Z.filter(q => !q.off); }
-    if (id === 'beach') {
-      if (!wave && next < 0) { wave = { s: Math.random() < .5 ? -1 : 1, t: 0, T: 5.2, x: 0 }; A.sfx('waveIn', { v: .8 }); }
-      if (wave) { wave.t += dt; const u = wave.t / wave.T; wave.x = Math.sin(clamp(u) * Math.PI) * (COURT.hw + 2.5); if (u >= 1) { wave = null; next = rand(7, 10); } else for (const p of M.all) if (p.y < .25 && !(p.fly > 0) && inWave(p.pos.x)) { p.cold = Math.max(p.cold, .12); if (Math.random() < dt * 9 && Math.hypot(p.v.x, p.v.z) > 1.5) burst('dust', tv.set(p.pos.x, .1, p.pos.z), { n: 3, col: '#ffffff', col2: '#8fe4ff', spd: 2.4, size: .16 }); } } }
     if (id === 'ren') {
       if (!wind && next < 0) { wind = { d: Math.random() < .5 ? -1 : 1, t: 0, T: rand(4, 5.5), k: 0 }; A.sfx('windIn', { v: .8 }); }
       if (wind) { wind.t += dt; wind.k = clamp(wind.t * 2) * clamp((wind.T - wind.t) * 2); if (wind.t > wind.T) { wind = null; next = rand(6, 9); } else { for (const p of M.all) if (!['dunk', 'hang', 'skill', 'grab'].includes(p.state)) p.pos.x = clamp(p.pos.x + wind.d * wind.k * 1.7 * dt * (p.y > .1 ? 1.5 : 1), -COURT.hw, COURT.hw); if (B.st === 'free') B.v.x += wind.d * wind.k * 5 * dt; } } }
@@ -81,19 +78,12 @@ export const arena = {
   },
   draw(rdt, hidden) {
     if (!id && !Z.length) return; used = 0; for (const q of Z) { const m = pool[used] ||= mk(); used++; const c = COL[q.k === 'gate' && q.dir < 0 ? 'gate' : q.k], u = m.u; m.g.visible = !hidden; m.g.position.set(q.x, 0, q.z); m.g.scale.set(q.r / .92, 1, q.r / .92); u.uK.value = KIND[q.k]; u.uA.value.set(c[0]); u.uB.value.set(c[1]); u.uT.value += rdt; q.hit = Math.max(0, q.hit - rdt * 1.6); u.uI.value = q.hit; u.uD.value = q.d ?? q.dir ?? 1; u.uV.value = q.k === 'lava' ? clamp(q.t / q.T, .13, 1) : q.k === 'bloom' ? clamp(Math.min(q.t * 2, (q.life - q.t) * 2), .01, 1) : 1; m.w.visible = q.k !== 'ice'; m.w.scale.y = q.k === 'lava' ? .4 + q.t * .9 : q.k === 'gate' ? 1.9 + q.hit : q.k === 'jump' ? .9 + q.hit * 2.4 : .55 + q.hit; }
-    for (let i = used; i < pool.length; i++) pool[i].g.visible = false; drawWave(rdt, hidden); drawWind(rdt, hidden);
+    for (let i = used; i < pool.length; i++) pool[i].g.visible = false; drawWind(rdt, hidden);
   },
 };
-export const inWave = x => wave && (wave.s < 0 ? x < -COURT.hw + wave.x - 1.2 : x > COURT.hw - wave.x + 1.2);
 function erupt(q) {
   A.sfx('burstUp', { v: .9 }); kick(.45, .02, .03, .4); crack(tv.set(q.x, .01, q.z), { r: 1.6, col: '#ff5a1a' }); pillar(tv.set(q.x, 0, q.z), { col: '#ffb03a', r: 1, h: 6, life: .5 }); pillar(tv.set(q.x, 0, q.z), { col: '#ff3a12', r: 1.4, h: 4, life: .6 }); burst('ember', tv.set(q.x, .3, q.z), { n: 46, spd: 10, life: 1, dir: [0, 1, 0], spread: .5 }); burst('smoke', tv.set(q.x, .3, q.z), { n: 10, col: '#4a2018', col2: '#1a0c08', spd: 2.4, size: .8 });
   for (const p of M.all) { if (['fall', 'dunk', 'hang', 'skill', 'grab'].includes(p.state) || p.y > .5 || p.lift > .3 || p.fly > 0 || Math.hypot(p.pos.x - q.x, p.pos.z - q.z) > q.r + .15) continue; const x = (p.pos.x - q.x) || .1, z = (p.pos.z - q.z) || .1, l = Math.hypot(x, z); if (p.has) { p.has = false; M.holder = null; B.st = 'free'; B.who = null; B.hit = true; B.dead = false; B.t = 0; B.block = .3; S.loose = true; B.v.set(rand(-2, 2), 5.5, rand(-2, 2)); ui.hud.ring(null); M.press = null; } flowOut(p, true); p.set('fall', .06); p.v.set(x / l * 3, 0, z / l * 3); A.sfx('slip', { v: .8 }); if (p === M.hero) { kick(.9, .04, .06, .8); inkHit('#ff5a1a'); } }
-}
-function drawWave(rdt, hidden) {
-  if (!wave) { if (waveM) waveM.visible = false; return; }
-  if (!waveM) { const g = new THREE.PlaneGeometry(1, 1, 40, 24).rotateX(-Math.PI / 2).translate(-.5, 0, 0); waveM = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 vU; varying float vH; uniform float uT; void main(){ vU=uv; vec3 p=position; float e=uv.x; float ed=.03*sin(uv.y*21.+uT*2.)+.02*sin(uv.y*47.-uT*3.); p.x+=ed*e; vH=smoothstep(.80,.95,e)*(1.-smoothstep(.965,1.,e)); p.y=.06+vH*(.42+.1*sin(uv.y*17.+uT*4.))+.025*sin(uv.x*30.+uv.y*20.-uT*5.); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }',
-    fragmentShader: 'varying vec2 vU; varying float vH; uniform float uT; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);} void main(){ vec2 q=vec2(vU.x*9.,vU.y*22.); float net=1.-smoothstep(.02,.10,abs(n(q+uT*.5)-n(q*1.7-uT*.35))); vec3 c=mix(vec3(.0,.10,.20),vec3(.02,.42,.46),n(q*.6+uT*.3)*.8+vH*.6); float foam=clamp(net*.35*smoothstep(.1,.9,vU.x)+smoothstep(.915,.965,vU.x+.045*n(q*3.+uT)),0.,1.); c=mix(c,vec3(.86,.95,1.),foam); float al=mix(.62,.95,foam)*smoothstep(1.,.985,vU.x); gl_FragColor=vec4(c,al); }' })); waveM.renderOrder = 2; waveM.frustumCulled = false; scene.add(waveM); }
-  waveM.visible = !hidden; waveM.material.uniforms.uT.value += rdt; const w = COURT.hw * 2 + 6; waveM.scale.set(w, 1, L + 9); waveM.rotation.y = wave.s < 0 ? 0 : Math.PI; waveM.position.set(wave.s * (COURT.hw - wave.x), 0, L / 2);
 }
 function drawWind(rdt, hidden) {
   if (!wind) { if (windM) windM.visible = false; return; }

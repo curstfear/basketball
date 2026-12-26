@@ -1,6 +1,6 @@
-@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=d0954b97) format("woff2"); font-display: block; }
-@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=e46119cd) format("woff2"); font-display: swap; }
-@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=3d217f67) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Dela Gothic One"; src: url(fonts/dela.woff2?v=3d8f82dc) format("woff2"); font-display: block; }
+@font-face { font-family: "Reggae One"; src: url(fonts/reggae.woff2?v=3674b963) format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS 1p"; src: url(fonts/mplus.woff2?v=548f44cd) format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --ink: #0b0709; --paper: #fff; --ac: #e3261b; --on: #fff;
@@ -513,3 +513,11 @@ button.dn { filter: brightness(.86); }
 @media (max-width: 760px) { .fp.fpx.mine .sts { grid-template-columns: minmax(0, 1fr); } .fp.fpx.mine .st.o { grid-template-columns: minmax(0, 1fr) 40px 62px; } .of-r.nw > i::after { font-size: 8.500px; left: -2px; right: -2px; bottom: -5px; } }
 .rs-c { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rs-c dt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rs-c dd:empty { display: none; }
+/* where the ball is */
+.mk.away i { left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--ink); background: linear-gradient(90deg, transparent 46%, var(--ink) 46% 54%, transparent 54%), linear-gradient(0deg, transparent 46%, var(--ink) 46% 54%, transparent 54%), radial-gradient(circle at -12% 50%, transparent 12px, var(--ink) 12px 14px, transparent 14px), radial-gradient(circle at 112% 50%, transparent 12px, var(--ink) 12px 14px, transparent 14px), #f0722a; box-shadow: 0 0 0 4px var(--mc), 0 0 0 7px var(--ink); animation: awy .5s ease-in-out infinite alternate; }
+.mk.away::before { content: ""; position: absolute; left: 0; top: -13px; width: 42px; height: 26px; transform-origin: 0 50%; transform: rotate(var(--rt)); background: var(--mc); clip-path: polygon(62% 0, 100% 50%, 62% 100%); }
+.mk.away::after { content: attr(data-t); position: absolute; left: 0; top: var(--ty, 29px); transform: translateX(-50%); padding: 1px 6px 3px; background: var(--ink); color: #fff; font: 400 12px/1 var(--display); white-space: nowrap; }
+@keyframes awy { to { transform: scale(1.1); } }
+.mk.ball i { left: -13px; top: -22px; width: 26px; height: 20px; background: #ffd400; clip-path: polygon(0 0, 100% 0, 50% 100%); animation: bly .3s ease-in-out infinite alternate; } .mk.ball::before { content: ""; position: absolute; left: -18px; top: -26px; width: 36px; height: 29px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: bly .3s ease-in-out infinite alternate; }
+@keyframes bly { to { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .mk.away i, .mk.ball i, .mk.ball::before { animation: none; } }

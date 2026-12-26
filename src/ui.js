@@ -168,7 +168,7 @@ const MK = []; // pooled markers
 function setMarks(l) {
   for (let i = 0; i < Math.max(l.length, MK.length); i++) {
     const o = l[i]; let m = MK[i]; if (!o) { if (m.on) { m.on = 0; m.n.style.display = 'none'; } continue; } if (!m) { m = MK[i] = { n: el('<div class="mk"><i></i></div>'), on: 1 }; D.marks.append(m.n); }
-    if (!m.on) { m.on = 1; m.n.style.display = ''; } if (m.k !== o.kind) { m.k = o.kind; m.n.className = 'mk ' + o.kind; } if (o.col && m.c !== o.col) { m.c = o.col; m.n.style.setProperty('--mc', o.col); } m.n.style.transform = `translate(${o.x | 0}px,${o.y | 0}px)` + (o.rot !== undefined ? ` rotate(${o.rot.toFixed(2)}rad)` : '');
+    if (!m.on) { m.on = 1; m.n.style.display = ''; } if (m.k !== o.kind) { m.k = o.kind; m.n.className = 'mk ' + o.kind; } if (o.col && m.c !== o.col) { m.c = o.col; m.n.style.setProperty('--mc', o.col); } m.n.style.transform = `translate(${o.x | 0}px,${o.y | 0}px)` + (o.rot !== undefined && !o.t ? ` rotate(${o.rot.toFixed(2)}rad)` : ''); if (o.t) { m.n.style.setProperty('--rt', o.rot.toFixed(2) + 'rad'); m.n.style.setProperty('--ty', Math.sin(o.rot) > .35 ? '-48px' : '29px'); if (m.t !== o.t) m.n.dataset.t = m.t = o.t; }
   }
 }
 const arc = (a, b, q = 46) => { const p = t => [50 + Math.sin(t * Math.PI * 2) * q, 50 - Math.cos(t * Math.PI * 2) * q].map(v => v.toFixed(1)).join(' '); return `M${p(a)}A${q} ${q} 0 ${b - a > .5 ? 1 : 0} 1 ${p(b)}`; };

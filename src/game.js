@@ -428,7 +428,17 @@ function markers(dt) {
   const h = M.hero; ringList.length = arrows.length = 0; if (S.mode !== 'play' || M.over || S.cam && !M.aim) { marks.hide(); ui.hud.marks?.([]); return; } ringList.push({ p: h, col: h.flowT > 0 ? h.spec.aura : '#ffffff', big: true }); const mate = h.has && M.size > 1 ? pickMate(h) : null;
   if (M.size > 1) { for (const m of h.mates) { ringList.push({ p: m, col: h.kitCol, a: m === mate ? 1 : .6 }); if (m === mate) { m.ch.headPos(tv); tv.y += .42; } else tv.set(m.pos.x, 1.1, m.pos.z); const [x, y] = toScr(tv), W = innerWidth, H = innerHeight, off = x < 24 || x > W - 24 || y < 0 || y > H; if (m === mate && !off) arrows.push({ x, y, kind: inWay(h, m) ? 'shut' : 'open', col: h.spec.c2 }); else if (off && h.has) { const a = Math.atan2(y - H / 2, x - W / 2); arrows.push({ x: clamp(x, 34, W - 34), y: clamp(y, 84, H - 120), kind: 'off', col: m === mate ? h.spec.c2 : '#ffffff', rot: a }); } } if (M.holder?.team === 1) ringList.push({ p: M.holder, col: '#ff2a3d' }); }
   if (M.spot && !M.spot.done) { const [x, y] = toScr(tv.set(M.spot.x, .1, M.spot.z)), W = innerWidth, H = innerHeight; if (x < 24 || x > W - 24 || y < 0 || y > H) arrows.push({ x: clamp(x, 34, W - 34), y: clamp(y, 84, H - 120), kind: 'off', col: M.spot.pts > 2 ? '#ff4a50' : '#ffc02a', rot: Math.atan2(y - H / 2, x - W / 2) }); }
-  marks.update(ringList, dt); ui.hud.marks?.(arrows);
+  ballMark(); marks.update(ringList, dt); ui.hud.marks?.(arrows);
+}
+// where is the ball: out of the picture a badge on the edge of the screen points at it, a loose ball in the picture gets an arrow above it
+const bv = V();
+function ballMark() {
+  const h = M.hero, W = innerWidth, H = innerHeight, loose = B.st === 'free' && !B.dead && S.loose; if (h.has || !ball.visible || !M.live || B.isAlley) return; const [x, y] = toScr(bv.copy(ball.pos)); bv.copy(ball.pos).applyMatrix4(camera.matrixWorldInverse); const behind = bv.z > -.2;
+  if (!behind && x > 14 && x < W - 14 && y > 8 && y < H - 8) { if (loose && !M.aim) arrows.push({ x, y: Math.max(52, y - 20), kind: 'ball' }); return; }
+  if (B.st === 'shot' || B.st === 'net') return; // it flies to the rim and comes back by itself
+  let dx = bv.x, dy = -bv.y; if (!behind) { dx = x - W / 2; dy = y - H / 2; } const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const mx = Math.max(44, W * .075), x0 = mx, x1 = W - mx, y0 = 92, y1 = H - 104, cx = W / 2, cy = H / 2, k = Math.min(dx > 0 ? (x1 - cx) / dx : dx < 0 ? (x0 - cx) / dx : 1e9, dy > 0 ? (y1 - cy) / dy : dy < 0 ? (y0 - cy) / dy : 1e9);
+  let X = cx + dx * k, Y = cy + dy * k; if (X > W - 260 && Y > H - 235) { if (dx * H > dy * W) Y = Math.max(y0, H - 235); else X = W - 260; } if (X < 172 && Y > H - 184) { if (Math.abs(dx) * H > dy * W) Y = Math.max(y0, H - 184); else X = 172; } // never under the buttons and the stick
+  arrows.push({ x: X, y: Y, kind: 'away', col: M.holder?.team === 1 ? '#ff2a3d' : '#ffd400', rot: Math.atan2(dy, dx), t: Math.max(1, Math.round(d2(h.pos, ball.pos))) + ' м' });
 }
 const near2 = []; let hid = []; function clearView() { // on close shots nobody else may stand in front of the lens
   for (const p of hid) p.ch.visible = true; hid.length = 0; if (M.size === 1 || !S.cam || S.mode !== 'play' || inVoid()) return; const c = camBase.pos, l = camBase.look, dx = l.x - c.x, dz = l.z - c.z, L = Math.hypot(dx, dz) || 1; for (const p of M.all) { if (!p.ch.visible) continue; const x = p.pos.x - c.x, z = p.pos.z - c.z, u = (x * dx + z * dz) / L, w = Math.abs(x * dz - z * dx) / L; if (u > -.6 && u < Math.min(2.1, L - .75) && w < .6 + u * .75) { p.ch.visible = false; hid.push(p); } }
@@ -468,7 +478,7 @@ export function toWorld(x, y, out) { const k = side(), a = AIM, c = Math.cos(a),
 // gameplay camera: rides along the sideline, close and low, drops and leans in near the rim
 const cp = V(9, 3, 13), cl = V(0, 2, 3);
 export function playCam(rdt, snap) {
-  const n = M.size, h = M.hero, r = M.rival, k0 = side(), b = M.holder || (B.st === 'pass' ? B.to : null), f = tv, wide = [0, 0, 1, 1.6, 2, 2.3][n]; const gap = clamp(d2(h.pos, r.pos) - 3, 0, 5);
+  const n = M.size, h = M.hero, r = M.rival, k0 = side(), b = M.holder || (B.st === 'pass' ? B.to : null), f = tv, wide = [0, 0, 1, 1.6, 2, 2.3][n]; const gap = Math.max(clamp(d2(h.pos, r.pos) - 3, 0, 5), S.loose && !b ? clamp(d2(h.pos, ball.pos) - 2, 0, 5) : 0); /* a loose ball far away: the camera steps back */
   if (b) f.copy(b.pos).lerp(n === 1 ? b.foe.pos : tx.set(0, 0, 1.5), n === 1 ? clamp(1.1 - d2(h.pos, r.pos) * .13, .12, .4) : .14); else f.copy(ball.pos).lerp(h.pos, .45); if (n > 1 && b && b !== h) f.lerp(h.pos, .28); f.y = 0;
   const near = smooth(8, 2.5, Math.hypot(f.x, f.z)), D = 5.25 + wide * .72 + gap * (n === 1 ? .62 : .3) - near * .1, tall = portrait() ? 1.5 : 1, lead = lerp(1.5, .9, near) + wide * .25, cx = f.x * .8, cz = Math.max(f.z, 1.1);
   tw.set(cx + Math.cos(YAW) * D * k0 * tall, 2.05 + gap * .16 + wide * .42 - near * .65, cz + Math.sin(YAW) * D * tall); if (Math.abs(tw.x) > COURT.hw + 3) tw.x = Math.sign(tw.x) * (COURT.hw + 3); tw.z = clamp(tw.z, -3, COURT.L + 3); tx.set(cx * .85, lerp(1.3, 2.0, near) - wide * .1, cz - lead);
