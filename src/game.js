@@ -441,7 +441,7 @@ function ballMark() {
   if (B.st === 'shot' || B.st === 'net') return; // it flies to the rim and comes back by itself
   let dx = bv.x, dy = -bv.y; if (!behind) { dx = x - W / 2; dy = y - H / 2; } const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const mx = Math.max(44, W * .075), x0 = mx, x1 = W - mx, y0 = 92, y1 = H - 104, cx = W / 2, cy = H / 2, k = Math.min(dx > 0 ? (x1 - cx) / dx : dx < 0 ? (x0 - cx) / dx : 1e9, dy > 0 ? (y1 - cy) / dy : dy < 0 ? (y0 - cy) / dy : 1e9);
   let X = cx + dx * k, Y = cy + dy * k; if (X > W - 260 && Y > H - 235) { if (dx * H > dy * W) Y = Math.max(y0, H - 235); else X = W - 260; } if (X < 172 && Y > H - 184) { if (Math.abs(dx) * H > dy * W) Y = Math.max(y0, H - 184); else X = 172; } // never under the buttons and the stick
-  arrows.push({ x: X, y: Y, kind: 'away', col: M.holder?.team === 1 ? '#ff2a3d' : '#ffd400', rot: Math.atan2(dy, dx), t: Math.max(1, Math.round(d2(h.pos, ball.pos))) + ' м' });
+  arrows.push({ x: X, y: Y, kind: 'away', col: M.holder?.team === 1 ? '#1b8dff' : '#ffd400', rot: Math.atan2(dy, dx), t: Math.max(1, Math.round(d2(h.pos, ball.pos))) + ' м' });
 }
 const near2 = []; let hid = []; function clearView() { // on close shots nobody else may stand in front of the lens
   for (const p of hid) p.ch.visible = true; hid.length = 0; if (M.size === 1 || !S.cam || S.mode !== 'play' || inVoid()) return; const c = camBase.pos, l = camBase.look, dx = l.x - c.x, dz = l.z - c.z, L = Math.hypot(dx, dz) || 1; for (const p of M.all) { if (!p.ch.visible) continue; const x = p.pos.x - c.x, z = p.pos.z - c.z, u = (x * dx + z * dz) / L, w = Math.abs(x * dz - z * dx) / L; if (u > -.6 && u < Math.min(2.1, L - .75) && w < .6 + u * .75) { p.ch.visible = false; hid.push(p); } }

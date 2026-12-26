@@ -5,7 +5,7 @@ import { PERKS, SLOT2, dress } from './looks.js';
 import { ROSTER, byId } from './roster.js';
 import { sync as syncMy } from './modes.js';
 import { prog, TALENTS, START, STATS, STEPS, TRAILS, COS, CAREER, nodeById, nodeOpp, starGoals } from './prog.js';
-import { $, el, I, LS, put, pop, call, colours, accent, onAccent, cl, installHint } from './ui.js';
+import { $, el, I, LS, put, pop, call, accent, onAccent, cl, installHint } from './ui.js';
 
 export const COURTS = { kai: 'Парк', ren: 'Крыши', yuki: 'Север', kage: 'Неон', ryuga: 'Храм', sakura: 'Сакура', beach: 'Остров', volcano: 'Вулкан', sky: 'Небеса', moon: 'Луна' };
 const CK = Object.keys(COURTS), DIFF = [['Легко', .42], ['Норма', .9], ['Жёстко', 1.32], ['Безумие', 1.5]], TARGETS = [11, 15, 21, 0], SIZES = [1, 2, 3, 5], RANK = { D: 0, C: 1, B: 2, A: 3, S: 4 };
@@ -135,7 +135,7 @@ export const STAGE = { home: 'menu', pick: 'fighter', fighters: 'hero', shop: 'f
 export const talk = { who: null }; // who is speaking on the campaign page
 const who = () => (page === 'fighters' || page === 'reveal' ? view : page === 'my' ? 'my' : page === 'pick' ? pk : page === 'talk' ? talk.who || prog.hero : prog.hero);
 export function draw(anim) {
-  const s = byId(who()) || byId(prog.hero), keep = page === P.dataset.p ? [...P.querySelectorAll('.scroll')].map(q => [q.scrollTop, q.scrollLeft]) : []; colours(P, page === 'career' && node?.boss ? byId(node.district.boss) : s); P.dataset.p = page; P.innerHTML = `<div class="pg pg-${page}${STAGE[page] ? '' : ' full'}">${PAGES[page]()}</div>`; if (anim) pop(P.firstChild, 'in'); else P.querySelectorAll('.scroll').forEach((q, i) => { if (keep[i]) [q.scrollTop, q.scrollLeft] = keep[i]; }); P.querySelectorAll('.scroll [aria-checked="true"].fc, .strip .cur').forEach(see);
+  const s = byId(who()) || byId(prog.hero), keep = page === P.dataset.p ? [...P.querySelectorAll('.scroll')].map(q => [q.scrollTop, q.scrollLeft]) : []; P.dataset.p = page; P.innerHTML = `<div class="pg pg-${page}${STAGE[page] ? '' : ' full'}">${PAGES[page]()}</div>`; if (anim) pop(P.firstChild, 'in'); else P.querySelectorAll('.scroll').forEach((q, i) => { if (keep[i]) [q.scrollTop, q.scrollLeft] = keep[i]; }); P.querySelectorAll('.scroll [aria-checked="true"].fc, .strip .cur').forEach(see);
   cancelAnimationFrame(raf); if (page === 'shop') shopLoop(); if (page === 'settings') offline(); bindSwipe(); call('hold', page !== 'shop' || shopTab !== 'trail'); /* the preview has its own ball */ installHint(page === 'home'); LIVE[page]?.();
 }
 export function show(dir = 0, force) { const id = who(), dark = page === 'fighters' && !prog.met(id), k = id + prog.owned(id) + dark; if (!STAGE[page] || (k === shown && !force)) return; shown = k; call('show', id, { locked: page !== 'pick' && page !== 'talk' && !prog.owned(id), dir, dark }); }
@@ -209,7 +209,7 @@ function shopLoop() {
 // ---------- result ----------
 let ct = 0, lastMode = null;
 export function result(n, { cfg = {}, win = true, score = [0, 0], stats = [], reward = null, edit = true, hero }) { document.querySelector('.toasts')?.replaceChildren();
-  cancelAnimationFrame(ct); lastMode = reward?.mode; const me = cfg.me || [hero || prog.hero], h = byId(hero || me[0]), w = reward || { coins: 0, parts: [], tasks: [] }, nd = cfg.career && nodeById(cfg.career); colours(n, h); n.classList.toggle('lose', !win); let k = 0; const dl = () => `style="--d:${(.25 + k++ * .16).toFixed(2)}s"`;
+  cancelAnimationFrame(ct); lastMode = reward?.mode; const me = cfg.me || [hero || prog.hero], h = byId(hero || me[0]), w = reward || { coins: 0, parts: [], tasks: [] }, nd = cfg.career && nodeById(cfg.career); n.classList.toggle('lose', !win); let k = 0; const dl = () => `style="--d:${(.25 + k++ * .16).toFixed(2)}s"`;
   const lines = [...w.parts, ...(w.mode?.goals ? w.mode.lines.slice(1).map(q => { const m = q.match(/^(.+) \+(\d+) монет$/); return m ? { label: m[1], value: +m[2] } : { label: q, value: '' }; }) : []), ...(w.met?.length && w.mode?.text ? [{ label: `В магазине: ${w.met.map(i => byId(i).name).join(', ')}`, value: '' }] : [])].slice(0, 8), up = w.after && w.before;
   n.innerHTML = `<div class="rs-k" aria-hidden="true">${win ? '勝' : '敗'}</div><div class="rs"><div class="rs-h"><h2>${win ? 'Победа' : 'Поражение'}</h2><p><b>${score[0]}</b>:<b>${score[1]}</b></p></div>
   <div class="rs-r">${w.mode?.goals ? `<p class="rs-g" aria-label="Звёзды">${w.mode.goals.map(([t, on]) => `<span ${dl()}>${star(on)}<small>${t.replace(' очка и больше', '')}</small></span>`).join('')}</p>` : w.mode?.lad ? hooks.ladResult(w.mode) : w.mode ? `<p class="rs-q md3">${w.mode.lines.map((q, i) => `<span ${i ? '' : 'class="hot"'}>${q}</span>`).join('')}</p>` : nd ? `<p class="rs-g" aria-label="Звёзды">${starGoals(nd).map((t, i) => `<span ${dl()}>${star(w.stars?.all[i])}<small>${t.replace(' очка и больше', '')}</small></span>`).join('')}</p>` : `<p class="rs-q">${stats.filter(q => q.value && q.value !== '0').slice(0, 6).map(q => `<span>${q.label} <b>${q.value}</b></span>`).join('')}</p>`}<p class="rs-m">${coin}<b>0</b></p></div>

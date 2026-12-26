@@ -78,7 +78,6 @@ export const call = (n, ...a) => cb[n] && cb[n](...a);
 const input = { x: 0, y: 0, run: false };
 const D = {}; // cached nodes
 export const put = (n, s) => { if (n && n.textContent !== s) n.textContent = s; };
-export const colours = (n, s) => { const a = accent(s); n.style.setProperty('--ac', a); n.style.setProperty('--on', onAccent(a)); };
 export const pop = (n, c = 'pop') => { n.classList.remove(c); void n.offsetWidth; n.classList.add(c); };
 
 // ---------- menu ----------
@@ -180,9 +179,9 @@ function setSkill(k, id) { if (id !== kI) { kI = id; put(D.skS, SHORT[id] || '')
 const label = () => { put($('span', D.b.main), mode !== 'off' ? 'Прыжок' : isDunk ? 'Данк' : 'Бросок'); put($('span', D.b.alt), mode !== 'off' ? 'Отбор' : 'Дрибл'); put($('span', D.b.pass), mode !== 'off' ? 'Смена' : 'Пас'); D.b.main.classList.toggle('dk', isDunk && mode === 'off'); D.match.classList.toggle('def', mode !== 'off'); };
 const hud = {
   // arrays of specs, the first one is the player's; single specs work too
-  fighters(a, b, target = 11) { a = [].concat(a); b = [].concat(b); [[D.me, a], [D.op, b]].forEach(([n, t]) => { colours(n, t[0]); n.classList.toggle('team', t.length > 1); $('.tm', n).replaceChildren(...t.map((s, i) => { const q = el('<span><i></i><u></u></span>'); q.firstChild.textContent = s.kanji; q.lastChild.textContent = s.name; colours(q, s); if (!i) q.className = 'on'; return q; })); }); colours(D.match, a[0]); put(D.goal, target ? 'до ' + target : 'Раунд 1'); D.ck.classList.toggle('rd', !target); put($('span', D.b.ult), a[0].kanji); hud.score(0, 0); hud.zone(0, 0); hud.mode('off'); hud.dunk(false); hud.size(a.length); hud.dash(2, 2, 0); hud.style(0); hud.marks([]); hud.target(null); },
+  fighters(a, b, target = 11) { a = [].concat(a); b = [].concat(b); [[D.me, a], [D.op, b]].forEach(([n, t]) => { n.classList.toggle('team', t.length > 1); $('.tm', n).replaceChildren(...t.map((s, i) => { const q = el('<span><i></i><u></u></span>'); q.firstChild.textContent = s.kanji; q.lastChild.textContent = s.name; if (!i) q.className = 'on'; return q; })); }); put(D.goal, target ? 'до ' + target : 'Раунд 1'); D.ck.classList.toggle('rd', !target); put($('span', D.b.ult), a[0].kanji); hud.score(0, 0); hud.zone(0, 0); hud.mode('off'); hud.dunk(false); hud.size(a.length); hud.dash(2, 2, 0); hud.style(0); hud.marks([]); hud.target(null); },
   // who the player controls now (index in team A), or who has the ball on side 1
-  active(i, side = 0) { const n = side ? D.op : D.me; [...$('.tm', n).children].forEach((q, k) => q.classList.toggle('on', k === i)); if (!side) { const q = $('.tm', n).children[i]; if (q) { D.match.style.setProperty('--ac', q.style.getPropertyValue('--ac')); D.match.style.setProperty('--on', q.style.getPropertyValue('--on')); put($('span', D.b.ult), q.firstChild.textContent); } } },
+  active(i, side = 0) { const n = side ? D.op : D.me; [...$('.tm', n).children].forEach((q, k) => q.classList.toggle('on', k === i)); if (!side) { const q = $('.tm', n).children[i]; if (q) { put($('span', D.b.ult), q.firstChild.textContent); } } },
   size(n) { size = n; D.match.dataset.size = n; }, target: setTarget, dash: setDash, style: setStyle, marks: setMarks,
   score(a, b, who) { put(D.sa, '' + a); put(D.sb, '' + b); const w = who === 'hero' || who === 0 || who === 'a' ? D.me : who === 'rival' || who === 1 || who === 'b' ? D.op : null; if (w) pop(w); },
   skill: setSkill,
